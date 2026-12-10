@@ -1,0 +1,1342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>DroidPod: give your AI agent a real Android phone</title>
+<meta name="description" content="DroidPod plugs a spare Android phone straight into Muse, Dots, Grok Bot, Claude or ChatGPT, so your agent can reply on WhatsApp and KakaoTalk, use real apps and forward alerts. One APK. No PC, no server, no root.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DroidPod: give your AI a real phone">
+<meta property="og:description" content="Plug a spare Android phone into Muse, Dots or Grok Bot. One APK. No PC, no server, no root.">
+<meta property="og:url" content="https://hyunseob.github.io/droidpod/">
+<meta property="og:image" content="https://hyunseob.github.io/droidpod/assets/og-card.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DroidPod: give your AI a real phone">
+<meta name="twitter:description" content="Plug a spare Android phone into Muse, Dots or Grok Bot. One APK. No PC, no server, no root.">
+<meta name="twitter:image" content="https://hyunseob.github.io/droidpod/assets/og-card.png">
+<link rel="icon" type="image/png" href="assets/droidpod-icon.png">
+<link rel="preload" href="assets/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Google Sans Flex";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/google-sans-flex-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Roboto";font-style:normal;font-weight:400 500;font-display:swap;src:url("assets/fonts/roboto-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  /* DroidPod app tokens (DESIGN.md) */
+  --bg:#141619; --surface:#1C2026; --surface-2:#20252C; --stroke:#2A3038; --stroke-2:#353D47;
+  --text:#F1F3F5; --dim:#A3ADB8; --hint:#8B96A3;
+  --green:#56D364; --green-dot:#3FB950; --green-cta:#1F7A31; --green-cta-hover:#196829;
+  --green-bg:#16281E; --green-stroke:#274835; --red:#F87171;
+  --amber:#F0B072; --amber-bg:#292014; --amber-stroke:#543D1D; --blue:#6CB6FF;
+  --ko:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic";
+  --sans:"Google Sans Flex",var(--ko),system-ui,sans-serif;
+  --app:"Roboto",var(--ko),system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --wrap:1280px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-color:var(--stroke-2) var(--bg)}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
+html[lang="ko"] body{word-break:keep-all;overflow-wrap:break-word}
+::selection{background:#1F7A31;color:#fff}
+img,svg{display:block}
+svg{width:1em;height:1em;flex:none}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px;border-radius:6px}
+h1,h2,h3,p{margin:0}
+h1,h2{text-wrap:balance}
+code,pre{font-family:var(--mono)}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 40px}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+
+/* ---------- nav ---------- */
+.nav{height:64px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;letter-spacing:-.01em}
+.brand img{width:30px;height:30px;border-radius:8px}
+.nav-links{margin-left:auto;display:flex;align-items:center;gap:26px;font-size:14.5px;color:var(--dim)}
+.nav-links a{transition:color .15s}
+.nav-links a:hover{color:var(--text)}
+.lang{display:flex;align-items:center;font-size:13.5px;color:var(--hint)}
+.lang button{padding:6px 8px;border-radius:6px;transition:color .15s}
+.lang button:hover{color:var(--text)}
+.lang button[aria-pressed="true"]{color:var(--text);font-weight:600}
+.lang i{width:1px;height:12px;background:var(--stroke-2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border-radius:12px;font-weight:600;font-size:16px;white-space:nowrap;transition:background-color .15s,border-color .15s,transform .15s var(--ease)}
+.btn:active{transform:translateY(1px)}
+.btn svg{font-size:19px}
+.btn-primary{background:var(--green-cta);color:#fff}
+.btn-primary:hover{background:var(--green-cta-hover)}
+.btn-ghost{border:1px solid var(--stroke-2);color:var(--text)}
+.btn-ghost:hover{border-color:#4a5562;background:var(--surface)}
+.btn-sm{height:38px;padding:0 16px;font-size:14.5px;border-radius:10px}
+
+/* ---------- hero ---------- */
+.hero{padding:8px 0 72px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:44px;align-items:center}
+.hero h1{font-size:60px;line-height:1.04;font-weight:600;letter-spacing:-.028em}
+html[lang="ko"] .hero h1{font-size:44px;line-height:1.2;letter-spacing:-.02em;font-weight:700}
+.lead{margin-top:22px;font-size:18px;line-height:1.55;color:var(--dim);max-width:25em;text-wrap:pretty}
+.lead-og{display:none}
+html[lang="ko"] .lead{font-size:17px;line-height:1.65}
+.lead-2{margin-top:10px;font-size:18px;color:var(--text);font-weight:500}
+html[lang="ko"] .lead-2{font-size:17px}
+.cta{margin-top:30px;display:flex;flex-wrap:wrap;gap:12px}
+.fine{margin-top:14px;font-size:13.5px;color:var(--hint)}
+.works{margin-top:40px}
+.works-label{font-size:13.5px;color:var(--hint)}
+.works ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:12px 16px}
+.works li{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:500;white-space:nowrap}
+.logo{width:20px;height:20px;flex:none;display:grid;place-items:center}
+.logo svg{width:100%;height:100%}
+.logo-muse{background:linear-gradient(#fff,#ececee);border-radius:28%}
+.logo-muse svg{width:78%;height:78%}
+.logo-dots{color:#BAC1D3}
+.logo-bot{color:#54B9A6;--eye:#fff}
+.logo-gpt{color:#fff}
+.logo-cursor{color:#fff}
+.logo-img{border-radius:4px;overflow:hidden}
+.logo-img img{width:100%;height:100%;display:block;object-fit:cover}
+.logo-wa{background:#25D366;border-radius:28%;color:#fff}
+.logo-wa svg{width:70%;height:70%}
+.logo-kt{background:#3C1E1E;border-radius:28%;overflow:hidden;color:#FEE500}
+
+/* ---------- stage ---------- */
+.stage{background:var(--surface);border:1px solid var(--stroke);border-radius:28px;padding:16px 24px 24px}
+.tabs{display:flex;gap:4px;padding:4px;background:var(--bg);border-radius:14px}
+.tab{flex:1;height:36px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;font-size:14px;font-weight:500;color:var(--dim);white-space:nowrap;transition:background-color .2s,color .2s}
+.tab .logo{width:18px;height:18px}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{background:var(--surface-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--stroke-2)}
+.stage-body{margin-top:16px;display:grid;grid-template-columns:360px 280px;gap:24px;align-items:center}
+.agents{position:relative;height:520px}
+.agent{display:none;height:100%}
+.stage[data-scene="reply"] .ui-muse,.stage[data-scene="apps"] .ui-dots,.stage[data-scene="alerts"] .ui-grok{display:flex}
+
+/* Muse (after the chat UI Meta shows on muse.ai) */
+.ui-muse{flex-direction:column;padding-top:24px;font-family:var(--app);color:#fff}
+.muse-panel{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;border-radius:40px;background:linear-gradient(180deg,#0A0A0B,#1B1B1C);padding:0 16px 16px}
+.muse-head{display:flex;flex-direction:column;align-items:center;margin-top:-24px}
+.muse-av{width:54px;height:54px;border-radius:50%;background:#F4F1EC;position:relative;z-index:1;object-fit:cover}
+.muse-pill{margin-top:-9px;padding:13px 28px 7px;border-radius:999px;background:#373737;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-weight:500;font-size:15px;line-height:1.2}
+.muse-thread{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding-top:22px}
+.m-u,.m-a{max-width:88%;padding:9px 14px;border-radius:19px;font-size:14px;line-height:1.42}
+.m-u{align-self:flex-end;background:#0A72E4}
+.m-a{align-self:flex-start;background:#404040}
+.m-card{align-self:flex-start;display:flex;align-items:center;gap:10px;min-width:74%;max-width:88%;padding:10px 14px 10px 10px;border-radius:19px;background:#404040}
+.m-card img{width:38px;height:38px;border-radius:10px}
+.m-card b{display:block;font-weight:500;font-size:14px;line-height:1.3}
+.m-card span{display:block;font-size:12.5px;line-height:1.3;color:#B4B5B9}
+.muse-comp{display:flex;align-items:center;gap:12px;height:48px;padding:0 16px;border-radius:24px;background:#3E3E3E;font-size:15px;color:#B0B0B5}
+.muse-comp svg{font-size:22px;color:#fff}
+.muse-comp span{flex:1}
+.muse-comp .mic{color:#9A9A9D}
+
+/* Dots (after the ChatGPT window OpenAI shows in "Introducing dots") */
+.ui-dots{flex-direction:column;border-radius:14px;background:#E5E5E6;overflow:hidden;color:#0D0D0D;font-family:var(--sans)}
+.win-bar{height:38px;flex:none;display:flex;align-items:center;gap:8px;padding:0 13px}
+.lights{display:flex;gap:7px;margin-right:6px}
+.lights i{width:11px;height:11px;border-radius:50%;background:#FF5F57}
+.lights i:nth-child(2){background:#FEBC2E}
+.lights i:nth-child(3){background:#28C840}
+.dots-bar svg{font-size:16px;color:#6B6B6E}
+.dots-bar .off{color:#B4B4B6}
+.dots-bar .sp{flex:1}
+.dots-main{flex:1;min-height:0;display:flex}
+.dots-rail{width:42px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:2px 0 10px;color:#5F5F62}
+.dots-rail span{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;font-size:17px}
+.dots-rail .on{background:#D0D0D2;color:#0D0D0D}
+.dots-rail hr{width:18px;margin:4px 0;border:0;border-top:1px solid #C9C9CB}
+.dots-rail .gpt{margin-top:auto;width:22px;height:22px;border-radius:50%;background:#0D0D0D;color:#fff;font-size:13px}
+.dots-chat{flex:1;min-width:0;margin:0 6px 6px 0;display:flex;flex-direction:column;background:#fff;border-radius:10px;padding:0 12px 12px}
+.dots-who{display:flex;flex-direction:column;align-items:center;padding-top:6px}
+.dots-who img{width:50px;height:50px;object-fit:contain}
+.dots-who span{margin-top:-7px;padding:1px 10px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.07);font-size:12.5px;position:relative}
+.dots-thread{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px;padding-top:14px}
+.d-a,.d-u{max-width:90%;padding:8px 12px;border-radius:17px;font-size:13.5px;line-height:1.42}
+.d-a{align-self:flex-start;background:#F3F3F3}
+.d-u{align-self:flex-end;background:#4165E8;color:#fff}
+.dots-comp{display:flex;align-items:center;gap:10px;height:42px;padding:0 6px 0 13px;border-radius:21px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1),0 0 0 1px rgba(0,0,0,.06);font-size:13.5px;color:#737373}
+.dots-comp svg{font-size:18px;color:#0D0D0D}
+.dots-comp span{flex:1}
+.dots-comp .go{width:30px;height:30px;border-radius:50%;background:#9FB2F4;display:grid;place-items:center}
+.dots-comp .go svg{color:#fff;font-size:16px}
+
+/* Grok Bot (after the desktop app xAI shows on grok.com/product/bot) */
+.ui-grok{flex-direction:column;border-radius:16px;background:#242424;box-shadow:inset 0 0 0 1px #363636;color:#fff;font-family:var(--sans);padding:0 14px 14px}
+.grok-bar{height:50px;flex:none;display:flex;align-items:center;margin:0 -2px}
+.grok-bar .lights{flex:1}
+.grok-pill{display:flex;align-items:center;gap:7px;padding:5px 12px 5px 8px;border-radius:999px;background:#2B2B2B;box-shadow:inset 0 0 0 1px #3A3A3A;font-size:13.5px}
+.grok-pill .logo{width:17px;height:17px}
+.grok-share{flex:1;display:flex;justify-content:flex-end}
+.grok-share span{padding:5px 13px;border-radius:999px;box-shadow:inset 0 0 0 1px #3F3F3F;font-size:13px}
+.grok-time{text-align:center;font-size:12px;color:#8B8B8B;padding:4px 0 10px}
+.grok-thread{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.g-a{align-self:flex-start;max-width:94%;padding:10px 14px;border-radius:17px;background:#333;font-size:13.5px;line-height:1.45}
+.g-a p+p{margin-top:8px}
+.g-a .q{display:block;color:#C9C9C9}
+.grok-comp{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 9px;border-radius:23px;background:#262626;box-shadow:inset 0 0 0 1px #3D3D3D;font-size:13.5px}
+.grok-comp .plus{width:28px;height:28px;flex:none;border-radius:50%;background:#333;display:grid;place-items:center;font-size:16px;color:#BDBDBD}
+.grok-comp span{flex:1;line-height:1.35}
+.grok-comp .go{width:28px;height:28px;flex:none;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-size:16px}
+
+/* ---------- phone ---------- */
+.phone{position:relative;width:280px;height:586px;border-radius:42px;padding:2.5px;background:linear-gradient(135deg,#8E949C 0%,#3A3E45 18%,#1D2025 46%,#2B2F35 72%,#767C85 100%);box-shadow:0 30px 50px -22px rgba(0,0,0,.75),0 10px 18px -10px rgba(0,0,0,.6)}
+.phone::before,.phone::after{content:"";position:absolute;right:-2px;width:3px;border-radius:0 2px 2px 0;background:linear-gradient(90deg,#2A2D32,#6F757E)}
+.phone::before{top:132px;height:46px}
+.phone::after{top:196px;height:78px}
+.bezel{height:100%;border-radius:39.5px;background:#060607;padding:6.5px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.screen{position:relative;width:262px;height:568px;border-radius:33px;overflow:hidden}
+.screen-in{width:360px;height:780.45px;transform:scale(.727778);transform-origin:0 0;position:relative;font-family:var(--app);font-size:14px;line-height:1.3}
+.cam{position:absolute;z-index:5;top:12px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#050506;box-shadow:inset 0 0 0 2px #15171A}
+.app{position:absolute;inset:0;display:none;flex-direction:column}
+.stage[data-app="wa-dm"] .app-wa,.stage[data-app="wa-group"] .app-wa,.stage[data-app="kt-dm"] .app-kt,.stage[data-app="kt-group"] .app-kt,.stage[data-app="lock"] .app-lock{display:flex}
+.stage:not([data-app$="-dm"]) .v-dm,.stage:not([data-app$="-group"]) .v-group{display:none!important}
+.sb{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:2px 22px 0 24px;font:500 14px/1 var(--sans);letter-spacing:.01em}
+.sb svg{font-size:15px}
+.sb .pod{font-size:15px;margin-left:2px}
+.sb .r{margin-left:auto;display:flex;gap:3px;align-items:center}
+.sb .r svg:last-child{font-size:16px}
+.gest{height:22px;flex:none;display:grid;place-items:center}
+.gest::after{content:"";width:108px;height:4px;border-radius:2px;background:currentColor;opacity:.85}
+.tap{position:absolute;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.34);box-shadow:0 0 0 1.5px rgba(90,96,104,.75),0 2px 8px rgba(0,0,0,.25);pointer-events:none}
+
+/* WhatsApp */
+.app-wa{background:#F4F0E9;color:#0A1014}
+.app-wa .sb,.wa-bar{background:#fff}
+.wa-bar{height:58px;flex:none;display:flex;align-items:center;gap:4px;padding:0 6px 0 8px;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+.wa-bar>svg{font-size:24px;margin:0 6px}
+.wa-av{width:38px;height:38px;flex:none;border-radius:50%;background:#DFE5E7;color:#fff;display:grid;place-items:center;font-size:28px;overflow:hidden}
+.wa-av svg{transform:translateY(3px)}
+.wa-who{flex:1;min-width:0;padding-left:8px;display:flex;flex-direction:column}
+.wa-who b{font-weight:500;font-size:17px;line-height:1.25}
+.wa-who span{font-size:12.5px;color:#5E6A70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-chat{flex:1;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:10px 16px}
+.wa-day{align-self:center;margin-bottom:6px;padding:5px 12px;border-radius:8px;background:#fff;box-shadow:0 1px .5px rgba(11,20,26,.13);font-size:12.5px;color:#54656F}
+.wa-in,.wa-out{position:relative;max-width:82%;padding:6px 9px 7px;border-radius:10px;font-size:15.5px;line-height:1.32;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.wa-in{background:#fff;border-top-left-radius:0}
+.wa-out{align-self:flex-end;background:#D9FDD3;border-top-right-radius:0}
+.wa-in::before,.wa-out::before{content:"";position:absolute;top:0;width:0;height:0;border-top:11px solid #fff}
+.wa-in::before{left:-8px;border-left:8px solid transparent}
+.wa-out::before{right:-8px;border-top-color:#D9FDD3;border-right:8px solid transparent}
+.wa-t{float:right;display:flex;align-items:center;gap:3px;margin:7px 0 -3px 12px;font-size:11px;color:#5A6A73}
+.wa-t svg{font-size:16px;color:#53BDEB}
+.wa-g{display:flex;gap:7px;align-items:flex-start;max-width:86%}
+.wa-g .wa-av{width:28px;height:28px;font-size:20px}
+.wa-g .wa-in{max-width:none}
+.wa-n{display:block;font-weight:500;font-size:13.5px;margin-bottom:1px}
+.wa-input{flex:none;display:flex;align-items:center;gap:6px;padding:4px 6px 2px}
+.wa-field{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 12px;border-radius:24px;background:#fff;font-size:16.5px;color:#667781}
+.wa-field svg{font-size:24px;color:#54656F}
+.wa-field span{flex:1;min-width:0;white-space:nowrap;overflow:hidden}
+.wa-field .draft{color:#0A1014}
+.wa-field .clip{transform:rotate(-45deg)}
+.wa-btn{position:relative;width:48px;height:48px;flex:none;border-radius:50%;background:#1DAA61;color:#fff;display:grid;place-items:center;font-size:24px}
+.wa-btn .tap{left:1px;top:1px}
+
+/* KakaoTalk */
+.app-kt{background:#B2C7DA;color:#191919}
+.kt-bar{height:56px;flex:none;display:flex;align-items:center;gap:18px;padding:0 16px 0 14px}
+.kt-bar svg{font-size:24px}
+.kt-bar b{font-weight:700;font-size:18px;margin-left:-4px}
+.kt-bar b i{font-style:normal;font-weight:500;color:#2F4154;margin-left:6px}
+.kt-bar .sp{flex:1}
+.kt-chat{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:6px 12px}
+.kt-day{align-self:center;display:flex;align-items:center;gap:5px;margin-bottom:4px;padding:5px 12px 5px 10px;border-radius:999px;background:rgba(0,0,0,.43);color:#fff;font-size:12px}
+.kt-day svg{font-size:13px}
+.kt-row{display:flex;gap:8px;align-items:flex-start}
+.kt-av{width:40px;height:40px;flex:none;border-radius:16px;background:#8FAAC6;color:#E6EEF6;display:grid;place-items:center;font-size:32px;overflow:hidden}
+.kt-av svg{transform:translateY(4px)}
+.kt-av.b{background:#9DB79A;color:#EAF2E6}
+.kt-name{font-size:12.5px;color:#3F4B57;margin:1px 0 4px 2px}
+.kt-line{display:flex;align-items:flex-end;gap:5px}
+.kt-in,.kt-out{max-width:228px;padding:8px 12px;border-radius:15px;font-size:15px;line-height:1.35}
+.kt-in{background:#fff;border-top-left-radius:4px}
+.kt-out{background:#FEE500;border-top-right-radius:4px}
+.kt-t{font-size:11px;color:#34465A;white-space:nowrap;line-height:1.2}
+.kt-me{display:flex;align-items:flex-end;justify-content:flex-end;gap:5px}
+.kt-meta{display:flex;flex-direction:column;align-items:flex-end}
+.kt-input{flex:none;min-height:54px;display:flex;align-items:center;gap:8px;padding:7px 8px 7px 10px;background:#fff}
+.kt-input>svg{font-size:27px;color:#7B7F86}
+.kt-field{flex:1;min-width:0;height:38px;display:flex;align-items:center;gap:8px;padding:0 9px 0 14px;border-radius:19px;background:#F3F4F5;font-size:15px}
+.kt-field span{flex:1;min-width:0;white-space:nowrap;overflow:hidden}
+.kt-field .ph{color:#686D75}
+.kt-field svg{font-size:23px;color:#7B7F86}
+.kt-hash{width:38px;height:38px;flex:none;border-radius:50%;background:#F3F4F5;color:#7B7F86;display:grid;place-items:center;font-weight:500;font-size:19px}
+.kt-send{position:relative;width:38px;height:38px;flex:none;border-radius:14px;background:#FEE500;color:#191919;display:grid;place-items:center;font-size:21px}
+.kt-send .tap{left:-4px;top:-4px}
+.app-kt .gest{background:#fff}
+
+/* Lock screen */
+.app-lock{background:linear-gradient(165deg,#22303A 0%,#141C23 42%,#0C1014 100%);color:#fff}
+.lk-top{padding:26px 26px 22px;font-family:var(--sans)}
+.lk-date{font-size:16px;font-weight:500;color:#DCE3EA}
+.lk-clock{margin-top:2px;font-size:76px;line-height:1;font-weight:400;letter-spacing:-.02em}
+.lk-list{flex:1;display:flex;flex-direction:column;gap:3px;padding:0 14px}
+.nt{display:flex;gap:14px;padding:15px 16px 16px;background:#262C33;border-radius:5px}
+.nt:first-child{border-radius:26px 26px 5px 5px}
+.nt:last-child{border-radius:5px 5px 26px 26px}
+.nt-av{position:relative;width:42px;height:42px;flex:none}
+.nt-av>i{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#55616D;color:#DCE3EA;font-size:31px}
+.nt-av>i svg{transform:translateY(3px)}
+.nt-av .logo{position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;box-shadow:0 0 0 2px #262C33;border-radius:50%}
+.nt-av .logo-kt{border-radius:50%}
+.nt-body{flex:1;min-width:0}
+.nt-head{display:flex;align-items:baseline;gap:6px;font-size:12.5px;color:#AAB4BF}
+.nt-head b{font-weight:500;font-size:15px;color:#fff}
+.nt-text{margin-top:2px;font-size:14.5px;line-height:1.35;color:#D5DCE3}
+.nt-x{width:26px;height:26px;flex:none;border-radius:50%;background:#353C45;display:grid;place-items:center;font-size:18px;color:#D5DCE3}
+.lk-foot{flex:none;display:grid;place-items:center;gap:10px;padding-bottom:10px;font-size:22px;color:#DCE3EA}
+
+/* choreography: plays on initial load (non-OG) and tab switch; resting state stays fully visible */
+@keyframes step{from{opacity:0;transform:translateY(10px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@keyframes tap{0%{opacity:0;transform:scale(1.5)}30%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+@keyframes live-pulse{0%,100%{box-shadow:0 0 0 0 rgba(76,194,90,.55)}65%{box-shadow:0 0 0 7px rgba(76,194,90,0)}}
+@keyframes nudge-x{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+@keyframes hit-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes panel-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes rise-in{from{transform:translateY(18px)}to{transform:none}}
+@media (prefers-reduced-motion:no-preference){
+  .stage.play [data-step]{animation:step .7s var(--ease) both;animation-delay:calc(var(--d,0)*1ms)}
+  .stage.play .tap{animation:tap .9s var(--ease) both;animation-delay:1500ms}
+  html:not(.og) .live b::before{animation:live-pulse 2.2s ease-out infinite}
+  html:not(.og) .lens-via svg{animation:nudge-x 2.4s ease-in-out infinite}
+  html:not(.og) .lp-hit::after{animation:hit-pulse 3s ease-in-out infinite}
+  html:not(.og) .lp-row.lp-hit::after{animation-delay:1.5s}
+  .pp.in,.kit-read.in{animation:panel-in .24s var(--ease) both}
+  .rise{animation:rise-in .55s var(--ease) both}
+  .shot,.mode,.sec-ui,.flow-agents,.flow-phone,.step-ic{transition:transform .28s var(--ease),border-color .22s ease,box-shadow .28s var(--ease)}
+  .setup figure:hover .shot{transform:translateY(-4px);border-color:var(--stroke-2)}
+  .mode:hover,.sec-card:hover .sec-ui{transform:translateY(-3px);border-color:var(--stroke-2)}
+  .steps li:hover .step-ic{transform:scale(1.06);box-shadow:inset 0 0 0 1px var(--green-stroke)}
+}
+
+/* ---------- sections ---------- */
+section{padding:104px 0}
+.band{background:#171A1E;border-block:1px solid var(--stroke)}
+.head{max-width:760px}
+.head h2{font-size:40px;line-height:1.12;font-weight:600;letter-spacing:-.024em}
+html[lang="ko"] .head h2{font-size:34px;line-height:1.3;letter-spacing:-.015em;font-weight:700}
+.head p{margin-top:14px;font-size:18px;color:var(--dim);max-width:38em}
+h3{font-size:18px;line-height:1.35;font-weight:600;letter-spacing:-.005em}
+
+/* shared bits */
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px 0 9px;border-radius:999px;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--stroke-2);font-size:13.5px;font-weight:500;white-space:nowrap}
+.chip .logo{width:16px;height:16px}
+.chip>svg{font-size:15px}
+.chip.plain{padding:0 12px}
+.tag{margin-left:10px;padding:2px 9px;border-radius:999px;background:var(--green-bg);color:var(--green);font-size:12px;font-weight:500}
+.card{background:var(--surface);border:1px solid var(--stroke);border-radius:20px}
+
+/* setup */
+.setup{margin-top:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}
+.setup figure{margin:0}
+.shot{aspect-ratio:9/13;border-radius:16px;overflow:hidden;background:var(--bg);border:1px solid var(--stroke);-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.shot img{width:100%;height:100%;object-fit:cover;object-position:top}
+.setup figcaption{margin-top:6px}
+.setup figcaption p{margin-top:4px;font-size:15.5px;color:var(--dim)}
+
+/* how: agent -> tunnel -> phone */
+.flow{margin-top:56px;display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr) 250px;align-items:center}
+.flow-agents{padding:24px}
+.flow-logos{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:13px}
+.flow-logos li{display:flex;align-items:center;gap:11px;font-size:15.5px;font-weight:500}
+.flow-logos .logo{width:24px;height:24px}
+.flow-cap{margin-top:20px;padding-top:16px;border-top:1px solid var(--stroke);font-size:14.5px;color:var(--dim)}
+.flow-link{position:relative;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;gap:16px;min-width:0;padding:0 16px}
+.flow-link::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:linear-gradient(90deg,var(--green-dot) 6px,transparent 6px) 0 0/14px 2px repeat-x;opacity:.75}
+@keyframes wire{to{background-position:14px 0}}
+@media (prefers-reduced-motion:no-preference){.flow-link::before{animation:wire 1.2s linear infinite}}
+.flow-sub{align-self:end;font-size:14px;color:var(--dim);text-align:center}
+.flow-badge{position:relative;display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px 0 14px;border-radius:999px;background:var(--green-bg);box-shadow:inset 0 0 0 1px var(--green-stroke),0 0 0 8px var(--bg);color:var(--green);font-weight:600;font-size:15.5px;white-space:nowrap}
+.flow-badge svg{font-size:17px}
+.flow-no{align-self:start;list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.flow-no li{display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 10px;line-height:1.2;border-radius:999px;border:1px dashed var(--stroke-2);font-size:13.5px;color:var(--hint);white-space:nowrap}
+.flow-no .x{position:relative;display:grid;font-size:15px}
+.flow-no .x::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:1.5px;margin-top:-.75px;border-radius:1px;background:var(--red);transform:rotate(-45deg)}
+.flow-phone{position:relative;display:flex;flex-direction:column;align-items:center;padding:34px 16px 18px;border-radius:34px;border:2px solid #3A3E45;background:#0F1114;text-align:center}
+.flow-phone::before{content:"";position:absolute;top:12px;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#23272D}
+.flow-phone img{width:52px;height:52px;border-radius:14px}
+.flow-phone h3{margin-top:10px;font-size:17px}
+.flow-apk{margin-top:2px;font-size:13.5px;color:var(--dim)}
+.flow-mods{list-style:none;margin:16px 0 0;padding:0;width:100%;display:grid;gap:6px}
+.flow-mods li{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:12px;background:var(--surface);font-size:14px;font-weight:500;text-align:left}
+.flow-mods svg{font-size:17px;color:var(--green)}
+.flow-phone .gest{margin-top:10px;height:14px;color:#4A515A}
+.flow-phone .gest::after{width:72px}
+
+/* how: network modes */
+.modes{margin-top:56px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.mode{padding:24px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--stroke);font:500 14px/1 var(--app)}
+.seg span{height:38px;display:grid;place-items:center;border-radius:9px;color:var(--dim)}
+.seg .on{background:var(--green-cta);color:#fff}
+.mode h3{margin-top:22px;font-size:20px;display:flex;align-items:center}
+.facts{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.facts li{display:flex;align-items:center;gap:10px;font-size:15.5px}
+.facts svg{font-size:18px;color:var(--green)}
+.for{margin-top:20px;padding-top:18px;border-top:1px solid var(--stroke)}
+.for-k{display:block;margin-bottom:10px;font-size:13.5px;color:var(--hint)}
+.modes-foot{margin-top:20px;display:flex;align-items:center;gap:10px;font-size:15px;color:var(--dim)}
+.modes-foot svg{font-size:18px;color:var(--hint)}
+
+/* tools: phone -> tree */
+.lens{margin-top:56px;display:grid;grid-template-columns:240px auto minmax(0,1fr);gap:28px;align-items:center}
+.lens-phone{border-radius:28px;border:2px solid #3A3E45;background:#0E1013;padding:16px 12px 18px;font-family:var(--app);color:#E3E6EA}
+.lp-title{padding:4px 8px 12px;font-size:20px}
+.lp-box{position:relative;border-radius:12px}
+.lp-box::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.lp-hit::after{box-shadow:0 0 0 1.5px var(--blue)}
+.lp-id{position:absolute;z-index:1;top:-9px;right:12px;padding:0 6px;border-radius:5px;background:var(--blue);color:#0B1622;font:600 11px/16px var(--mono)}
+.lp-search{display:flex;align-items:center;gap:8px;height:40px;padding:0 13px;border-radius:20px;background:#22262C;font-size:13px;color:#A3ADB8}
+.lp-search svg{font-size:17px}
+.lp-list{margin-top:18px;padding:8px 4px 4px;display:grid;gap:4px}
+.lp-list::after{box-shadow:0 0 0 1.5px rgba(108,182,255,.45)}
+.lp-list>.lp-id{right:auto;left:12px;background:#1B2B3D;color:var(--blue);box-shadow:inset 0 0 0 1px rgba(108,182,255,.45)}
+.lp-row{display:flex;align-items:center;gap:10px;padding:8px}
+.lp-row i{width:28px;height:28px;flex:none;border-radius:50%;background:#1D2A3A;display:grid;place-items:center;font-size:15px;color:#8AB4F8}
+.lp-row b{display:block;font-weight:400;font-size:13.5px;line-height:1.3}
+.lp-row div span{display:block;font-size:12px;line-height:1.35;color:#9AA4B0}
+.lens-via{display:grid;justify-items:center;gap:10px}
+.lens-via code{padding:5px 11px;border-radius:8px;background:var(--green-bg);box-shadow:inset 0 0 0 1px var(--green-stroke);font-size:13px;color:var(--green);white-space:nowrap}
+.lens-via svg{font-size:24px;color:var(--green)}
+.lens-out{min-width:0}
+.tree{border:1px solid var(--stroke);border-radius:16px;background:#0F1114;overflow:hidden}
+.tree-bar{display:flex;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--stroke);font:13px var(--mono);color:var(--hint)}
+.tree pre{margin:0;padding:18px;overflow-x:auto;font-size:12.5px;line-height:1.85;color:#C9D1D9;scrollbar-width:thin;scrollbar-color:var(--stroke-2) transparent}
+.tree .k{color:var(--green)} .tree .id{color:var(--blue)} .tree .s{color:var(--amber)} .tree .c{color:var(--hint)}
+.outcomes{margin:18px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:10px 24px;font-size:14.5px;color:var(--dim)}
+.outcomes li{display:flex;align-items:center;gap:9px}
+.outcomes code{padding:2px 10px;border-radius:999px;font-size:12.5px;line-height:1.7}
+.o-sent{background:var(--green-bg);color:var(--green)}
+.o-not{background:var(--amber-bg);color:var(--amber)}
+.o-unk{background:var(--surface-2);color:var(--dim)}
+
+/* tools: the 13, grouped */
+.kit-wrap{margin-top:64px}
+.kit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.kit h3{display:flex;align-items:center;gap:9px;padding-bottom:12px;border-bottom:1px solid var(--stroke);font-size:16px}
+.kit h3 svg{font-size:18px;color:var(--green)}
+.kit h3 .n{margin-left:auto;font:400 13px var(--mono);color:var(--hint)}
+.kit-chips{margin-top:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.tool{height:36px;padding:0 12px;border-radius:9px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--stroke-2);font:13.5px var(--mono);color:#C9D1D9;white-space:nowrap;transition:background-color .15s,color .15s,box-shadow .15s}
+.tool:hover{background:var(--surface-2);color:var(--text)}
+.tool[aria-pressed="true"]{background:var(--green-bg);box-shadow:inset 0 0 0 1px var(--green-stroke);color:var(--green)}
+.kit-read{margin-top:28px;display:flex;align-items:center;gap:8px 16px;min-height:56px;padding:12px 20px;border-radius:14px;background:#0F1114;border:1px solid var(--stroke);font-size:15.5px}
+.kit-read code{flex:none;font-size:13.5px;color:var(--green)}
+
+/* security */
+.sec{margin-top:56px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:44px 24px}
+.sec-card{grid-column:span 5;display:flex;flex-direction:column}
+.sec-card.wide{grid-column:span 7}
+.sec-card h3{margin-top:18px}
+.sec-card p{margin-top:4px;font-size:15.5px;color:var(--dim)}
+.sec-ui{flex:1;min-height:184px;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px;border-radius:16px;background:var(--surface);border:1px solid var(--stroke);font-family:var(--app);font-size:14px;line-height:1.35}
+.ui-pair{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px 24px}
+.ui-k{display:block;font-size:13px;color:var(--dim)}
+.ui-code{display:block;margin-top:4px;font:700 36px/1.15 var(--mono);letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ui-code.masked{color:var(--hint);letter-spacing:.1em}
+.ui-to{font-size:22px;color:var(--hint)}
+.ui-approve{display:grid;gap:10px}
+.ui-go{display:grid;place-items:center;height:40px;border-radius:10px;background:var(--green-cta);color:#fff;font-weight:500;font-size:14px}
+.ui-badges{list-style:none;margin:0;padding:0;display:flex;gap:8px}
+.ui-badges li{display:flex;align-items:center;gap:8px;height:32px;padding:0 13px 0 10px;border-radius:999px;background:var(--green-bg);box-shadow:inset 0 0 0 1px var(--green-stroke);font:500 13px var(--mono);color:var(--green);white-space:nowrap}
+.ui-badges svg{font-size:15px}
+.ui-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ui-row.in{padding:0 14px 0 16px}
+.ui-row b{display:block;font-weight:500;font-size:15px}
+.ui-row span{color:var(--dim);font-size:13px}
+.switch{position:relative;width:36px;height:16px;flex:none;border-radius:8px;background:#2A4A33}
+.switch::after{content:"";position:absolute;right:-2px;top:-4px;width:24px;height:24px;border-radius:50%;background:#4CC25A;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.blocked .chip{color:var(--dim);font-family:var(--sans)}
+.blocked .chip>svg{color:var(--red)}
+.ui-call{display:grid;gap:8px;font:13px/1.5 var(--mono);color:#C9D1D9}
+.ui-call div{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ui-call svg{font-size:16px;color:var(--hint)}
+.ui-call code{padding:1px 9px;border-radius:999px;background:var(--amber-bg);box-shadow:inset 0 0 0 1px var(--amber-stroke);color:var(--amber);font-size:12.5px}
+.ui-hr{height:1px;background:var(--stroke)}
+.live{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;border-radius:14px;background:var(--green-bg);box-shadow:inset 0 0 0 1px var(--green-stroke)}
+.live>div{flex:1;min-width:0}
+.live b{display:flex;align-items:center;gap:8px;font-weight:500;font-size:15px;color:var(--green)}
+.live b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green-dot)}
+.live span{font-size:13px;color:var(--dim)}
+.ui-btn{flex:none;display:grid;place-items:center;height:38px;padding:0 16px;border-radius:10px;background:#262C34;box-shadow:inset 0 0 0 1px var(--stroke-2);font-weight:500;font-size:14px;color:var(--text)}
+.ui-row .ui-btn.danger{color:var(--red);font-size:14px}
+
+/* start */
+.start{margin-top:56px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;align-items:center}
+.steps{margin:0;padding:0;list-style:none;display:grid}
+.steps li{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);gap:16px;padding-bottom:28px}
+.steps li:last-child{padding-bottom:0}
+.steps li:not(:last-child)::before{content:"";position:absolute;left:21px;top:50px;bottom:6px;width:2px;border-radius:1px;background:var(--stroke)}
+.step-ic{width:44px;height:44px;border-radius:12px;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--stroke-2);display:grid;place-items:center;font-size:21px;color:var(--green)}
+.steps h3{display:flex;align-items:baseline;gap:10px;font-size:17px}
+.steps h3 i{font:500 13px var(--mono);font-style:normal;color:var(--hint)}
+.steps p{margin-top:2px;font-size:15px;color:var(--dim)}
+.prompt{padding:12px}
+.prompt .tab svg{font-size:17px}
+.pp{margin-top:12px;padding:22px 24px;min-height:152px;border-radius:14px;background:#0F1114;box-shadow:inset 0 0 0 1px var(--stroke);font-size:18px;line-height:1.55;text-wrap:pretty}
+.pp[hidden]{display:none}
+.pp .u{color:var(--blue);overflow-wrap:anywhere}
+.pp-cli{display:flex;gap:12px;font:14px/1.75 var(--mono);color:#C9D1D9;overflow-wrap:anywhere}
+html[lang="ko"] .pp-cli{word-break:normal}
+.pp-cli b{flex:none;color:var(--green);font-weight:400;user-select:none}
+.prompt-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 4px 0 12px}
+.pp-for{font-size:14px;line-height:1.45;color:var(--dim)}
+.pp-for[hidden]{display:none}
+.copy{flex:none;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:10px;background:var(--green-cta);color:#fff;font-size:14.5px;font-weight:600;transition:background-color .15s,transform .15s var(--ease)}
+.copy:hover{background:var(--green-cta-hover)}
+.copy:active{transform:translateY(1px)}
+.copy svg{font-size:16px}
+.final{margin-top:88px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px}
+.final p{margin-top:6px;color:var(--dim)}
+.final h3{font-size:26px;letter-spacing:-.015em}
+footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;color:var(--hint)}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 32px}
+.foot p{max-width:46em}
+.foot nav{display:flex;gap:22px}
+.foot a:hover{color:var(--text)}
+
+/* ---------- responsive ---------- */
+@media (max-width:1240px){
+  .wrap{padding:0 28px}
+  .hero h1{font-size:52px}
+  html[lang="ko"] .hero h1{font-size:40px}
+  .hero-grid{gap:32px}
+  .stage{padding:14px 18px 18px}
+  .stage-body{grid-template-columns:340px 280px;gap:18px}
+}
+@media (min-width:1101px) and (max-width:1240px){
+  .works ul{max-width:300px}
+}
+@media (max-width:1100px){
+  .hero{padding-top:28px}
+  .hero-grid{grid-template-columns:minmax(0,1fr);gap:48px}
+  .hero-copy{max-width:640px}
+  .stage{justify-self:center}
+  .stage-body{grid-template-columns:360px 280px;gap:24px}
+  .flow{grid-template-columns:minmax(0,260px) minmax(0,1fr) 230px}
+  .lens{grid-template-columns:220px auto minmax(0,1fr);gap:20px}
+  .kit{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 24px}
+  .start{grid-template-columns:minmax(0,1fr);gap:44px}
+  .sec-card,.sec-card.wide{grid-column:span 6}
+  .ui-to{display:none}
+  .ui-approve{width:100%}
+  .ui-badges li{flex:1;justify-content:center}
+}
+@keyframes wire-v{to{background-position:0 14px}}
+@media (max-width:900px){
+  .flow{grid-template-columns:minmax(0,1fr);justify-items:center}
+  .flow-agents{width:100%}
+  .flow-logos{display:flex;flex-wrap:wrap;gap:12px 22px}
+  .flow-link{grid-template-rows:auto;gap:12px;padding:26px 0}
+  .flow-link::before{left:50%;right:auto;top:0;bottom:0;width:2px;height:auto;margin:0 0 0 -1px;background:linear-gradient(180deg,var(--green-dot) 6px,transparent 6px) 0 0/2px 14px repeat-y;animation-name:wire-v}
+  .flow-sub,.flow-no{position:relative;padding:6px 10px;background:var(--bg)}
+  .flow-phone{width:250px}
+  .lens{grid-template-columns:minmax(0,1fr);justify-items:center;gap:18px}
+  .lens-phone{width:240px}
+  .lens-via svg{transform:rotate(90deg)}
+  .lens-out{width:100%}
+}
+@media (max-width:760px){
+  .wrap{padding:0 16px}
+  .nav{height:56px;gap:12px}
+  .nav-links a{display:none}
+  .nav-links{gap:10px}
+  .nav .btn-sm{display:none}
+  .hero{padding:20px 0 56px}
+  .hero h1{font-size:42px}
+  html[lang="ko"] .hero h1{font-size:33px}
+  .lead,.lead-2{font-size:17px}
+  html[lang="ko"] .lead,html[lang="ko"] .lead-2{font-size:16px}
+  .cta .btn{flex:1 1 auto}
+  .works{margin-top:32px}
+  .works ul{max-width:300px}
+  .stage{width:100%;padding:12px 12px 22px;border-radius:22px}
+  .tab{font-size:12.5px;gap:6px;height:40px;white-space:normal;line-height:1.15;text-align:left;padding:0 6px}
+  .tab .logo{width:16px;height:16px}
+  .stage-body{grid-template-columns:minmax(0,1fr);justify-items:center;gap:22px}
+  .agents{width:100%;max-width:360px;height:auto}
+  .agent{height:auto;min-height:420px}
+  .ui-muse{min-height:444px}
+  section{padding:72px 0}
+  .head h2{font-size:31px}
+  html[lang="ko"] .head h2{font-size:27px}
+  .head p{font-size:16.5px}
+  .setup{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:40px}
+  .setup figure{display:grid;grid-template-columns:128px minmax(0,1fr);gap:18px;align-items:center}
+  .shot{border-radius:12px}
+  .setup figcaption{margin:0}
+  .flow,.modes,.lens,.sec,.start{margin-top:40px}
+  .modes,.sec{grid-template-columns:minmax(0,1fr);gap:16px}
+  .sec{gap:32px}
+  .mode{padding:20px}
+  .modes-foot{align-items:flex-start}
+  .modes-foot svg{margin-top:2px}
+  .kit-wrap{margin-top:44px;display:flex;flex-direction:column}
+  .kit{grid-template-columns:minmax(0,1fr);gap:28px}
+  .kit-chips{flex-direction:row;flex-wrap:wrap}
+  .tool{height:40px}
+  .kit-read{order:-1;position:sticky;top:12px;z-index:2;margin:0 0 24px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:68px;padding:12px 16px;box-shadow:0 14px 24px -14px rgba(0,0,0,.9)}
+  .sec-card,.sec-card.wide{grid-column:auto}
+  .sec-ui{padding:20px 16px;min-height:0}
+  .ui-code{font-size:32px}
+  .steps li{padding-bottom:22px}
+  .prompt .tab svg,.prompt .tab .logo{display:none}
+  .pp{padding:18px;font-size:17px}
+  .pp-cli{font-size:13.5px}
+  .prompt-foot{flex-direction:column;align-items:stretch;padding:12px 4px 4px}
+  .copy{justify-content:center;height:44px}
+  .final{margin-top:64px}
+  .final .btn{flex:1 1 auto}
+}
+
+/* ---------- OG card: index.html?og=1 rendered at 1280x640 ---------- */
+html.og body{width:1280px;height:640px;overflow:hidden}
+html.og .nav-links,html.og main>section:not(.hero),html.og footer,html.og .tabs,html.og .fine,html.og .cta{display:none}
+html.og .wrap{max-width:none;padding:0 0 0 60px}
+html.og header{position:absolute;left:0;top:54px}
+html.og .nav{height:auto}
+html.og .brand{font-size:26px;gap:14px}
+html.og .brand img{width:46px;height:46px;border-radius:12px}
+html.og .hero{padding:0;height:640px}
+html.og .hero-grid{height:640px;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+html.og .hero-copy{padding-top:56px}
+html.og .hero h1{font-size:68px}
+html.og .lead{display:none}
+html.og .lead-og{display:block;font-size:25px;line-height:1.45;margin-top:24px;max-width:17em}
+html.og .lead-2{font-size:25px;margin-top:12px}
+html.og .works{margin-top:40px}
+html.og .works-label{display:none}
+html.og .works ul{flex-wrap:nowrap;gap:14px}
+html.og .works li{font-size:17px}
+html.og .works .logo{width:22px;height:22px}
+html.og .stage{border:0;border-radius:0;background:none;padding:0 48px 0 0}
+html.og .stage-body{margin:0}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="g-muse" x1="133.245" y1="109.046" x2="24.9203" y2="-12.5565" gradientUnits="userSpaceOnUse"><stop offset=".255" stop-color="#0082FB"/><stop offset=".697" stop-color="#0064E0"/><stop offset="1" stop-color="#0040DC"/></linearGradient>
+<symbol id="i-muse" viewBox="0 0 100 100"><path fill="url(#g-muse)" d="M24.6257 16.1214C28.2365 16.1214 30.8187 18.9408 30.8187 23.3643C30.8185 27.7868 30.1055 31.7765 28.9225 40.2466C28.0743 46.1813 26.62 55.2418 26.0132 59.0088C27.1782 56.7815 29.9074 51.5757 30.3914 50.5982C36.1081 39.061 42.0657 28.7544 43.7826 26.0254C46.0594 22.382 48.062 20.9229 51.1597 20.9229C52.7685 20.923 54.6826 21.7357 55.6315 22.819C56.9178 24.2895 57.1859 26.6602 57.1411 29.244C57.0738 33.2073 56.5599 39.5264 55.8553 46.5698C55.5416 49.7057 54.9365 56.1066 54.5288 60.4004C58.1883 53.8532 64.9609 41.8109 67.6921 37.6058C70.0727 33.9402 72.466 31.5797 75.6836 31.5796C78.4595 31.5796 81.8809 33.5416 81.6772 38.7573C81.3774 46.4556 80.2673 63.2232 79.7607 70.7479C83.1662 65.7913 87.6377 58.4543 89.3148 55.6966C91.0104 52.908 92.75 50.6542 95.3898 50.5778C98.0987 50.4995 99.913 52.341 99.9959 55.1839C100.078 58.0277 98.3835 61.2256 96.1344 64.856C93.6937 68.7957 90.9621 73.0123 87.6383 76.9491C84.3148 80.8856 81.2604 83.8782 76.5991 83.8786C72.4243 83.8786 69.4869 81.1043 69.283 76.0254C69.1768 73.364 69.6804 67.6405 70.0602 63.1673C70.5 57.9875 71.0315 52.9861 71.403 49.6786C67.7337 56.3979 60.0101 70.4676 56.5348 75.9603C53.1343 81.3339 51.4774 83.2269 47.8882 83.2275C44.2977 83.2275 42.7226 80.6416 42.6717 76.7497C42.6142 72.5285 45.7852 47.1821 46.8587 38.737C45.1183 42.4616 40.839 51.6056 38.1551 57.0435C35.5587 62.3055 31.204 71.3978 28.0436 76.6357C25.7668 80.4094 23.2092 83.2273 19.4173 83.2275C15.6252 83.2275 13.4847 80.6784 13.4847 76.5788C13.4847 72.4794 14.6716 65.6492 15.9465 57.1777C16.5839 53.0781 17.3108 48.6133 18.1315 43.8761C18.7324 40.448 19.7764 34.4169 20.4183 30.7129C17.502 35.2539 12.2536 43.4278 10.6567 45.8903C8.88113 48.6291 7.28747 50.626 4.64681 50.6266C1.7329 50.6266 0.000532901 48.3522 0 45.7113C0 43.0703 1.34323 41.0344 3.52376 37.4512C6.32403 32.8465 11.3578 26.57 14.1154 23.2747C17.3656 19.3912 20.6139 16.1219 24.6257 16.1214Z"/></symbol>
+<symbol id="i-dots" viewBox="0 0 80.0781 80.0781"><path fill="currentColor" fill-rule="evenodd" d="M40.0391 0C62.152 0 80.0781 17.9261 80.0781 40.0391C80.0781 62.152 62.152 80.0781 40.0391 80.0781C17.9261 80.0781 0 62.152 0 40.0391C0 17.9261 17.9261 0 40.0391 0ZM40.0391 24.1992C31.2907 24.1992 24.1992 31.2907 24.1992 40.0391C24.1992 48.7874 31.2907 55.8789 40.0391 55.8789C48.7874 55.8789 55.8789 48.7874 55.8789 40.0391C55.8789 31.2907 48.7874 24.1992 40.0391 24.1992Z"/></symbol>
+<symbol id="i-bot" viewBox="-15 -15 259 259"><g transform="translate(114.2705 114.2705) scale(1.0403973220146152) translate(-114.2705 -114.2705)"><path fill="currentColor" d="M221.23 74.07C226.83 88.96 229.26 104.98 228.35 120.86C227.48 135.80 223.65 150.55 217.14 164.02C194.82 210.17 144.19 235.89 93.76 226.68C81.80 224.50 70.20 220.40 59.53 214.58C48.04 208.31 37.64 200.05 28.94 190.27C19.60 179.80 12.24 167.61 7.30 154.47C1.70 139.58 -0.73 123.56 0.19 107.68C1.05 92.74 4.88 77.99 11.39 64.52C33.71 18.37 84.34 -7.35 134.77 1.86C146.73 4.04 158.33 8.14 169.00 13.96C180.49 20.23 190.89 28.49 199.59 38.27C208.93 48.74 216.29 60.94 221.23 74.07Z"/><path style="fill:var(--eye,#fff)" d="M114.40 49.45L117.68 49.47L120.89 50.12L123.90 51.40L126.58 53.29L128.75 55.74L130.74 58.36L132.67 61.01L134.59 63.67L136.49 66.35L138.35 69.06L140.18 71.78L142.00 74.52L143.78 77.26L145.55 80.03L147.28 82.82L148.81 85.72L149.71 88.87L149.89 92.13L149.32 95.36L148.01 98.37L146.02 100.97L143.47 103.02L140.51 104.41L137.29 105.07L134.02 104.98L130.85 104.17L127.92 102.70L125.36 100.64L123.30 98.10L121.55 95.33L119.76 92.57L117.96 89.83L116.15 87.09L114.30 84.37L112.46 81.67L110.58 78.97L108.68 76.29L106.77 73.62L104.84 70.97L102.97 68.27L101.76 65.23L101.43 61.98L101.99 58.76L103.39 55.80L105.52 53.30L108.17 51.38L111.18 50.09Z"/><path style="fill:var(--eye,#fff)" d="M162.75 26.43L165.71 26.73L168.56 27.58L171.28 28.83L173.81 30.37L176.18 32.19L178.32 34.27L180.29 36.51L182.20 38.81L184.06 41.14L185.86 43.52L187.60 45.92L189.30 48.39L190.93 50.88L192.51 53.41L194.03 55.98L195.50 58.58L196.90 61.20L198.23 63.86L199.23 66.68L199.80 69.60L199.77 72.58L198.95 75.42L197.05 77.70L194.30 78.76L191.34 78.55L188.56 77.49L186.06 75.88L183.84 73.88L181.92 71.60L180.29 69.11L178.90 66.47L177.46 63.87L175.98 61.27L174.43 58.72L172.84 56.20L171.20 53.71L169.51 51.25L167.76 48.85L165.96 46.47L164.11 44.12L162.20 41.84L160.24 39.58L158.50 37.16L157.21 34.48L156.69 31.56L157.51 28.74L159.83 26.94Z"/></g></symbol>
+<symbol id="i-claude" viewBox="0 0 24 24"><path fill="#D97757" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol>
+<symbol id="i-openai" viewBox="0 0 24 24"><path fill="currentColor" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></symbol>
+<symbol id="i-cursor" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"/></symbol>
+<symbol id="i-openclaw" viewBox="0 0 120 120"><defs><linearGradient id="oc-g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff4d4d"/><stop offset="100%" stop-color="#991b1b"/></linearGradient></defs><path fill="url(#oc-g)" d="M60 10 C30 10 15 35 15 55 C15 75 30 95 45 100 L45 110 L55 110 L55 100 C55 100 60 102 65 100 L65 110 L75 110 L75 100 C90 95 105 75 105 55 C105 35 90 10 60 10Z"/><path fill="url(#oc-g)" d="M20 45 C5 40 0 50 5 60 C10 70 20 65 25 55 C28 48 25 45 20 45Z"/><path fill="url(#oc-g)" d="M100 45 C115 40 120 50 115 60 C110 70 100 65 95 55 C92 48 95 45 100 45Z"/><path d="M45 15 Q35 5 30 8" fill="none" stroke="#ff4d4d" stroke-width="4" stroke-linecap="round"/><path d="M75 15 Q85 5 90 8" fill="none" stroke="#ff4d4d" stroke-width="4" stroke-linecap="round"/><circle cx="45" cy="35" r="6" fill="#181A1F"/><circle cx="75" cy="35" r="6" fill="#181A1F"/><circle cx="46" cy="34" r="2.5" fill="#DDE2E9" opacity=".82"/><circle cx="76" cy="34" r="2.5" fill="#DDE2E9" opacity=".82"/></symbol>
+<symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></symbol>
+<symbol id="i-kt" viewBox="0 0 24 24"><path fill="currentColor" d="M22.125 0H1.875C.8394 0 0 .8394 0 1.875v20.25C0 23.1606.8394 24 1.875 24h20.25C23.1606 24 24 23.1606 24 22.125V1.875C24 .8394 23.1606 0 22.125 0zM12 18.75c-.591 0-1.1697-.0413-1.7317-.1209-.5626.3965-3.813 2.6797-4.1198 2.7225 0 0-.1258.0489-.2328-.0141s-.0876-.2282-.0876-.2282c.0322-.2198.8426-3.0183.992-3.5333-2.7452-1.36-4.5701-3.7686-4.5701-6.5135C2.25 6.8168 6.6152 3.375 12 3.375s9.75 3.4418 9.75 7.6875c0 4.2457-4.3652 7.6875-9.75 7.6875zM8.0496 9.8672h-.8777v3.3417c0 .2963-.2523.5372-.5625.5372s-.5625-.2409-.5625-.5372V9.8672h-.8777c-.3044 0-.552-.2471-.552-.5508s.2477-.5508.552-.5508h2.8804c.3044 0 .552.2471.552.5508s-.2477.5508-.552.5508zm10.9879 2.9566a.558.558 0 0 1 .108.4167.5588.5588 0 0 1-.2183.371.5572.5572 0 0 1-.3383.1135.558.558 0 0 1-.4493-.2236l-1.3192-1.7479-.1952.1952v1.2273a.5635.5635 0 0 1-.5627.5628.563.563 0 0 1-.5625-.5625V9.3281c0-.3102.2523-.5625.5625-.5625s.5625.2523.5625.5625v1.209l1.5694-1.5694c.0807-.0807.1916-.1252.312-.1252.1404 0 .2814.0606.3871.1661.0985.0984.1573.2251.1654.3566.0082.1327-.036.2542-.1241.3425l-1.2818 1.2817 1.3845 1.8344zm-8.3502-3.5023c-.095-.2699-.3829-.5475-.7503-.5557-.3663.0083-.6542.2858-.749.5551l-1.3455 3.5415c-.1708.5305-.0217.7272.1333.7988a.8568.8568 0 0 0 .3576.0776c.2346 0 .4139-.0952.4678-.2481l.2787-.7297 1.7152.0001.2785.7292c.0541.1532.2335.2484.4681.2484a.8601.8601 0 0 0 .3576-.0775c.1551-.0713.3041-.2681.1329-.7999l-1.3449-3.5398zm-1.3116 2.4433l.5618-1.5961.5618 1.5961H9.3757zm5.9056 1.3836c0 .2843-.2418.5156-.5391.5156h-1.8047c-.2973 0-.5391-.2314-.5391-.5156V9.3281c0-.3102.2576-.5625.5742-.5625s.5742.2523.5742.5625v3.3047h1.1953c.2974 0 .5392.2314.5392.5156z"/></symbol>
+<symbol id="i-pod" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M7.8 4 9.6 7.1M16.2 4 14.4 7.1"/><path fill="currentColor" fill-rule="evenodd" d="M3 13.5A9 8 0 0 1 21 13.5V14Q21 14.5 20.5 14.5H3.5Q3 14.5 3 14ZM8.5 10.2A1.2 1.2 0 1 0 8.5 12.6 1.2 1.2 0 1 0 8.5 10.2ZM15.5 10.2A1.2 1.2 0 1 0 15.5 12.6 1.2 1.2 0 1 0 15.5 10.2Z"/><path fill="currentColor" fill-rule="evenodd" d="M5.5 16.3H18.5A2.3 2.3 0 0 1 18.5 20.9H5.5A2.3 2.3 0 0 1 5.5 16.3ZM6.1 17.7A.9.9 0 1 0 6.1 19.5.9.9 0 1 0 6.1 17.7ZM13.5 17.8H18V19.4H13.5Z"/></symbol>
+<symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+<symbol id="m-back" viewBox="0 0 24 24"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+<symbol id="m-fwd" viewBox="0 0 24 24"><path fill="currentColor" d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></symbol>
+<symbol id="m-video" viewBox="0 0 24 24"><path fill="currentColor" d="M15 8v8H5V8h10m1-2H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4V7c0-.55-.45-1-1-1z"/></symbol>
+<symbol id="m-call" viewBox="0 0 24 24"><path fill="currentColor" d="M6.54 5c.06.89.21 1.76.45 2.59l-1.2 1.2c-.41-1.2-.67-2.47-.76-3.79h1.51m9.86 12.02c.85.24 1.72.39 2.6.45v1.49c-1.32-.09-2.59-.35-3.8-.75l1.2-1.19M7.5 3H4c-.55 0-1 .45-1 1 0 9.39 7.61 17 17 17 .55 0 1-.45 1-1v-3.49c0-.55-.45-1-1-1-1.24 0-2.45-.2-3.57-.57a.84.84 0 0 0-.31-.05c-.26 0-.51.1-.71.29l-2.2 2.2a15.149 15.149 0 0 1-6.59-6.59l2.2-2.2c.28-.28.36-.67.25-1.02A11.36 11.36 0 0 1 8.5 4c0-.55-.45-1-1-1z"/></symbol>
+<symbol id="m-more" viewBox="0 0 24 24"><path fill="currentColor" d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
+<symbol id="m-mic" viewBox="0 0 24 24"><path fill="currentColor" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></symbol>
+<symbol id="m-attach" viewBox="0 0 24 24"><path fill="currentColor" d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></symbol>
+<symbol id="m-camera" viewBox="0 0 24 24"><path fill="currentColor" d="M14.12 4l1.83 2H20v12H4V6h4.05l1.83-2h4.24M15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2zm-3 7c1.65 0 3 1.35 3 3s-1.35 3-3 3-3-1.35-3-3 1.35-3 3-3m0-2c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z"/></symbol>
+<symbol id="m-mood" viewBox="0 0 24 24"><path fill="currentColor" d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></symbol>
+<symbol id="m-search" viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+<symbol id="m-menu" viewBox="0 0 24 24"><path fill="currentColor" d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></symbol>
+<symbol id="m-person" viewBox="0 0 24 24"><path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
+<symbol id="m-group" viewBox="0 0 24 24"><path fill="currentColor" d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></symbol>
+<symbol id="m-doneall" viewBox="0 0 24 24"><path fill="currentColor" d="M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z"/></symbol>
+<symbol id="m-send" viewBox="0 0 24 24"><path fill="currentColor" d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></symbol>
+<symbol id="m-add" viewBox="0 0 24 24"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+<symbol id="m-up" viewBox="0 0 24 24"><path fill="currentColor" d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></symbol>
+<symbol id="m-expand" viewBox="0 0 24 24"><path fill="currentColor" d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/></symbol>
+<symbol id="m-home" viewBox="0 0 24 24"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+<symbol id="m-copy" viewBox="0 0 24 24"><path fill="currentColor" d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></symbol>
+<symbol id="m-download" viewBox="0 0 24 24"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></symbol>
+<symbol id="m-check" viewBox="0 0 24 24"><path fill="currentColor" d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+<symbol id="m-wifi" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21 .4 7.2C3.6 4.5 7.6 3 12 3s8.4 1.5 11.6 4.2z"/></symbol>
+<symbol id="m-cell" viewBox="0 0 24 24"><path fill="currentColor" d="M2 22h20V2z"/></symbol>
+<symbol id="m-batt" viewBox="0 0 24 24"><path fill="currentColor" d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></symbol>
+<symbol id="m-event" viewBox="0 0 24 24"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM9 14H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2z"/></symbol>
+<symbol id="m-history" viewBox="0 0 24 24"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
+<symbol id="m-apps" viewBox="0 0 24 24"><path fill="currentColor" d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></symbol>
+<symbol id="m-folder" viewBox="0 0 24 24"><path fill="currentColor" d="M9.17 6l2 2H20v10H4V6h5.17M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></symbol>
+<symbol id="m-edit" viewBox="0 0 24 24"><path fill="currentColor" d="M14.06 9.02l.92.92L5.92 19H5v-.92l9.06-9.06M17.66 3c-.25 0-.51.1-.7.29l-1.83 1.83 3.75 3.75 1.83-1.83a.996.996 0 0 0 0-1.41l-2.34-2.34c-.2-.2-.45-.29-.71-.29zm-3.6 3.19L3 17.25V21h3.75L17.81 9.94l-3.75-3.75z"/></symbol>
+<symbol id="m-wave" viewBox="0 0 24 24"><path fill="currentColor" d="M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z"/></symbol>
+<symbol id="m-lock" viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></symbol>
+<symbol id="m-warn" viewBox="0 0 24 24"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+<symbol id="m-computer" viewBox="0 0 24 24"><path fill="currentColor" d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/></symbol>
+<symbol id="m-dns" viewBox="0 0 24 24"><path fill="currentColor" d="M20 13H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM20 3H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1zM7 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></symbol>
+<symbol id="m-terminal" viewBox="0 0 24 24"><path fill="currentColor" d="M20 4H4c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-2-1h-6v-2h6v2zM7.5 17l-1.41-1.41L8.67 13l-2.59-2.59L7.5 9l4 4-4 4z"/></symbol>
+<symbol id="m-public" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></symbol>
+<symbol id="m-shield" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></symbol>
+<symbol id="m-block" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></symbol>
+<symbol id="m-swap" viewBox="0 0 24 24"><path fill="currentColor" d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/></symbol>
+<symbol id="m-phone" viewBox="0 0 24 24"><path fill="currentColor" d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></symbol>
+<symbol id="m-keyboard" viewBox="0 0 24 24"><path fill="currentColor" d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></symbol>
+<symbol id="m-bell" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+<symbol id="m-tune" viewBox="0 0 24 24"><path fill="currentColor" d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></symbol>
+<symbol id="m-login" viewBox="0 0 24 24"><path fill="currentColor" d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/></symbol>
+<symbol id="m-link" viewBox="0 0 24 24"><path fill="currentColor" d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></symbol>
+</defs></svg>
+
+<header class="wrap">
+  <nav class="nav" aria-label="Primary">
+    <a class="brand" href="#top"><img src="assets/droidpod-icon.png" alt="" width="30" height="30">DroidPod</a>
+    <div class="nav-links">
+      <a href="#how" data-i18n="nav_how">How it works</a>
+      <a href="#tools" data-i18n="nav_tools">Tools</a>
+      <a href="#security" data-i18n="nav_sec">Security</a>
+      <a href="https://github.com/HyunSeob/droidpod" rel="noopener">GitHub</a>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" id="lang-en" aria-pressed="true" lang="en">EN</button><i></i><button type="button" id="lang-ko" aria-pressed="false" lang="ko">한국어</button>
+      </div>
+      <a class="btn btn-primary btn-sm" href="https://github.com/HyunSeob/droidpod/releases/latest" rel="noopener" data-i18n="nav_dl">Download</a>
+    </div>
+  </nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1 data-i18n="h1">Give your AI<br>a real phone.</h1>
+      <p class="lead" data-i18n="lead">DroidPod plugs a spare Android phone straight into Muse, Dots or Grok Bot. Your agent replies on WhatsApp and KakaoTalk, uses real apps, and forwards alerts.</p>
+      <p class="lead lead-og" data-i18n="lead_og">Plug a spare Android phone straight into Muse, Dots or Grok Bot.</p>
+      <p class="lead-2" data-i18n="lead2">One APK. No PC, no server, no root.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/HyunSeob/droidpod/releases/latest" rel="noopener"><svg aria-hidden="true"><use href="#m-download"/></svg><span data-i18n="cta_dl">Download APK</span></a>
+        <a class="btn btn-ghost" href="https://github.com/HyunSeob/droidpod" rel="noopener"><svg aria-hidden="true"><use href="#i-github"/></svg><span data-i18n="cta_gh">View on GitHub</span></a>
+      </div>
+      <p class="fine" data-i18n="fine">Free and open source · Android 9+ (arm64)</p>
+      <div class="works">
+        <span class="works-label" data-i18n="works">Works with</span>
+        <ul>
+          <li><span class="logo logo-muse"><svg aria-hidden="true"><use href="#i-muse"/></svg></span>Muse</li>
+          <li><span class="logo logo-dots"><svg aria-hidden="true"><use href="#i-dots"/></svg></span>Dots</li>
+          <li><span class="logo logo-bot"><svg aria-hidden="true"><use href="#i-bot"/></svg></span>Grok Bot</li>
+          <li><span class="logo"><svg aria-hidden="true"><use href="#i-claude"/></svg></span>Claude</li>
+          <li><span class="logo logo-gpt"><svg aria-hidden="true"><use href="#i-openai"/></svg></span>ChatGPT</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage" id="stage" data-scene="reply" data-app="wa-dm">
+      <div class="tabs" role="tablist" aria-label="What your agent can do" data-i18n-label="tabs_label">
+        <button class="tab" type="button" role="tab" id="tab-reply" data-scene="reply" aria-selected="true" aria-controls="demo"><span class="logo logo-muse"><svg aria-hidden="true"><use href="#i-muse"/></svg></span><span data-i18n="tab_reply">Reply to chats</span></button>
+        <button class="tab" type="button" role="tab" id="tab-apps" data-scene="apps" aria-selected="false" aria-controls="demo" tabindex="-1"><span class="logo logo-dots"><svg aria-hidden="true"><use href="#i-dots"/></svg></span><span data-i18n="tab_apps">Use real apps</span></button>
+        <button class="tab" type="button" role="tab" id="tab-alerts" data-scene="alerts" aria-selected="false" aria-controls="demo" tabindex="-1"><span class="logo logo-bot"><svg aria-hidden="true"><use href="#i-bot"/></svg></span><span data-i18n="tab_alerts">Forward alerts</span></button>
+      </div>
+
+      <div class="stage-body" id="demo" role="tabpanel" aria-labelledby="tab-reply">
+        <div class="agents">
+
+          <!-- Muse -->
+          <div class="agent ui-muse" role="img" aria-label="Muse chat: you ask Muse to tell Mina you are running late, and Muse replies through DroidPod." data-i18n-label="aria_muse">
+            <div class="muse-panel">
+              <div class="muse-head"><img class="muse-av" src="assets/brands/muse-avatar.webp" alt="" width="54" height="54"><div class="muse-pill">Muse</div></div>
+              <div class="muse-thread">
+                <div class="m-u" data-step style="--d:0" data-i18n="mu_user">Tell Mina I’m running 10 min late</div>
+                <div class="m-card" data-step style="--d:500"><img src="assets/droidpod-icon.png" alt="" width="38" height="38"><div><b>DroidPod</b><span data-i18n="mu_card">Replied on WhatsApp</span></div></div>
+                <div class="m-a" data-step style="--d:1900" data-i18n="mu_agent">Done. Mina asked if you’re still on for lunch at noon, so I told her you’ll be 10 minutes late.</div>
+              </div>
+              <div class="muse-comp"><svg aria-hidden="true"><use href="#m-add"/></svg><span data-i18n="mu_ph">Message</span><svg class="mic" aria-hidden="true"><use href="#m-mic"/></svg><svg aria-hidden="true"><use href="#m-wave"/></svg></div>
+            </div>
+          </div>
+
+          <!-- Dots -->
+          <div class="agent ui-dots" role="img" aria-label="A dot in ChatGPT: you ask it to message the family chat, and it opens the app on your phone and types the message." data-i18n-label="aria_dots">
+            <div class="win-bar dots-bar"><span class="lights"><i></i><i></i><i></i></span><svg aria-hidden="true"><use href="#m-back"/></svg><svg class="off" aria-hidden="true"><use href="#m-fwd"/></svg><span class="sp"></span><svg aria-hidden="true"><use href="#m-edit"/></svg><svg aria-hidden="true"><use href="#m-more"/></svg></div>
+            <div class="dots-main">
+              <div class="dots-rail"><span class="on"><svg aria-hidden="true"><use href="#m-home"/></svg></span><span><svg aria-hidden="true"><use href="#m-folder"/></svg></span><span><svg aria-hidden="true"><use href="#m-history"/></svg></span><hr><span><svg aria-hidden="true"><use href="#m-apps"/></svg></span><span class="gpt"><svg aria-hidden="true"><use href="#i-openai"/></svg></span></div>
+              <div class="dots-chat">
+                <div class="dots-who"><img src="assets/brands/dots-felipe.webp" alt="" width="50" height="50"><span>Felipe</span></div>
+                <div class="dots-thread">
+                  <div class="d-u" data-step style="--d:0" data-i18n="do_user">Tell the family chat dinner is booked for 7 at Hansik Table.</div>
+                  <div class="d-a" data-step style="--d:500" data-i18n="do_a1">On it. I opened KakaoTalk on your phone and found the Family chat.</div>
+                  <div class="d-a" data-step style="--d:1000" data-i18n="do_a2">Typing the message now. I’ll send it and confirm once it’s delivered.</div>
+                </div>
+                <div class="dots-comp"><svg aria-hidden="true"><use href="#m-add"/></svg><span data-i18n="do_ph">Send a message</span><svg aria-hidden="true"><use href="#m-mic"/></svg><i class="go"><svg aria-hidden="true"><use href="#m-up"/></svg></i></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grok Bot -->
+          <div class="agent ui-grok" role="img" aria-label="Grok Bot: the bot tells you about two new notifications on your phone and offers to reply." data-i18n-label="aria_grok">
+            <div class="grok-bar"><span class="lights"><i></i><i></i><i></i></span><span class="grok-pill"><span class="logo logo-bot"><svg aria-hidden="true"><use href="#i-bot"/></svg></span>Phone Bot</span><span class="grok-share"><span data-i18n="gr_share">Share</span></span></div>
+            <div class="grok-time" data-i18n="gr_time">Thursday 11:54 AM</div>
+            <div class="grok-thread">
+              <div class="g-a" data-step style="--d:700">
+                <p data-i18n="gr_intro">Two new notifications just landed on your phone:</p>
+                <p><b data-i18n="gr_n1">Mom · WhatsApp</b><span class="q" data-i18n="gr_q1">“Landed early! Can you pick me up at 3?”</span></p>
+                <p><b data-i18n="gr_n2">Jun · KakaoTalk</b><span class="q" data-i18n="gr_q2">“Your package came. I left it at your door.”</span></p>
+              </div>
+              <div class="g-a" data-step style="--d:1300" data-i18n="gr_ask">Want me to answer Mom?</div>
+            </div>
+            <div class="grok-comp"><i class="plus"><svg aria-hidden="true"><use href="#m-add"/></svg></i><span data-i18n="gr_draft">Yes, tell her I’ll be there at 3.</span><i class="go"><svg aria-hidden="true"><use href="#m-up"/></svg></i></div>
+          </div>
+        </div>
+
+        <!-- Android phone -->
+        <div class="phone" role="img" aria-label="An Android phone running DroidPod, showing the app your agent is using." data-i18n-label="aria_phone">
+          <div class="bezel"><div class="screen"><div class="screen-in">
+            <span class="cam"></span>
+
+            <!-- WhatsApp -->
+            <div class="app app-wa">
+              <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
+              <div class="wa-bar">
+                <svg aria-hidden="true"><use href="#m-back"/></svg>
+                <span class="wa-av"><svg class="v v-dm" aria-hidden="true"><use href="#m-person"/></svg><svg class="v v-group" aria-hidden="true"><use href="#m-group"/></svg></span>
+                <div class="wa-who"><b class="v v-dm">Mina</b><span class="v v-dm">online</span><b class="v v-group" lang="ko">가족</b><span class="v v-group" lang="ko">아빠, 엄마, 준, 나</span></div>
+                <svg aria-hidden="true"><use href="#m-video"/></svg><svg aria-hidden="true"><use href="#m-call"/></svg><svg aria-hidden="true"><use href="#m-more"/></svg>
+              </div>
+              <div class="wa-chat">
+                <div class="wa-day v v-dm">Today</div>
+                <div class="wa-in v v-dm">Still on for lunch at noon?<span class="wa-t">11:52 AM</span></div>
+                <div class="wa-out v v-dm" data-step style="--d:1100">Running 10 min late, see you soon!<span class="wa-t">11:54 AM<svg aria-hidden="true"><use href="#m-doneall"/></svg></span></div>
+                <div class="wa-day v v-group" lang="ko">오늘</div>
+                <div class="wa-g v v-group" lang="ko"><span class="wa-av"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div class="wa-in"><span class="wa-n" style="color:#C2410C">아빠</span>오늘 저녁 몇 시야?<span class="wa-t">오후 6:02</span></div></div>
+                <div class="wa-g v v-group" lang="ko"><span class="wa-av"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div class="wa-in"><span class="wa-n" style="color:#7E22CE">엄마</span>식당 예약은 했어?<span class="wa-t">오후 6:03</span></div></div>
+              </div>
+              <div class="wa-input">
+                <div class="wa-field"><svg aria-hidden="true"><use href="#m-mood"/></svg><span class="v v-dm">Message</span><span class="v v-group draft" lang="ko" data-step style="--d:1100">7시에 한식당 예약했어요!</span><svg class="clip" aria-hidden="true"><use href="#m-attach"/></svg><svg class="v v-dm" aria-hidden="true"><use href="#m-camera"/></svg></div>
+                <span class="wa-btn"><svg class="v v-dm" aria-hidden="true"><use href="#m-mic"/></svg><svg class="v v-group" aria-hidden="true"><use href="#m-send"/></svg><i class="tap v v-group"></i></span>
+              </div>
+              <div class="gest"></div>
+            </div>
+
+            <!-- KakaoTalk -->
+            <div class="app app-kt">
+              <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
+              <div class="kt-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><b class="v v-dm" lang="ko">미나</b><b class="v v-group">Family<i>4</i></b><span class="sp"></span><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-menu"/></svg></div>
+              <div class="kt-chat">
+                <div class="kt-day v v-dm" lang="ko"><svg aria-hidden="true"><use href="#m-event"/></svg>2026년 12월 10일 목요일</div>
+                <div class="kt-row v v-dm" lang="ko"><span class="kt-av"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div><div class="kt-name">미나</div><div class="kt-line"><div class="kt-in">오늘 12시 점심 맞지?</div><span class="kt-t">오전 11:52</span></div></div></div>
+                <div class="kt-me v v-dm" lang="ko" data-step style="--d:1100"><span class="kt-meta"><span class="kt-t">오전 11:54</span></span><div class="kt-out">응! 10분 정도 늦을 것 같아</div></div>
+                <div class="kt-day v v-group"><svg aria-hidden="true"><use href="#m-event"/></svg>Thursday, December 10, 2026</div>
+                <div class="kt-row v v-group"><span class="kt-av"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div><div class="kt-name">Dad</div><div class="kt-line"><div class="kt-in">What time is dinner tonight?</div><span class="kt-t">6:02 PM</span></div></div></div>
+                <div class="kt-row v v-group"><span class="kt-av b"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div><div class="kt-name">Mom</div><div class="kt-line"><div class="kt-in">Did anyone book a table?</div><span class="kt-t">6:03 PM</span></div></div></div>
+              </div>
+              <div class="kt-input">
+                <svg aria-hidden="true"><use href="#m-add"/></svg>
+                <div class="kt-field"><span class="v v-dm ph" lang="ko">메시지 입력</span><span class="v v-group" data-step style="--d:1100">Dinner at 7, Hansik Table!</span><svg aria-hidden="true"><use href="#m-mood"/></svg></div>
+                <span class="kt-hash v v-dm">#</span>
+                <span class="kt-send v v-group"><svg aria-hidden="true"><use href="#m-up"/></svg><i class="tap"></i></span>
+              </div>
+              <div class="gest"></div>
+            </div>
+
+            <!-- Lock screen -->
+            <div class="app app-lock">
+              <div class="sb"><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
+              <div class="lk-top"><div class="lk-date" data-i18n="lk_date">Thu, Dec 10</div><div class="lk-clock">11:54</div></div>
+              <div class="lk-list">
+                <div class="nt" data-step style="--d:0"><span class="nt-av"><i><svg aria-hidden="true"><use href="#m-person"/></svg></i><span class="logo logo-wa"><svg aria-hidden="true"><use href="#i-wa"/></svg></span></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n1">Mom</b><span data-i18n="lk_m1">WhatsApp · now</span></div><div class="nt-text" data-i18n="lk_t1">Landed early! Can you pick me up at 3?</div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
+                <div class="nt" data-step style="--d:300"><span class="nt-av"><i><svg aria-hidden="true"><use href="#m-person"/></svg></i><span class="logo logo-kt"><svg aria-hidden="true"><use href="#i-kt"/></svg></span></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n2">Jun</b><span data-i18n="lk_m2">KakaoTalk · 2m</span></div><div class="nt-text" data-i18n="lk_t2">Your package came. I left it at your door.</div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
+              </div>
+              <div class="lk-foot"><svg aria-hidden="true"><use href="#m-lock"/></svg></div>
+              <div class="gest"></div>
+            </div>
+          </div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="setup" class="band">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i18n="su_h">Set it up once. Then leave it in a drawer.</h2>
+      <p data-i18n="su_p">It keeps running through reboots, updates and a dark screen.</p>
+    </div>
+    <div class="setup">
+      <figure>
+        <div class="shot"><img src="screenshots/droidpod-live.png" width="1080" height="1900" loading="lazy" alt="DroidPod Home screen: Live banner, 6-digit pairing code, MCP URL, Revoke All and the sensitive app switch" data-i18n-alt="su_1_alt"></div>
+        <figcaption><h3 data-i18n="su_1_t">Install one app</h3><p data-i18n="su_1_p">Sign in to Tailscale, grant five permissions, go Live.</p></figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><img src="screenshots/oauth-consent.png" width="440" height="680" loading="lazy" alt="Browser consent page asking for the 6-digit pairing code shown in the DroidPod app" data-i18n-alt="su_2_alt"></div>
+        <figcaption><h3 data-i18n="su_2_t">Pair with six digits</h3><p data-i18n="su_2_p">Type the code on the phone. No account, no password.</p></figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><img src="screenshots/droidpod-settings.png" width="1080" height="2190" loading="lazy" alt="DroidPod Settings screen: Public Funnel or Tailnet Only switch, hostname and notification webhook" data-i18n-alt="su_3_alt"></div>
+        <figcaption><h3 data-i18n="su_3_t">Stay in charge</h3><p data-i18n="su_3_p">Pause, revoke or go private. One tap each.</p></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i18n="how_h">Everything runs on the phone</h2>
+      <p data-i18n="how_p">The tunnel, the login and the tools all live inside one APK.</p>
+    </div>
+
+    <div class="flow">
+      <div class="card flow-agents">
+        <h3 data-i18n="fl_a">Your agent</h3>
+        <ul class="flow-logos">
+          <li><span class="logo logo-muse"><svg aria-hidden="true"><use href="#i-muse"/></svg></span>Muse</li>
+          <li><span class="logo logo-dots"><svg aria-hidden="true"><use href="#i-dots"/></svg></span>Dots</li>
+          <li><span class="logo logo-bot"><svg aria-hidden="true"><use href="#i-bot"/></svg></span>Grok Bot</li>
+          <li><span class="logo"><svg aria-hidden="true"><use href="#i-claude"/></svg></span>Claude</li>
+          <li><span class="logo logo-gpt"><svg aria-hidden="true"><use href="#i-openai"/></svg></span>ChatGPT</li>
+        </ul>
+        <p class="flow-cap" data-i18n="fl_a_c">Needs one URL and a 6-digit code.</p>
+      </div>
+      <div class="flow-link">
+        <span class="flow-sub" data-i18n="fl_sub">HTTPS all the way. TLS ends on the phone.</span>
+        <span class="flow-badge"><svg aria-hidden="true"><use href="#m-lock"/></svg><span data-i18n="fl_badge">Direct encrypted tunnel</span></span>
+        <ul class="flow-no">
+          <li><span class="x"><svg aria-hidden="true"><use href="#m-computer"/></svg></span><span data-i18n="fl_no1">No PC</span></li>
+          <li><span class="x"><svg aria-hidden="true"><use href="#m-dns"/></svg></span><span data-i18n="fl_no2">No relay server</span></li>
+          <li><span class="x"><svg aria-hidden="true"><use href="#m-terminal"/></svg></span><span data-i18n="fl_no3">No root</span></li>
+        </ul>
+      </div>
+      <div class="flow-phone">
+        <img src="assets/droidpod-icon.png" alt="" width="52" height="52" loading="lazy">
+        <h3>DroidPod</h3>
+        <span class="flow-apk" data-i18n="fl_apk">One Android APK</span>
+        <ul class="flow-mods">
+          <li><svg aria-hidden="true"><use href="#m-check"/></svg><span data-i18n="fl_m1">Tailscale tunnel</span></li>
+          <li><svg aria-hidden="true"><use href="#m-check"/></svg><span data-i18n="fl_m2">OAuth login</span></li>
+          <li><svg aria-hidden="true"><use href="#m-check"/></svg><span data-i18n="fl_m3">13 MCP tools</span></li>
+        </ul>
+        <div class="gest"></div>
+      </div>
+    </div>
+
+    <div class="modes">
+      <article class="card mode">
+        <div class="seg" lang="en" aria-hidden="true"><span class="on">Public Funnel</span><span>Tailnet Only</span></div>
+        <h3>Public Funnel<span class="tag" data-i18n="md_def">Default</span></h3>
+        <ul class="facts">
+          <li><svg aria-hidden="true"><use href="#m-public"/></svg><span data-i18n="md_a1">Reachable from anywhere</span></li>
+          <li><svg aria-hidden="true"><use href="#m-shield"/></svg><span data-i18n="md_a2">Guarded by OAuth and the pairing code</span></li>
+        </ul>
+        <div class="for">
+          <span class="for-k" data-i18n="md_a_for">For cloud agents</span>
+          <ul class="chips">
+            <li class="chip"><span class="logo logo-muse"><svg aria-hidden="true"><use href="#i-muse"/></svg></span>Muse</li>
+            <li class="chip"><span class="logo logo-dots"><svg aria-hidden="true"><use href="#i-dots"/></svg></span>Dots</li>
+            <li class="chip"><span class="logo logo-bot"><svg aria-hidden="true"><use href="#i-bot"/></svg></span>Grok Bot</li>
+            <li class="chip"><span class="logo"><svg aria-hidden="true"><use href="#i-claude"/></svg></span>Claude</li>
+            <li class="chip"><span class="logo logo-gpt"><svg aria-hidden="true"><use href="#i-openai"/></svg></span>ChatGPT</li>
+          </ul>
+        </div>
+      </article>
+      <article class="card mode">
+        <div class="seg" lang="en" aria-hidden="true"><span>Public Funnel</span><span class="on">Tailnet Only</span></div>
+        <h3>Tailnet Only</h3>
+        <ul class="facts">
+          <li><svg aria-hidden="true"><use href="#m-lock"/></svg><span data-i18n="md_b1">Only devices on your tailnet</span></li>
+          <li><svg aria-hidden="true"><use href="#m-block"/></svg><span data-i18n="md_b2">No public listener at all</span></li>
+        </ul>
+        <div class="for">
+          <span class="for-k" data-i18n="md_b_for">For agents on your own machines</span>
+          <ul class="chips">
+            <li class="chip"><span class="logo"><svg aria-hidden="true"><use href="#i-claude"/></svg></span>Claude Code</li>
+            <li class="chip"><span class="logo logo-gpt"><svg aria-hidden="true"><use href="#i-openai"/></svg></span>Codex</li>
+            <li class="chip"><span class="logo logo-cursor"><svg aria-hidden="true"><use href="#i-cursor"/></svg></span>Cursor</li>
+            <li class="chip"><span class="logo logo-img"><img src="assets/brands/hermes-icon.png" alt="" width="16" height="16" loading="lazy"></span>Hermes</li>
+            <li class="chip"><span class="logo"><svg aria-hidden="true"><use href="#i-openclaw"/></svg></span>OpenClaw</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+    <p class="modes-foot"><svg aria-hidden="true"><use href="#m-swap"/></svg><span data-i18n="md_foot">One switch in Settings. Same URL, and paired agents stay connected.</span></p>
+  </div>
+</section>
+
+<section id="tools" class="band">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i18n="tl_h">13 tools made for agents</h2>
+      <p data-i18n="tl_p">Screens come back as compact text, and every action reports whether it landed.</p>
+    </div>
+
+    <div class="lens">
+      <div class="lens-phone" lang="en" role="img" aria-label="The Android Settings screen, with the search bar, the list and the Network row outlined and numbered 7001, 7002 and 7004." data-i18n-label="lens_alt">
+        <div class="lp-title">Settings</div>
+        <div class="lp-box lp-hit lp-search"><svg aria-hidden="true"><use href="#m-search"/></svg>Search settings<span class="lp-id">7001</span></div>
+        <div class="lp-box lp-list">
+          <span class="lp-id">7002</span>
+          <div class="lp-box lp-hit lp-row"><i><svg aria-hidden="true"><use href="#m-wifi"/></svg></i><div><b>Network &amp; internet</b><span>Mobile, Wi-Fi, hotspot</span></div><span class="lp-id">7004</span></div>
+          <div class="lp-row"><i><svg aria-hidden="true"><use href="#m-link"/></svg></i><div><b>Connected devices</b><span>Bluetooth, pairing</span></div></div>
+          <div class="lp-row"><i><svg aria-hidden="true"><use href="#m-apps"/></svg></i><div><b>Apps</b><span>Recent apps, default apps</span></div></div>
+        </div>
+      </div>
+      <div class="lens-via"><code>phone_get_tree</code><svg aria-hidden="true"><use href="#m-fwd"/></svg></div>
+      <div class="lens-out">
+        <div class="tree">
+          <div class="tree-bar"><span>phone_get_tree</span><span>nodes=12</span></div>
+<pre tabindex="0"><span class="k">screen:</span> package=com.android.settings screen_on=true is_locked=false
+<span class="c">windows: system com.android.systemui | app com.android.settings active</span>
+<span class="id">[7001]</span> LinearLayout <span class="s">"Search settings"</span> #search_action_bar click
+<span class="id">[7002]</span> ScrollView #main_content_scrollable_container scroll
+<span class="id">[7004]</span> LinearLayout <span class="s">"Network &amp; internet | Mobile, Wi-Fi, hotspot"</span> click</pre>
+        </div>
+        <ul class="outcomes">
+          <li><code class="o-sent">sent</code><span data-i18n="oc_1">Delivered once</span></li>
+          <li><code class="o-not">not_sent</code><span data-i18n="oc_2">Nothing reached the phone</span></li>
+          <li><code class="o-unk">unknown</code><span data-i18n="oc_3">Check before retrying</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="kit-wrap">
+    <div class="kit">
+      <div>
+        <h3><svg aria-hidden="true"><use href="#m-phone"/></svg><span data-i18n="kt_1">Screen</span><span class="n">4</span></h3>
+        <div class="kit-chips">
+          <button type="button" class="tool" data-tool="tree" aria-pressed="true">phone_get_tree</button>
+          <button type="button" class="tool" data-tool="shot" aria-pressed="false">phone_screenshot</button>
+          <button type="button" class="tool" data-tool="wait" aria-pressed="false">phone_wait</button>
+          <button type="button" class="tool" data-tool="status" aria-pressed="false">phone_status</button>
+        </div>
+      </div>
+      <div>
+        <h3><svg aria-hidden="true"><use href="#m-keyboard"/></svg><span data-i18n="kt_2">Input</span><span class="n">4</span></h3>
+        <div class="kit-chips">
+          <button type="button" class="tool" data-tool="click" aria-pressed="false">phone_click</button>
+          <button type="button" class="tool" data-tool="type" aria-pressed="false">phone_type</button>
+          <button type="button" class="tool" data-tool="scroll" aria-pressed="false">phone_scroll</button>
+          <button type="button" class="tool" data-tool="global" aria-pressed="false">phone_global_action</button>
+        </div>
+      </div>
+      <div>
+        <h3><svg aria-hidden="true"><use href="#m-apps"/></svg><span data-i18n="kt_3">Apps</span><span class="n">3</span></h3>
+        <div class="kit-chips">
+          <button type="button" class="tool" data-tool="open" aria-pressed="false">phone_open_app</button>
+          <button type="button" class="tool" data-tool="url" aria-pressed="false">phone_open_url</button>
+          <button type="button" class="tool" data-tool="apps" aria-pressed="false">phone_list_apps</button>
+        </div>
+      </div>
+      <div>
+        <h3><svg aria-hidden="true"><use href="#m-bell"/></svg><span data-i18n="kt_4">Notifications</span><span class="n">2</span></h3>
+        <div class="kit-chips">
+          <button type="button" class="tool" data-tool="notif" aria-pressed="false">phone_notifications</button>
+          <button type="button" class="tool" data-tool="reply" aria-pressed="false">phone_reply_notification</button>
+        </div>
+      </div>
+    </div>
+    <p class="kit-read" aria-live="polite"><code id="tool-name">phone_get_tree</code><span id="tool-desc">The current screen as a compact text tree</span></p>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i18n="sc_h">Locked down by default</h2>
+      <p data-i18n="sc_p">Enforced on the phone, where an agent can’t switch it off.</p>
+    </div>
+    <div class="sec">
+      <article class="sec-card wide">
+        <div class="sec-ui ui-pair" lang="en" aria-hidden="true">
+          <div><span class="ui-k">Pairing code</span><span class="ui-code">381 443</span></div>
+          <svg class="ui-to"><use href="#m-fwd"/></svg>
+          <div class="ui-approve">
+            <ul class="ui-badges">
+              <li><svg><use href="#m-check"/></svg>OAuth 2.0</li>
+              <li><svg><use href="#m-check"/></svg>PKCE S256</li>
+            </ul>
+            <span class="ui-go">Approve and connect</span>
+          </div>
+        </div>
+        <h3 data-i18n="sc_1_t">No keys to leak</h3>
+        <p data-i18n="sc_1_p">Each agent is approved with the code on the phone. Wrong guesses lock pairing.</p>
+      </article>
+      <article class="sec-card">
+        <div class="sec-ui" lang="en" aria-hidden="true">
+          <div class="ui-row"><b>Protect sensitive apps</b><span class="switch"></span></div>
+          <ul class="chips blocked">
+            <li class="chip"><svg><use href="#m-block"/></svg>Banking</li>
+            <li class="chip"><svg><use href="#m-block"/></svg>Payments</li>
+            <li class="chip"><svg><use href="#m-block"/></svg>Crypto</li>
+            <li class="chip"><svg><use href="#m-block"/></svg>2FA</li>
+            <li class="chip"><svg><use href="#m-block"/></svg>Passwords</li>
+          </ul>
+        </div>
+        <h3 data-i18n="sc_2_t">Sensitive apps stay closed</h3>
+        <p data-i18n="sc_2_p">No opening, reading, tapping or notifications.</p>
+      </article>
+      <article class="sec-card">
+        <div class="sec-ui" lang="en" aria-hidden="true">
+          <div><span class="ui-k">Pairing code</span><span class="ui-code masked">••• •••</span></div>
+          <div class="ui-hr"></div>
+          <div class="ui-call"><div>phone_screenshot<svg><use href="#m-fwd"/></svg><code>not_sent</code><code>protected_ui</code></div></div>
+        </div>
+        <h3 data-i18n="sc_3_t">The code never reaches an agent</h3>
+        <p data-i18n="sc_3_p">DroidPod’s own screen can’t be captured or tapped remotely.</p>
+      </article>
+      <article class="sec-card wide">
+        <div class="sec-ui" lang="en" aria-hidden="true">
+          <div class="live"><div><b>Live · Public Funnel</b><span>2 clients paired · TLS active</span></div><span class="ui-btn">Pause</span></div>
+          <div class="ui-row in"><div><b>Connected clients</b><span>2 connected</span></div><span class="ui-btn danger">Revoke All</span></div>
+        </div>
+        <h3 data-i18n="sc_4_t">Pause and Revoke All</h3>
+        <p data-i18n="sc_4_p">Pause survives reboots. Revoke All deletes every token at once.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="start" class="band">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i18n="st_h">Up and running in five minutes</h2>
+      <p data-i18n="st_p">An arm64 phone on Android 9 or newer, and a free Tailscale account.</p>
+    </div>
+    <div class="start">
+      <ol class="steps">
+        <li><span class="step-ic"><svg aria-hidden="true"><use href="#m-download"/></svg></span><div><h3><i>1</i><span data-i18n="st_1_t">Install the APK</span></h3><p data-i18n="st_1_p">From GitHub Releases.</p></div></li>
+        <li><span class="step-ic"><svg aria-hidden="true"><use href="#m-tune"/></svg></span><div><h3><i>2</i><span data-i18n="st_2_t">Allow restricted settings</span></h3><p data-i18n="st_2_p">Android 13 and newer, in App info.</p></div></li>
+        <li><span class="step-ic"><svg aria-hidden="true"><use href="#m-login"/></svg></span><div><h3><i>3</i><span data-i18n="st_3_t">Sign in to Tailscale</span></h3><p data-i18n="st_3_p">Follow the five in-app checks.</p></div></li>
+        <li><span class="step-ic"><svg aria-hidden="true"><use href="#m-link"/></svg></span><div><h3><i>4</i><span data-i18n="st_4_t">Pair your agent</span></h3><p data-i18n="st_4_p">Add the URL, type the code.</p></div></li>
+      </ol>
+
+      <div class="card prompt" id="prompt">
+        <div class="tabs" role="tablist" aria-label="Copy and paste" data-i18n-label="pp_label">
+          <button class="tab" type="button" role="tab" id="pt-install" data-p="install" aria-selected="true" aria-controls="pp-install"><svg aria-hidden="true"><use href="#m-download"/></svg><span data-i18n="pp_t1">Install prompt</span></button>
+          <button class="tab" type="button" role="tab" id="pt-cli" data-p="cli" aria-selected="false" aria-controls="pp-cli" tabindex="-1"><span class="logo"><svg aria-hidden="true"><use href="#i-claude"/></svg></span><span>Claude Code</span></button>
+          <button class="tab" type="button" role="tab" id="pt-try" data-p="try" aria-selected="false" aria-controls="pp-try" tabindex="-1"><svg aria-hidden="true"><use href="#m-send"/></svg><span data-i18n="pp_t3">First prompt</span></button>
+        </div>
+        <div class="pp" id="pp-install" role="tabpanel" aria-labelledby="pt-install" data-pp="install"><span class="pp-copy" data-i18n="pp_1">Install the latest DroidPod APK from <span class="u">https://github.com/HyunSeob/droidpod/releases</span> on my USB-connected Android phone, then walk me through setup and pairing.</span></div>
+        <div class="pp pp-cli" id="pp-cli" role="tabpanel" aria-labelledby="pt-cli" data-pp="cli" lang="en" hidden><b>$</b><span class="pp-copy">claude mcp add --transport http droidpod https://droidpod.&lt;your-tailnet&gt;.ts.net/mcp</span></div>
+        <div class="pp" id="pp-try" role="tabpanel" aria-labelledby="pt-try" data-pp="try" hidden><span class="pp-copy" data-i18n="pp_3">Check the notifications on my phone and tell me who is waiting for a reply.</span></div>
+        <div class="prompt-foot">
+          <span class="pp-for" data-pp="install" data-i18n="pp_f1">Hand it to a coding agent with adb: Claude Code, Codex, Cursor.</span>
+          <span class="pp-for" data-pp="cli" data-i18n="pp_f2" hidden>Run it once the phone shows Live, then type the code.</span>
+          <span class="pp-for" data-pp="try" data-i18n="pp_f3" hidden>Paired? Try it in Muse, Dots or Grok Bot.</span>
+          <button type="button" class="copy" id="copy"><svg aria-hidden="true"><use href="#m-copy"/></svg><span data-i18n="copy">Copy</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="final">
+      <div><h3 data-i18n="fn_t">Put that spare phone to work.</h3><p data-i18n="fn_p">MIT licensed. No telemetry, no server of ours in between.</p></div>
+      <div class="cta" style="margin:0">
+        <a class="btn btn-primary" href="https://github.com/HyunSeob/droidpod/releases/latest" rel="noopener"><svg aria-hidden="true"><use href="#m-download"/></svg><span data-i18n="cta_dl">Download APK</span></a>
+        <a class="btn btn-ghost" href="https://github.com/HyunSeob/droidpod#readme" rel="noopener"><span data-i18n="cta_docs">Read the docs</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <p data-i18n="ft">MIT License © 2026 HyunSeob. DroidPod embeds Tailscale (BSD-3-Clause). Muse, Dots, Grok Bot, Claude, ChatGPT, WhatsApp and KakaoTalk are trademarks of their owners; DroidPod is not affiliated with them. Screens shown are illustrative.</p>
+    <nav aria-label="Project"><a href="https://github.com/HyunSeob/droidpod" rel="noopener">GitHub</a><a href="https://github.com/HyunSeob/droidpod/releases" rel="noopener" data-i18n="ft_rel">Releases</a><a href="https://github.com/HyunSeob/droidpod/issues" rel="noopener" data-i18n="ft_iss">Issues</a></nav>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var KO={
+    nav_how:"작동 방식",nav_tools:"도구",nav_sec:"보안",nav_dl:"다운로드",
+    h1:"AI 에이전트에게<br>진짜 폰을 쥐여 주세요",
+    lead:"서랍 속 안드로이드 폰을 Muse, Dots, Grok Bot에 바로 연결하세요. 카카오톡과 WhatsApp 답장, 앱 조작, 알림 전달을 에이전트가 직접 합니다.",
+    lead_og:"서랍 속 안드로이드 폰을 Muse, Dots, Grok Bot에 바로 연결하세요.",
+    lead2:"APK 하나면 됩니다. PC도, 서버도, 루팅도 필요 없습니다.",
+    cta_dl:"APK 다운로드",cta_gh:"GitHub에서 보기",cta_docs:"문서 읽기",
+    fine:"무료 오픈소스 · Android 9 이상 (arm64)",works:"연결할 수 있는 에이전트",
+    tabs_label:"에이전트가 할 수 있는 일",tab_reply:"메시지 답장",tab_apps:"앱 직접 조작",tab_alerts:"알림 전달",
+    aria_muse:"Muse 대화: 미나에게 늦는다고 전해 달라고 하자 Muse가 DroidPod로 답장을 보냅니다.",
+    aria_dots:"ChatGPT의 dot: 가족 채팅방에 메시지를 부탁하자 폰에서 앱을 열고 메시지를 입력합니다.",
+    aria_grok:"Grok Bot: 폰에 새로 온 알림 두 개를 알려 주고 답장할지 묻습니다.",
+    aria_phone:"DroidPod가 실행 중인 안드로이드 폰. 에이전트가 쓰고 있는 앱이 보입니다.",
+    mu_user:"미나한테 10분 늦는다고 전해줘",mu_card:"카카오톡으로 답장함",
+    mu_agent:"보냈어요. 미나 님이 12시 점심이 맞는지 물어봐서, 10분 정도 늦는다고 답장했어요.",mu_ph:"메시지",
+    do_user:"가족 채팅방에 7시에 한식당 예약했다고 전해줘.",
+    do_a1:"네. 폰에서 WhatsApp을 열고 가족 채팅방을 찾았어요.",
+    do_a2:"지금 메시지를 입력하고 있어요. 전송되면 바로 알려 드릴게요.",do_ph:"메시지 보내기",
+    gr_share:"공유",gr_time:"목요일 오전 11:54",gr_intro:"방금 폰에 새 알림이 두 개 왔어요.",
+    gr_n1:"엄마 · WhatsApp",gr_q1:"“일찍 도착했어! 3시에 데리러 올 수 있니?”",
+    gr_n2:"준 · 카카오톡",gr_q2:"“택배 왔길래 문 앞에 뒀어.”",
+    gr_ask:"엄마께 답장할까요?",gr_draft:"응, 3시까지 간다고 전해줘.",
+    lk_date:"12월 10일 목요일",lk_n1:"엄마",lk_m1:"WhatsApp · 지금",lk_t1:"일찍 도착했어! 3시에 데리러 올 수 있니?",
+    lk_n2:"준",lk_m2:"카카오톡 · 2분",lk_t2:"택배 왔길래 문 앞에 뒀어.",
+    su_h:"한 번만 설정하고 서랍에 넣어 두세요",
+    su_p:"재부팅이나 업데이트 뒤에도, 화면이 꺼져 있어도 계속 동작합니다.",
+    su_1_alt:"DroidPod 홈 화면: Live 배너, 6자리 페어링 코드, MCP URL, Revoke All, 민감 앱 보호 스위치",
+    su_2_alt:"DroidPod 앱에 표시된 6자리 페어링 코드를 입력하는 브라우저 승인 페이지",
+    su_3_alt:"DroidPod 설정 화면: Public Funnel과 Tailnet Only 전환, 호스트 이름, 알림 웹훅",
+    su_1_t:"앱 하나만 설치",su_1_p:"Tailscale에 로그인하고 권한 다섯 가지를 허용하면 Live.",
+    su_2_t:"여섯 자리 코드로 연결",su_2_p:"폰에 뜬 코드만 입력합니다. 계정도 비밀번호도 없습니다.",
+    su_3_t:"통제권은 항상 내 손에",su_3_p:"일시정지, 연결 해제, 비공개 전환. 모두 탭 한 번.",
+    how_h:"모든 것이 폰 안에서 돌아갑니다",
+    how_p:"터널, 로그인, 도구까지 전부 APK 하나에 들어 있습니다.",
+    fl_a:"내 에이전트",fl_a_c:"주소 하나와 6자리 코드면 됩니다.",
+    fl_sub:"끝까지 HTTPS. TLS는 폰에서 끝납니다.",fl_badge:"직접 연결되는 암호화 터널",
+    fl_no1:"PC 없음",fl_no2:"중계 서버 없음",fl_no3:"루팅 없음",
+    fl_apk:"안드로이드 APK 하나",fl_m1:"Tailscale 터널",fl_m2:"OAuth 로그인",fl_m3:"MCP 도구 13개",
+    md_def:"기본값",
+    md_a1:"인터넷 어디서나 접속",md_a2:"OAuth와 페어링 코드로 보호",md_a_for:"클라우드 에이전트용",
+    md_b1:"내 테일넷 기기만 접속",md_b2:"공개 리스너 없음",md_b_for:"내 기기에서 도는 에이전트용",
+    md_foot:"Settings의 스위치 하나로 바꿉니다. 주소도, 연결된 에이전트도 그대로입니다.",
+    tl_h:"에이전트를 위해 만든 도구 13개",
+    tl_p:"화면은 간결한 텍스트로 돌아오고, 모든 동작은 전달 여부를 알려 줍니다.",
+    lens_alt:"안드로이드 설정 화면. 검색창과 목록, 네트워크 항목에 7001, 7002, 7004 번호가 붙어 있습니다.",
+    oc_1:"정확히 한 번 전달",oc_2:"폰에 닿지 않음",oc_3:"확인한 뒤 재시도",
+    kt_1:"화면",kt_2:"입력",kt_3:"앱",kt_4:"알림",
+    t_tree:"현재 화면을 간결한 텍스트 트리로",t_click:"노드, 텍스트, 리소스 ID, 좌표로 탭",t_type:"모든 유니코드 텍스트 입력과 전송",
+    t_scroll:"스크롤과 스와이프, 특정 텍스트가 나올 때까지 계속",t_wait:"폴링 없이 텍스트나 앱이 나타날 때까지 대기",t_open:"이름으로 앱 실행",t_url:"링크를 담당 앱에서 열기",t_apps:"설치된 앱의 이름과 패키지 목록",t_global:"뒤로, 홈, 최근 앱, 알림 창, 화면 켜기",
+    t_notif:"화면이 켜져 있든 꺼져 있든 실시간 알림 수신",t_reply:"앱을 열지 않고 알림에서 바로 답장",t_shot:"텍스트로 설명할 수 없는 화면은 이미지로",t_status:"화면, 잠금, 서비스 상태를 한 번에 확인",
+    sc_h:"처음부터 잠겨 있습니다",sc_p:"제한은 폰에서 강제됩니다. 에이전트는 끌 수 없습니다.",
+    sc_1_t:"유출될 키가 없습니다",sc_1_p:"에이전트마다 폰의 코드로 승인합니다. 틀리면 페어링이 잠깁니다.",
+    sc_2_t:"민감한 앱은 열리지 않습니다",sc_2_p:"실행, 읽기, 탭, 알림 확인이 모두 막힙니다.",
+    sc_3_t:"코드는 에이전트에게 보이지 않습니다",sc_3_p:"DroidPod 자체 화면은 원격으로 캡처하거나 탭할 수 없습니다.",
+    sc_4_t:"Pause와 Revoke All",sc_4_p:"Pause는 재부팅 뒤에도 유지됩니다. Revoke All은 모든 토큰을 한 번에 지웁니다.",
+    st_h:"5분이면 시작합니다",st_p:"Android 9 이상의 arm64 폰과 무료 Tailscale 계정만 있으면 됩니다.",
+    st_1_t:"APK 설치",st_1_p:"GitHub Releases에서 받습니다.",
+    st_2_t:"제한된 설정 허용",st_2_p:"Android 13 이상, 앱 정보에서.",
+    st_3_t:"Tailscale 로그인",st_3_p:"앱의 확인 항목 다섯 가지를 따라갑니다.",
+    st_4_t:"에이전트 연결",st_4_p:"주소를 추가하고 코드를 입력합니다.",
+    pp_label:"복사해서 붙여 넣기",pp_t1:"설치 프롬프트",pp_t3:"첫 프롬프트",
+    pp_1:"USB로 연결한 내 안드로이드 폰에 <span class=\"u\">https://github.com/HyunSeob/droidpod/releases</span> 의 최신 DroidPod APK를 설치하고, 설정과 페어링을 단계별로 안내해 줘.",
+    pp_3:"내 폰 알림을 확인하고, 답장을 기다리는 사람이 누구인지 알려 줘.",
+    pp_f1:"adb를 쓸 수 있는 코딩 에이전트에게 맡기세요. Claude Code, Codex, Cursor.",
+    pp_f2:"폰이 Live가 되면 실행하고 코드를 입력합니다.",
+    pp_f3:"연결했다면 Muse, Dots, Grok Bot에서 써 보세요.",
+    copy:"복사",copied:"복사됨",
+    fn_t:"서랍 속 폰에 일을 맡겨 보세요.",fn_p:"MIT 라이선스. 텔레메트리도, 중간에 끼는 저희 서버도 없습니다.",
+    ft:"MIT License © 2026 HyunSeob. DroidPod는 Tailscale(BSD-3-Clause)을 내장합니다. Muse, Dots, Grok Bot, Claude, ChatGPT, WhatsApp, 카카오톡은 각 소유자의 상표이며 DroidPod는 이들과 제휴 관계가 없습니다. 화면은 설명을 위한 예시입니다.",
+    ft_rel:"릴리스",ft_iss:"이슈"
+  };
+  var EN={copied:"Copied",
+    t_tree:"The current screen as a compact text tree",t_click:"Tap by node, text, resource id or coordinates",t_type:"Type any Unicode text and submit it",
+    t_scroll:"Scroll, swipe, or keep going until a text appears",t_wait:"Wait for a text or an app instead of polling",t_open:"Launch an app by name",t_url:"Open a link in the app that handles it",t_apps:"Installed apps by name and package",t_global:"Back, Home, Recents, the notification shade, or wake",
+    t_notif:"Live notifications, with the screen on or off",t_reply:"Answer a message without opening the app",t_shot:"A picture for the screens text cannot describe",t_status:"Screen, lock and service health in one call"
+  };
+  var META={
+    en:{title:"DroidPod: give your AI agent a real Android phone"},
+    ko:{title:"DroidPod: AI 에이전트에게 진짜 안드로이드 폰을"}
+  };
+  var APP={reply:{en:"wa-dm",ko:"kt-dm"},apps:{en:"kt-group",ko:"wa-group"},alerts:{en:"lock",ko:"lock"}};
+  var ORDER=["reply","apps","alerts"];
+  var doc=document.documentElement, stage=document.getElementById("stage"), demo=document.getElementById("demo");
+  var tabs=[].slice.call(document.querySelectorAll(".tab"));
+  var params=new URLSearchParams(location.search);
+  var lang="en", scene="reply", playTimer;
+
+  [].forEach.call(document.querySelectorAll("[data-i18n]"),function(el){var k=el.getAttribute("data-i18n");if(!(k in EN))EN[k]=el.innerHTML;});
+  [].forEach.call(document.querySelectorAll("[data-i18n-label]"),function(el){EN[el.getAttribute("data-i18n-label")]=el.getAttribute("aria-label");});
+  [].forEach.call(document.querySelectorAll("[data-i18n-alt]"),function(el){EN[el.getAttribute("data-i18n-alt")]=el.getAttribute("alt");});
+
+  function t(k){var d=lang==="ko"?KO:EN;return k in d?d[k]:EN[k];}
+
+  function renderScene(play){
+    stage.setAttribute("data-scene",scene);
+    stage.setAttribute("data-app",APP[scene][lang]);
+    demo.setAttribute("aria-labelledby","tab-"+scene);
+    tabs.forEach(function(b){var on=b.getAttribute("data-scene")===scene;b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;});
+    clearTimeout(playTimer);stage.classList.remove("play");
+    if(play){void stage.offsetWidth;stage.classList.add("play");playTimer=setTimeout(function(){stage.classList.remove("play");},3200);}
+  }
+
+  function applyLang(next,persist){
+    lang=next==="ko"?"ko":"en";
+    doc.lang=lang;document.title=META[lang].title;
+    document.getElementById("lang-en").setAttribute("aria-pressed",String(lang==="en"));
+    document.getElementById("lang-ko").setAttribute("aria-pressed",String(lang==="ko"));
+    [].forEach.call(document.querySelectorAll("[data-i18n]"),function(el){el.innerHTML=t(el.getAttribute("data-i18n"));});
+    [].forEach.call(document.querySelectorAll("[data-i18n-label]"),function(el){el.setAttribute("aria-label",t(el.getAttribute("data-i18n-label")));});
+    [].forEach.call(document.querySelectorAll("[data-i18n-alt]"),function(el){el.setAttribute("alt",t(el.getAttribute("data-i18n-alt")));});
+    renderScene(false);renderTool();renderPrompt();
+    if(persist){try{localStorage.setItem("droidpod_lang",lang);}catch(e){}}
+  }
+
+  document.getElementById("lang-en").addEventListener("click",function(){applyLang("en",true);});
+  document.getElementById("lang-ko").addEventListener("click",function(){applyLang("ko",true);});
+  tabs.forEach(function(b){
+    b.addEventListener("click",function(){scene=b.getAttribute("data-scene");renderScene(true);});
+    b.addEventListener("keydown",function(e){
+      var i=ORDER.indexOf(scene),n=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:-9;
+      if(n===-9)return;e.preventDefault();scene=ORDER[(n+ORDER.length)%ORDER.length];renderScene(true);
+      document.getElementById("tab-"+scene).focus();
+    });
+  });
+
+  var toolBtns=[].slice.call(document.querySelectorAll(".tool")), tool="tree", toolRead=document.querySelector(".kit-read");
+  function renderTool(animate){
+    toolBtns.forEach(function(b){
+      var on=b.getAttribute("data-tool")===tool;b.setAttribute("aria-pressed",String(on));
+      if(on)document.getElementById("tool-name").textContent=b.textContent;
+    });
+    document.getElementById("tool-desc").textContent=t("t_"+tool);
+    if(animate&&toolRead){toolRead.classList.remove("in");void toolRead.offsetWidth;toolRead.classList.add("in");}
+  }
+  toolBtns.forEach(function(b){
+    function pick(){if(tool===b.getAttribute("data-tool"))return;tool=b.getAttribute("data-tool");renderTool(true);}
+    b.addEventListener("click",pick);b.addEventListener("mouseenter",pick);
+  });
+
+  var prompt=document.getElementById("prompt"), PORDER=["install","cli","try"], pcur="install";
+  var ptabs=[].slice.call(prompt.querySelectorAll(".tab")), copyBtn=document.getElementById("copy"), copyTimer;
+  function renderPrompt(animate){
+    ptabs.forEach(function(b){var on=b.getAttribute("data-p")===pcur;b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;});
+    [].forEach.call(prompt.querySelectorAll("[data-pp]"),function(el){
+      var show=el.getAttribute("data-pp")===pcur;
+      el.hidden=!show;
+      if(animate&&show&&el.classList.contains("pp")){el.classList.remove("in");void el.offsetWidth;el.classList.add("in");}
+    });
+    clearTimeout(copyTimer);copyBtn.querySelector("span").textContent=t("copy");copyBtn.querySelector("use").setAttribute("href","#m-copy");
+  }
+  ptabs.forEach(function(b){
+    b.addEventListener("click",function(){pcur=b.getAttribute("data-p");renderPrompt(true);});
+    b.addEventListener("keydown",function(e){
+      var i=PORDER.indexOf(pcur),n=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:-9;
+      if(n===-9)return;e.preventDefault();pcur=PORDER[(n+PORDER.length)%PORDER.length];renderPrompt(true);
+      document.getElementById("pt-"+pcur).focus();
+    });
+  });
+  copyBtn.addEventListener("click",function(){
+    var text=document.querySelector("#pp-"+pcur+" .pp-copy").textContent;
+    function done(){
+      copyBtn.querySelector("span").textContent=t("copied");copyBtn.querySelector("use").setAttribute("href","#m-check");
+      clearTimeout(copyTimer);copyTimer=setTimeout(renderPrompt,1600);
+    }
+    function legacy(){
+      var ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(ta);ta.select();
+      try{if(document.execCommand("copy"))done();}catch(e){}
+      document.body.removeChild(ta);
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,legacy);}else{legacy();}
+  });
+
+  if(params.has("og"))doc.classList.add("og");
+  var s=params.get("scene");if(ORDER.indexOf(s)>-1)scene=s;
+  var q=params.get("lang"),saved=null;
+  try{saved=localStorage.getItem("droidpod_lang");}catch(e){}
+  applyLang(q==="ko"||q==="en"?q:(saved==="ko"?"ko":"en"),false);
+
+  if(!doc.classList.contains("og")){
+    // Play the hero choreography once on load when motion is allowed.
+    if(!window.matchMedia||!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      requestAnimationFrame(function(){renderScene(true);});
+    }
+    // Subtle scroll-triggered lift without ever hiding content at opacity: 0.
+    if("IntersectionObserver" in window){
+      var io=new IntersectionObserver(function(entries){
+        entries.forEach(function(en){
+          if(!en.isIntersecting)return;
+          if(window.scrollY>20)en.target.classList.add("rise");
+          io.unobserve(en.target);
+        });
+      },{threshold:0.12});
+      [].forEach.call(document.querySelectorAll(".setup figure,.flow,.mode,.lens,.sec-card,.start,.final"),function(el){io.observe(el);});
+    }
+  }
+})();
+</script>
+</body>
+</html>

@@ -98,6 +98,8 @@ public class BridgeService extends Service {
     /** Tailscale admin link that enables Funnel for this node, when control offers one. */
     public static volatile String funnelHelpUrl = "";
     public static volatile boolean certProvisioning = false;
+    /** SystemClock.elapsedRealtime() when the current ACME certificate request started, or 0. */
+    public static volatile long certProvisioningSince = 0L;
     /** True while a BridgeService instance is alive in this process. */
     public static volatile boolean serviceRunning = false;
     /** Clients holding a token, as last reported by tsfunnel; -1 while it cannot be asked. */
@@ -792,6 +794,7 @@ public class BridgeService extends Service {
                     setupError = "";
                     funnelHelpUrl = "";
                     certProvisioning = false;
+                    certProvisioningSince = 0L;
                     updateStatus("Starting Tailscale as \"" + hostname + "\"…");
                     Log.i(TAG, "Launching " + bin.getAbsolutePath() + " hostname=" + hostname + " mode=" + mode);
                     Process proc = pb.start();
@@ -807,6 +810,7 @@ public class BridgeService extends Service {
                     int code = proc.waitFor();
                     funnelReady = false;
                     certProvisioning = false;
+                    certProvisioningSince = 0L;
                     updateStatus("Tailscale process stopped (" + code + "). Restarting…");
                 } catch (Exception e) {
                     funnelReady = false;
@@ -842,11 +846,13 @@ public class BridgeService extends Service {
                     : "Joined the tailnet. Opening Funnel…");
         } else if (marker(line, "CERT_PROVISIONING=") != null) {
             certProvisioning = true;
+            if (certProvisioningSince == 0L) certProvisioningSince = SystemClock.elapsedRealtime();
             updateStatus("Getting a Let's Encrypt certificate… The first time can take a minute.");
         } else if ((v = marker(line, "CERT_ERROR=")) != null) {
             updateStatus("Certificate request failed, retrying: " + v);
         } else if (marker(line, "CERT_READY=") != null) {
             certProvisioning = false;
+            certProvisioningSince = 0L;
         } else if (line.contains("READY Funnel listening")) {
             funnelReady = true;
             authUrl = "";

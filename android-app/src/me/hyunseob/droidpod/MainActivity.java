@@ -24,6 +24,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -38,6 +39,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -77,6 +79,8 @@ public class MainActivity extends Activity {
 
     private static final int TAB_HOME = 0;
     private static final int TAB_SETTINGS = 1;
+    /** Caps content width on tablets and landscape screens so cards and labels stay balanced. */
+    private static final int MAX_CONTENT_DP = 600;
 
     private static final int REQ_NOTIFICATIONS = 1001;
     private static final String KEY_SETUP_COMPLETED = "setup_completed_once";
@@ -103,6 +107,7 @@ public class MainActivity extends Activity {
 
     // Navigation & top-level containers
     private ScrollView scroll;
+    private LinearLayout contentColumn;
     private int keyboardHeight;
     private TextView tabHomeBtn;
     private TextView tabSettingsBtn;
@@ -119,6 +124,7 @@ public class MainActivity extends Activity {
     // Home views
     private LinearLayout statusBanner;
     private View statusDot;
+    private ProgressBar statusSpinner;
     private TextView statusTitle;
     private TextView statusDetail;
     private Button statusActionBtn;
@@ -164,7 +170,13 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
         scroll.addView(root, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        contentColumn = new LinearLayout(this);
+        contentColumn.setOrientation(LinearLayout.VERTICAL);
+        root.addView(contentColumn, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // targetSdk 35+ draws edge to edge. Pad the ScrollView for top/side bars
@@ -188,20 +200,24 @@ public class MainActivity extends Activity {
             root.setPadding(dp(20), dp(16), dp(20), dp(32) + b);
             keyboardHeight = Build.VERSION.SDK_INT >= 30
                     ? insets.getInsets(WindowInsets.Type.ime()).bottom : (b > dp(160) ? b : 0);
+            applyContentMaxWidth(root);
             revealFocusedField();
             return insets;
         });
         root.setPadding(dp(20), dp(16), dp(20), dp(32));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if ((r - l) != (or - ol)) applyContentMaxWidth(root);
+        });
 
-        root.addView(buildTopBar());
+        contentColumn.addView(buildTopBar());
 
         setupContainer = buildSetupView();
         homeContainer = buildHomeView();
         settingsContainer = buildSettingsView();
 
-        root.addView(setupContainer, topMargin(18));
-        root.addView(homeContainer, topMargin(18));
-        root.addView(settingsContainer, topMargin(18));
+        contentColumn.addView(setupContainer, topMargin(18));
+        contentColumn.addView(homeContainer, topMargin(18));
+        contentColumn.addView(settingsContainer, topMargin(18));
 
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = () -> selectTab(TAB_HOME);
@@ -342,13 +358,26 @@ public class MainActivity extends Activity {
 
         tailnetSwitchHint = text("Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →",
                 12, BLUE, true);
-        tailnetSwitchHint.setPadding(dp(4), dp(12), dp(4), dp(12));
+        tailnetSwitchHint.setPadding(dp(16), dp(12), dp(16), dp(12));
         tailnetSwitchHint.setMinHeight(dp(48));
         tailnetSwitchHint.setGravity(Gravity.CENTER_VERTICAL);
         tailnetSwitchHint.setOnClickListener(v -> selectTab(TAB_SETTINGS));
-        container.addView(tailnetSwitchHint, topMargin(8));
+        container.addView(tailnetSwitchHint, topMargin(6));
 
         return container;
+    }
+
+    private void applyContentMaxWidth(View parent) {
+        int available = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
+        if (available <= 0) {
+            available = getResources().getDisplayMetrics().widthPixels - dp(40);
+        }
+        int target = Math.min(available, dp(MAX_CONTENT_DP));
+        ViewGroup.LayoutParams lp = contentColumn.getLayoutParams();
+        if (lp != null && lp.width != target) {
+            lp.width = target;
+            contentColumn.setLayoutParams(lp);
+        }
     }
 
     // ---- Home View (Live / Paused Dashboard) -----------------------------
@@ -361,7 +390,7 @@ public class MainActivity extends Activity {
         statusBanner = new LinearLayout(this);
         statusBanner.setOrientation(LinearLayout.HORIZONTAL);
         statusBanner.setGravity(Gravity.CENTER_VERTICAL);
-        statusBanner.setPadding(dp(18), dp(16), dp(16), dp(16));
+        statusBanner.setPadding(dp(18), dp(16), dp(18), dp(16));
 
         LinearLayout statusCol = new LinearLayout(this);
         statusCol.setOrientation(LinearLayout.VERTICAL);
@@ -377,6 +406,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(8), dp(8));
         dlp.rightMargin = dp(8);
         titleRow.addView(statusDot, dlp);
+
+        statusSpinner = makeSpinner(GREEN_TEXT);
+        LinearLayout.LayoutParams splp = new LinearLayout.LayoutParams(dp(15), dp(15));
+        splp.rightMargin = dp(8);
+        statusSpinner.setVisibility(View.GONE);
+        titleRow.addView(statusSpinner, splp);
+
         statusTitle = text("", 16, GREEN_TEXT, true);
         titleRow.addView(statusTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -423,9 +459,9 @@ public class MainActivity extends Activity {
         codeHeader.setGravity(Gravity.CENTER_VERTICAL);
         codeHeader.addView(text("Pairing code", 13, TEXT_DIM, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        copyCodeLink = inlineAction("Copy", BLUE);
+        copyCodeLink = inlineAction("Copy", BLUE, false);
         copyCodeLink.setOnClickListener(v -> copy("Pairing code", BridgeService.getPairingCode(this), true));
-        regenCodeLink = inlineAction("New", BLUE);
+        regenCodeLink = inlineAction("New", BLUE, true);
         regenCodeLink.setOnClickListener(v -> {
             BridgeService.rotatePairingCode(this);
             updateUi();
@@ -454,9 +490,9 @@ public class MainActivity extends Activity {
         urlHeader.setGravity(Gravity.CENTER_VERTICAL);
         urlHeader.addView(text("MCP URL", 13, TEXT_DIM, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        copyUrlLink = inlineAction("Copy", BLUE);
+        copyUrlLink = inlineAction("Copy", BLUE, false);
         copyUrlLink.setOnClickListener(v -> copy("MCP URL", BridgeService.mcpUrl, false));
-        shareUrlLink = inlineAction("Share", BLUE);
+        shareUrlLink = inlineAction("Share", BLUE, true);
         shareUrlLink.setOnClickListener(v -> {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
@@ -729,6 +765,8 @@ public class MainActivity extends Activity {
         String tsAction;
         boolean tsPrimary;
         Runnable tsRun;
+        String tsSubDone = null;
+        String tsSubProgress = null;
         if (live) {
             tsState = DONE;
             tsDesc = null;
@@ -737,7 +775,7 @@ public class MainActivity extends Activity {
             tsRun = null;
         } else if (needsLogin) {
             tsState = TODO;
-            tsDesc = "Sign in to add this phone to your Tailscale tailnet.";
+            tsDesc = "Sign in to add this device to your Tailscale tailnet.";
             tsAction = "Open Tailscale Login";
             tsPrimary = true;
             tsRun = () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)), null);
@@ -759,11 +797,19 @@ public class MainActivity extends Activity {
             tsRun = () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(target)), null);
         } else {
             tsState = WAITING;
-            tsDesc = BridgeService.certProvisioning
-                    ? "Provisioning Let's Encrypt TLS certificate…" : "Connecting to Tailscale…";
+            tsDesc = null;
             tsAction = null;
             tsPrimary = false;
             tsRun = null;
+            if (BridgeService.certProvisioning) {
+                tsSubDone = "Tailscale connected";
+                tsSubProgress = formatCertWait("Issuing HTTPS certificate via Let's Encrypt");
+            } else if (!BridgeService.mcpUrl.isEmpty()) {
+                tsSubDone = "Tailscale connected";
+                tsSubProgress = tailnetOnly ? "Starting Tailnet-only HTTPS listener…" : "Opening Tailscale Funnel…";
+            } else {
+                tsSubProgress = "Connecting to Tailscale…";
+            }
         }
 
         // First-Run Setup focus step
@@ -777,23 +823,23 @@ public class MainActivity extends Activity {
         bindStep(setupSteps[0], notifOk ? DONE : TODO, activeSetupIdx == 0,
                 "Notifications",
                 "Shows the persistent status notification that keeps the server alive.",
-                "Allow Notifications", true, this::requestNotifications);
+                "Allow Notifications", true, this::requestNotifications, null, null);
         bindStep(setupSteps[1], accessOk ? DONE : TODO, activeSetupIdx == 1,
                 "Accessibility service",
                 "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility.",
                 "Open Accessibility Settings", true,
-                () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), null));
+                () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), null), null, null);
         bindStep(setupSteps[2], listenerOk ? DONE : TODO, activeSetupIdx == 2,
                 "Notification access",
                 "Lets agents read incoming notifications and send inline replies. Turn on DroidPod Notifications.",
                 "Open Notification Access", true,
-                () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null));
+                () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null), null, null);
         bindStep(setupSteps[3], batteryOk ? DONE : TODO, activeSetupIdx == 3,
                 "Battery optimization",
-                "Prevents Android from freezing the server while the phone sits idle.",
-                "Allow Background Use", true, this::requestBatteryExemption);
+                "Prevents Android from freezing the server while the device sits idle.",
+                "Allow Background Use", true, this::requestBatteryExemption, null, null);
         bindStep(setupSteps[4], tsState, activeSetupIdx == 4,
-                tsTitle, tsDesc, tsAction, tsPrimary, tsRun);
+                tsTitle, tsDesc, tsAction, tsPrimary, tsRun, tsSubDone, tsSubProgress);
         tailnetSwitchHint.setVisibility(!live && !tailnetOnly ? View.VISIBLE : View.GONE);
 
         // ---- Home Hero Banner
@@ -802,7 +848,7 @@ public class MainActivity extends Activity {
         String modeLabel = tailnetOnly ? "Tailnet Only" : "Public Funnel";
         if (paused && !needsLogin && !needsFunnel) {
             styleBanner(AMBER_SURFACE, AMBER_STROKE);
-            styleStatusDot(AMBER_TEXT);
+            showStatusIndicator(false, AMBER_TEXT);
             statusTitle.setTextColor(AMBER_TEXT);
             setText(statusTitle, "Paused");
             setText(statusDetail, "Remote access and webhooks are off until you resume.");
@@ -811,7 +857,7 @@ public class MainActivity extends Activity {
             statusActionBtn.setOnClickListener(v -> togglePause());
         } else if (live) {
             styleBanner(GREEN_SURFACE, GREEN_STROKE);
-            styleStatusDot(GREEN_TEXT);
+            showStatusIndicator(false, GREEN_TEXT);
             statusTitle.setTextColor(GREEN_TEXT);
             setText(statusTitle, "Live · " + modeLabel);
             String clientSummary = clients < 0 ? "Checking clients…"
@@ -822,10 +868,10 @@ public class MainActivity extends Activity {
             statusActionBtn.setOnClickListener(v -> togglePause());
         } else if (needsLogin) {
             styleBanner(AMBER_SURFACE, AMBER_STROKE);
-            styleStatusDot(AMBER_TEXT);
+            showStatusIndicator(false, AMBER_TEXT);
             statusTitle.setTextColor(AMBER_TEXT);
             setText(statusTitle, "Tailscale login required");
-            setText(statusDetail, "Sign in to connect this phone to your tailnet.");
+            setText(statusDetail, "Sign in to connect this device to your tailnet.");
             setText(statusActionBtn, "Sign In");
             styleButton(statusActionBtn, true);
             statusActionBtn.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)), null));
@@ -833,18 +879,27 @@ public class MainActivity extends Activity {
             String helpUrl = BridgeService.funnelHelpUrl;
             String target = helpUrl.isEmpty() ? DNS_SETTINGS_URL : helpUrl;
             styleBanner(AMBER_SURFACE, AMBER_STROKE);
-            styleStatusDot(AMBER_TEXT);
+            showStatusIndicator(false, AMBER_TEXT);
             statusTitle.setTextColor(AMBER_TEXT);
             setText(statusTitle, tailnetOnly ? "HTTPS setup required" : "Funnel setup required");
             setText(statusDetail, BridgeService.lastStatus);
             setText(statusActionBtn, "Configure");
             styleButton(statusActionBtn, true);
             statusActionBtn.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(target)), null));
+        } else if (BridgeService.certProvisioning) {
+            styleBanner(SURFACE, STROKE);
+            showStatusIndicator(true, GREEN_TEXT);
+            statusTitle.setTextColor(TEXT);
+            setText(statusTitle, "Issuing HTTPS certificate…");
+            setText(statusDetail, "Tailscale connected · " + formatCertWait("Let's Encrypt"));
+            setText(statusActionBtn, paused ? "Resume" : "Pause");
+            styleButton(statusActionBtn, paused);
+            statusActionBtn.setOnClickListener(v -> togglePause());
         } else {
             styleBanner(SURFACE, STROKE);
-            styleStatusDot(GRAY);
+            showStatusIndicator(true, TEXT_DIM);
             statusTitle.setTextColor(TEXT);
-            setText(statusTitle, BridgeService.certProvisioning ? "Provisioning TLS…" : "Starting…");
+            setText(statusTitle, !BridgeService.mcpUrl.isEmpty() ? "Starting listener…" : "Connecting to Tailscale…");
             setText(statusDetail, BridgeService.lastStatus);
             setText(statusActionBtn, paused ? "Resume" : "Pause");
             styleButton(statusActionBtn, paused);
@@ -895,25 +950,37 @@ public class MainActivity extends Activity {
 
         bindStep(settingsSteps[0], notifOk ? DONE : TODO, !notifOk,
                 "Notifications", "Keeps the server status notification visible.",
-                "Allow", false, this::requestNotifications);
+                "Allow", false, this::requestNotifications, null, null);
         bindStep(settingsSteps[1], accessOk ? DONE : TODO, !accessOk,
                 "Accessibility service", "Turn on DroidPod Accessibility to read and operate the screen.",
                 "Open Settings", false,
-                () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), null));
+                () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), null), null, null);
         bindStep(settingsSteps[2], listenerOk ? DONE : TODO, !listenerOk,
                 "Notification access", "Turn on DroidPod Notifications to read and reply to notifications.",
                 "Open Settings", false,
-                () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null));
+                () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null), null, null);
         bindStep(settingsSteps[3], batteryOk ? DONE : TODO, !batteryOk,
                 "Battery optimization", "Allow unrestricted background operation.",
-                "Allow", false, this::requestBatteryExemption);
-        bindStep(settingsSteps[4], tsState, !live, tsTitle, tsDesc, tsAction, tsPrimary, tsRun);
+                "Allow", false, this::requestBatteryExemption, null, null);
+        bindStep(settingsSteps[4], tsState, !live, tsTitle, tsDesc, tsAction, tsPrimary, tsRun, tsSubDone, tsSubProgress);
     }
 
     private void bindStep(SetupStep step, int state, boolean expanded, String title,
-                          String desc, String actionLabel, boolean primary, Runnable run) {
+                          String desc, String actionLabel, boolean primary, Runnable run,
+                          String subDone, String subProgress) {
         step.setTitle(title);
-        step.set(state, expanded, desc, actionLabel, primary, run);
+        step.set(state, expanded, desc, actionLabel, primary, run, subDone, subProgress);
+    }
+
+    private String formatCertWait(String prefix) {
+        long since = BridgeService.certProvisioningSince;
+        long sec = since > 0L ? Math.max(0L, (SystemClock.elapsedRealtime() - since) / 1000L) : 0L;
+        if (sec >= 60L) {
+            return prefix + " (still working · " + sec + "s)";
+        }
+        return sec > 0L
+                ? prefix + " (usually 20–45s · " + sec + "s)"
+                : prefix + " (usually 20–45s)…";
     }
 
     private void updateWebhookStatus(boolean paused) {
@@ -1154,12 +1221,17 @@ public class MainActivity extends Activity {
 
     // ---- View helpers -----------------------------------------------------
 
-    /** Progressive setup row: compact single line when done/queued, full card when active. */
+    /** Progressive setup row: aligned vertical rail across completed rows and active card. */
     private final class SetupStep {
         final LinearLayout view;
         final TextView icon;
         final TextView titleView;
         final TextView desc;
+        final LinearLayout progressBox;
+        final LinearLayout subDoneRow;
+        final TextView subDoneText;
+        final LinearLayout subWaitRow;
+        final TextView subWaitText;
         final Button action;
         private Runnable onAction;
         private int shownState = -1;
@@ -1193,11 +1265,48 @@ public class MainActivity extends Activity {
             dlp.leftMargin = dp(34);
             view.addView(desc, dlp);
 
+            // Multi-stage progress block (used while connecting / issuing ACME TLS certificate).
+            progressBox = new LinearLayout(MainActivity.this);
+            progressBox.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams plp = topMargin(10);
+            plp.leftMargin = dp(34);
+            view.addView(progressBox, plp);
+
+            subDoneRow = new LinearLayout(MainActivity.this);
+            subDoneRow.setOrientation(LinearLayout.HORIZONTAL);
+            subDoneRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView check = new TextView(MainActivity.this);
+            check.setText("✓");
+            check.setTextSize(12);
+            check.setTextColor(GREEN_TEXT);
+            check.setTypeface(Typeface.DEFAULT_BOLD);
+            LinearLayout.LayoutParams clp = wrap();
+            clp.rightMargin = dp(8);
+            subDoneRow.addView(check, clp);
+            subDoneText = text("", 13, TEXT, true);
+            subDoneRow.addView(subDoneText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            progressBox.addView(subDoneRow);
+
+            subWaitRow = new LinearLayout(MainActivity.this);
+            subWaitRow.setOrientation(LinearLayout.HORIZONTAL);
+            subWaitRow.setGravity(Gravity.CENTER_VERTICAL);
+            ProgressBar spin = makeSpinner(GREEN_TEXT);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(15), dp(15));
+            slp.rightMargin = dp(8);
+            subWaitRow.addView(spin, slp);
+            subWaitText = text("", 13, TEXT_DIM, false);
+            subWaitText.setLineSpacing(dp(2), 1f);
+            subWaitRow.addView(subWaitText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            progressBox.addView(subWaitRow, topMargin(6));
+
             action = button("", true);
+            action.setMinWidth(dp(180));
+            action.setMinimumWidth(dp(180));
+            action.setPadding(dp(20), 0, dp(20), 0);
             action.setOnClickListener(v -> {
                 if (onAction != null) onAction.run();
             });
-            LinearLayout.LayoutParams alp = topMargin(12);
+            LinearLayout.LayoutParams alp = topMargin(12, true);
             alp.leftMargin = dp(34);
             view.addView(action, alp);
 
@@ -1210,7 +1319,8 @@ public class MainActivity extends Activity {
             setText(titleView, title);
         }
 
-        void set(int state, boolean expanded, String description, String actionLabel, boolean primary, Runnable run) {
+        void set(int state, boolean expanded, String description, String actionLabel, boolean primary,
+                 Runnable run, String subDone, String subProgress) {
             boolean showDetail = expanded && state != DONE;
             if (state != shownState || showDetail != shownExpanded) {
                 shownState = state;
@@ -1224,7 +1334,8 @@ public class MainActivity extends Activity {
                     view.setPadding(dp(16), dp(14), dp(16), dp(16));
                 } else {
                     cardBg.setColor(Color.TRANSPARENT);
-                    view.setPadding(dp(6), dp(6), dp(6), dp(6));
+                    // Keep the exact same horizontal inset as active cards so all 5 icons share one vertical axis.
+                    view.setPadding(dp(16), dp(6), dp(16), dp(6));
                 }
                 view.setBackground(cardBg);
 
@@ -1237,7 +1348,7 @@ public class MainActivity extends Activity {
                     titleView.setTextColor(TEXT_DIM);
                 } else if (showDetail) {
                     ibg.setColor(Color.TRANSPARENT);
-                    ibg.setStroke(dp(2), state == TODO ? GREEN : GRAY);
+                    ibg.setStroke(dp(2), state == TODO ? GREEN : GREEN_TEXT);
                     icon.setText("");
                     titleView.setTextColor(TEXT);
                 } else {
@@ -1253,6 +1364,20 @@ public class MainActivity extends Activity {
             desc.setVisibility(showDesc ? View.VISIBLE : View.GONE);
             if (showDesc) setText(desc, description);
 
+            boolean showProgress = showDetail && (subDone != null || subProgress != null);
+            progressBox.setVisibility(showProgress ? View.VISIBLE : View.GONE);
+            if (showProgress) {
+                boolean hasDone = subDone != null;
+                subDoneRow.setVisibility(hasDone ? View.VISIBLE : View.GONE);
+                if (hasDone) setText(subDoneText, subDone);
+                boolean hasWait = subProgress != null;
+                subWaitRow.setVisibility(hasWait ? View.VISIBLE : View.GONE);
+                if (hasWait) {
+                    setText(subWaitText, subProgress);
+                    ((LinearLayout.LayoutParams) subWaitRow.getLayoutParams()).topMargin = hasDone ? dp(6) : 0;
+                }
+            }
+
             boolean showAction = showDetail && state == TODO && actionLabel != null;
             action.setVisibility(showAction ? View.VISIBLE : View.GONE);
             if (showAction) {
@@ -1263,6 +1388,13 @@ public class MainActivity extends Activity {
         }
     }
 
+    private ProgressBar makeSpinner(int tintColor) {
+        ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+        pb.setIndeterminate(true);
+        pb.setIndeterminateTintList(ColorStateList.valueOf(tintColor));
+        return pb;
+    }
+
     private void styleBanner(int fill, int stroke) {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(14));
@@ -1271,11 +1403,17 @@ public class MainActivity extends Activity {
         statusBanner.setBackground(bg);
     }
 
-    private void styleStatusDot(int color) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(color);
-        statusDot.setBackground(bg);
+    private void showStatusIndicator(boolean spinning, int color) {
+        statusSpinner.setVisibility(spinning ? View.VISIBLE : View.GONE);
+        statusDot.setVisibility(spinning ? View.GONE : View.VISIBLE);
+        if (spinning) {
+            statusSpinner.setIndeterminateTintList(ColorStateList.valueOf(color));
+        } else {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            bg.setColor(color);
+            statusDot.setBackground(bg);
+        }
     }
 
     private void styleSegTab(TextView tab, boolean active) {
@@ -1311,7 +1449,7 @@ public class MainActivity extends Activity {
         seg.setTextColor(active ? Color.WHITE : TEXT_DIM);
     }
 
-    private TextView inlineAction(String label, int color) {
+    private TextView inlineAction(String label, int color, boolean trailing) {
         TextView t = new TextView(this);
         t.setText(label);
         t.setTextSize(13);
@@ -1319,7 +1457,8 @@ public class MainActivity extends Activity {
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setMinHeight(dp(44));
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(10), dp(8), dp(10), dp(8));
+        // Align the trailing inline link flush with the card's right edge (matching Pause / Revoke All / Switch).
+        t.setPadding(dp(10), dp(8), trailing ? dp(2) : dp(10), dp(8));
         return t;
     }
 
