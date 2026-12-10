@@ -1,12 +1,18 @@
-# DroidPod
+<p align="center">
+  <img src="docs/assets/droidpod-icon.png" width="96" alt="DroidPod app icon">
+</p>
 
-**Turn an Android phone into a self-contained remote MCP server. No PC, no cloud relay, no root.**
+<h1 align="center">DroidPod</h1>
 
-[![CI](https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml/badge.svg)](https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/HyunSeob/droidpod?sort=semver)](https://github.com/HyunSeob/droidpod/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Android 9+](https://img.shields.io/badge/Android-9%2B%20%C2%B7%20arm64-3DDC84)
-![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2B%20OAuth%202.0-8A2BE2)
+<p align="center"><strong>Turn an Android phone into a self-contained remote MCP server. No PC, no cloud relay, no root.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml"><img src="https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/HyunSeob/droidpod/releases"><img src="https://img.shields.io/github/v/release/HyunSeob/droidpod?sort=semver" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Android-9%2B%20%C2%B7%20arm64-3DDC84" alt="Android 9+ arm64">
+  <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2B%20OAuth%202.0-8A2BE2" alt="MCP Streamable HTTP + OAuth 2.0">
+</p>
 
 DroidPod is one APK. Install it, sign in to Tailscale once, and the phone itself answers at
 `https://droidpod.<your-tailnet>.ts.net/mcp` as an HTTPS [Model Context Protocol](https://modelcontextprotocol.io) server:
@@ -16,9 +22,11 @@ answer notifications on that phone, with the screen off and nothing else running
 [push every new notification to a webhook](#notification-webhook) of yours.
 
 <p align="center">
-  <img src="docs/screenshots/droidpod-live.png" width="300" alt="The DroidPod app: LIVE badge, MCP URL, pairing code, connected clients and the Sensitive App Guard switch">
+  <img src="docs/screenshots/droidpod-live.png" width="240" alt="DroidPod Home: Live status banner, Pause control, 6-digit pairing code, MCP URL, connected clients and Sensitive App Guard">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/oauth-consent.png" width="300" alt="The consent page a client sees, asking for the 6-digit pairing code">
+  <img src="docs/screenshots/droidpod-settings.png" width="240" alt="DroidPod Settings: Public Funnel vs Tailnet Only switch, Tailscale hostname, and Notification webhook configuration">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/oauth-consent.png" width="240" alt="Browser OAuth consent page asking for the 6-digit pairing code">
 </p>
 
 > **Status: early (v0.5.0).** It works end to end, but it has been verified on a single device
@@ -73,7 +81,7 @@ to allow installs from your browser or file manager.
 Android blocks Accessibility and Notification access for apps installed outside the Play Store until you
 lift the restriction by hand:
 
-1. Open DroidPod and tap **Open App Info** in the Setup card (or long-press the app icon → **App info**).
+1. Open DroidPod and tap **Open App Info** in the setup prompt (or long-press the app icon → **App info**).
 2. Open the **⋮** menu in the top right and choose **Allow restricted settings**, then confirm with your PIN.
 
 If the menu entry is missing, try to switch on DroidPod under Accessibility once, dismiss the
@@ -81,7 +89,7 @@ If the menu entry is missing, try to switch on DroidPod under Accessibility once
 
 ### 3. Grant the permissions
 
-The Setup card in the app is a checklist with a button for each step:
+The first-run setup flow walks through five checks one step at a time and moves to **Home** automatically once all five are ready (re-accessible anytime under **Settings → System checks**):
 
 | Step | Why DroidPod needs it |
 | --- | --- |
@@ -132,7 +140,7 @@ To check that it works, ask the agent something like *"What is on my phone's scr
 
 ## Network mode: Public Funnel or Tailnet Only
 
-The Tailscale card in the app has a two-way switch. Both modes serve the same MCP URL with the same
+The **Settings → Network** card in the app has a two-way switch. Both modes serve the same MCP URL with the same
 Let's Encrypt certificate, provisioned on the phone; they differ in who can open a connection to it.
 
 | | **Public Funnel** (default) | **Tailnet Only** |
@@ -153,7 +161,7 @@ is a public one.
 ## Notification webhook
 
 DroidPod can push each new notification to an HTTP endpoint of yours the moment it arrives, so an agent or
-automation does not have to poll `phone_notifications`. Set it up in the **Notifications Webhook** card:
+automation does not have to poll `phone_notifications`. Set it up under **Settings → Notification webhook**:
 
 - **Webhook URL.** `https://…` or `http://…`. Leave it empty to turn the webhook off.
 - **Signing secret** (optional). When set, every delivery is signed with it.

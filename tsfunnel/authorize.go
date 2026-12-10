@@ -194,33 +194,44 @@ type consentData struct {
 // The page is assembled by hand rather than with html/template: the template
 // package's reflection stops the linker from dropping unused methods, which
 // costs about 7 MB in the Android binary. Every value goes through esc().
+const consentBrandMark = `<div class="brand"><svg class="mark" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#141619" stroke="#2A3038"/><path d="M13.5 9.8 L15.5 13.4 M26.5 9.8 L24.5 13.4" stroke="#3FB950" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 21.6 A10.5 9.2 0 0 1 30.5 21.6 Z" fill="#3FB950"/><circle cx="15.5" cy="18.6" r="1.35" fill="#141619"/><circle cx="24.5" cy="18.6" r="1.35" fill="#141619"/><rect x="9.5" y="24.2" width="21" height="6.2" rx="3.1" fill="#F1F3F5"/><circle cx="13.2" cy="27.3" r="1.3" fill="#3FB950"/><rect x="21.5" y="26.1" width="5.8" height="1" rx="0.5" fill="#2A3038"/><rect x="21.5" y="27.9" width="5.8" height="1" rx="0.5" fill="#2A3038"/></svg>`
+
 const consentHead = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
 <title>Connect to DroidPod</title>
 <style>
 *{box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#0e1116;color:#e6edf3;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}
-.card{background:#161b22;border:1px solid #262d38;border-radius:16px;padding:28px;max-width:400px;width:100%}
-h1{margin:0 0 8px;font-size:19px;font-weight:600}
-p{color:#8b949e;font-size:14px;line-height:1.6;margin:0}
-p strong{color:#e6edf3;font-weight:600}
-dl{margin:20px 0;padding:14px 16px;border:1px solid #262d38;border-radius:10px;font-size:12px}
-dt{color:#8b949e;margin-bottom:2px}
-dd{margin:0 0 10px;color:#c9d1d9;word-break:break-all}
+::selection{background:rgba(63,185,80,.28);color:#f1f3f5}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#141619;color:#f1f3f5;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;-webkit-font-smoothing:antialiased}
+.card{background:#1c2026;border:1px solid #2a3038;border-radius:14px;padding:24px;max-width:416px;width:100%}
+.brand{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.mark{flex:none;display:block}
+h1{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.25}
+p{color:#9aa4b0;font-size:14px;line-height:1.55;margin:0}
+p strong{color:#f1f3f5;font-weight:600}
+dl{margin:18px 0;padding:12px 14px;background:#141619;border:1px solid #2a3038;border-radius:10px;font-size:12.5px}
+dt{color:#9aa4b0;font-size:12px;margin-bottom:2px}
+dd{margin:0 0 10px;color:#e6edf3;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
 dd:last-child{margin-bottom:0}
-label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
-input[type=text]{width:100%;padding:14px;border-radius:10px;border:1px solid #30363d;background:#0e1116;color:#e6edf3;font:600 24px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.3em;text-align:center}
+label{display:block;font-size:13px;font-weight:600;color:#e6edf3;margin-bottom:8px}
+input[type=text]{width:100%;padding:14px;border-radius:10px;border:1px solid #353d47;background:#141619;color:#f1f3f5;caret-color:#3fb950;font:700 26px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:.26em;text-align:center}
+input[type=text]::placeholder{color:#8b96a3}
 input[type=text]:focus{outline:2px solid #3fb950;outline-offset:1px;border-color:transparent}
-.hint{font-size:12px;margin-top:8px}
-.err{margin:0 0 16px;padding:12px 14px;border-radius:10px;border:1px solid #6e3b12;background:#2a1a0b;color:#f0b072;font-size:13px;line-height:1.5}
-button{width:100%;margin-top:20px;padding:14px;border-radius:10px;border:0;background:#238636;color:#fff;font-weight:600;font-size:15px;cursor:pointer}
-button:hover{background:#2ea043}
+.hint{font-size:12px;color:#9aa4b0;margin-top:8px}
+.err{margin:0 0 16px;padding:12px 14px;border-radius:10px;border:1px solid #543d1d;background:#292014;color:#f0b072;font-size:13px;line-height:1.5}
+button{width:100%;margin-top:18px;padding:13px 16px;min-height:48px;border-radius:10px;border:0;background:#1f7a31;color:#fff;font-weight:600;font-size:15px;cursor:pointer;transition:background-color .12s ease}
+button:hover{background:#196829}
+button:focus-visible{outline:2px solid #56d364;outline-offset:2px}
+.foot{margin-top:16px;padding-top:12px;border-top:1px solid #2a3038;font-size:12px;color:#8b96a3;text-align:center}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
 </style></head><body><main class="card">
 `
 
 const consentTail = `
+<div class="foot">OAuth 2.0 · PKCE S256 · Direct on-device TLS</div>
 </main></body></html>`
 
 var esc = html.EscapeString
@@ -229,10 +240,10 @@ func renderConsent(w http.ResponseWriter, status int, d consentData) {
 	var b strings.Builder
 	b.WriteString(consentHead)
 	if d.Fatal {
-		b.WriteString("<h1>This connection was not approved</h1>\n<p>" + esc(d.Error) + "</p>")
+		b.WriteString(consentBrandMark + "<h1>This connection was not approved</h1></div>\n<p>" + esc(d.Error) + "</p>")
 	} else {
 		name := esc(d.ClientName)
-		b.WriteString("<h1>Connect to DroidPod</h1>\n")
+		b.WriteString(consentBrandMark + "<h1>Connect to DroidPod</h1></div>\n")
 		b.WriteString("<p><strong>" + name + "</strong> wants to connect to this Android phone. If you approve, it can read and control the screen, and read and reply to notifications.</p>\n")
 		b.WriteString("<dl>\n<dt>Client</dt><dd>" + name + "</dd>\n")
 		b.WriteString("<dt>Returns to</dt><dd>" + esc(d.RedirectURI) + "</dd>\n")

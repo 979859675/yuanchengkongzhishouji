@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "direction": "canon",
+  "seed": "seed:bf36e12a00100b16",
+  "platform": "android",
+  "mode": "operate",
+  "tokens": {
+    "color": {
+      "bg": "#141619",
+      "surface": "#1C2026",
+      "surfaceAlt": "#1E2227",
+      "stroke": "#2A3038",
+      "button": "#262C34",
+      "buttonStroke": "#353D47",
+      "text": "#F1F3F5",
+      "textDim": "#9AA4B0",
+      "hint": "#8B96A3",
+      "green": "#3FB950",
+      "greenText": "#56D364",
+      "greenPrimary": "#1F7A31",
+      "greenPrimaryHover": "#196829",
+      "greenSurface": "#16281E",
+      "greenStroke": "#274835",
+      "amber": "#D29922",
+      "amberText": "#F0B072",
+      "amberSurface": "#292014",
+      "amberStroke": "#543D1D",
+      "blue": "#6CB6FF",
+      "red": "#F87171"
+    },
+    "radius": {
+      "card": "14dp",
+      "banner": "14dp",
+      "button": "9dp",
+      "input": "8dp",
+      "segment": "10dp"
+    },
+    "typography": {
+      "sans": "Roboto / system-ui",
+      "mono": "monospace / ui-monospace",
+      "pairingCode": "32sp bold"
+    }
+  }
+}

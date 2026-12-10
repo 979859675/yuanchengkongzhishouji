@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Antennae -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M40.5,31.5 L45.5,40 M67.5,31.5 L62.5,40" />
+    <!-- Android dome head with circular eye cutouts (evenOdd) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M28,57.5 A26,22.5 0 0 1 80,57.5 L80,59 Q80,60.5 78.5,60.5 L29.5,60.5 Q28,60.5 28,59 Z M43,48.5 A3.2,3.2 0 1 0 43,54.9 A3.2,3.2 0 1 0 43,48.5 Z M65,48.5 A3.2,3.2 0 1 0 65,54.9 A3.2,3.2 0 1 0 65,48.5 Z" />
+    <!-- Server deck pill bar with LED + 2 vent cutouts (evenOdd) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M34.5,65.5 L73.5,65.5 A6.5,6.5 0 0 1 73.5,78.5 L34.5,78.5 A6.5,6.5 0 0 1 34.5,65.5 Z M36,69.5 A2.5,2.5 0 1 0 36,74.5 A2.5,2.5 0 1 0 36,69.5 Z M59,69.2 L72,69.2 A1,1 0 0 1 72,71.2 L59,71.2 A1,1 0 0 1 59,69.2 Z M59,72.8 L72,72.8 A1,1 0 0 1 72,74.8 L59,74.8 A1,1 0 0 1 59,72.8 Z" />
+</vector>

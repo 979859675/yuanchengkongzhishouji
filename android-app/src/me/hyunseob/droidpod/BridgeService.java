@@ -1304,7 +1304,7 @@ public class BridgeService extends Service {
                 : new Notification.Builder(this);
         return b.setContentTitle("DroidPod")
                 .setContentText(text)
-                .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                .setSmallIcon(R.drawable.ic_stat_droidpod)
                 .setOngoing(true)
                 .build();
     }

@@ -16,3 +16,11 @@ tsfunnel/libtsfunnel.so
 
 # Host build of tsfunnel (go build without -o)
 tsfunnel/tsfunnel
+
+# Impeccable runtime artifacts
+.impeccable/reference/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/
+.impeccable/config.local.json
+
