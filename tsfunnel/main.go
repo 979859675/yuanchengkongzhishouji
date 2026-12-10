@@ -225,7 +225,7 @@ func setupAndroidNetworkEnv() {
 		}
 		return out, nil
 	})
-	netmon.UpdateLastKnownDefaultRouteInterface("wlan0")
+	setDefaultRouteInterface("wlan0")
 
 	// Quick sanity check on system cert pool
 	if pool, err := x509.SystemCertPool(); err != nil || pool == nil {
