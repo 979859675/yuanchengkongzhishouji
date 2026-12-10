@@ -34,8 +34,11 @@ import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -43,8 +46,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
@@ -62,6 +68,16 @@ public class BridgeService extends Service {
     public static final String KEY_PAUSED = "paused";
     /** Sensitive App Guard, on unless the user turns it off. */
     public static final String KEY_SENSITIVE_GUARD = "sensitive_guard";
+    /** How the MCP endpoint is served: {@link #MODE_FUNNEL} (default) or {@link #MODE_TAILNET}. */
+    public static final String KEY_NETWORK_MODE = "network_mode";
+    public static final String MODE_FUNNEL = "funnel";
+    public static final String MODE_TAILNET = "tailnet";
+    /** Where new notifications are pushed. Empty means the webhook is off. */
+    public static final String KEY_WEBHOOK_URL = "webhook_url";
+    /** Optional HMAC-SHA256 signing secret for webhook bodies. */
+    public static final String KEY_WEBHOOK_SECRET = "webhook_secret";
+    /** Optional comma-separated package filter; empty pushes every app the guard allows. */
+    public static final String KEY_WEBHOOK_PACKAGES = "webhook_packages";
     public static final String PACKAGE = "me.hyunseob.droidpod";
     public static final String DEFAULT_HOSTNAME = "droidpod";
     /** Restart tsfunnel even when hostname and auth key are unchanged (the UI's explicit restart). */
@@ -76,8 +92,8 @@ public class BridgeService extends Service {
     public static volatile String mcpUrl = "";
     public static volatile String authUrl = "";
     public static volatile String lastStatus = "Starting…";
-    /** Non-empty while tsnet reports that Funnel/HTTPS is not enabled for this tailnet. */
-    public static volatile String funnelError = "";
+    /** Non-empty while tsnet reports that Funnel, MagicDNS or HTTPS is not enabled for this tailnet. */
+    public static volatile String setupError = "";
     /** Tailscale admin link that enables Funnel for this node, when control offers one. */
     public static volatile String funnelHelpUrl = "";
     public static volatile boolean certProvisioning = false;
@@ -87,6 +103,9 @@ public class BridgeService extends Service {
     public static volatile int clientCount = -1;
     /** Display names of those clients, comma separated. */
     public static volatile String clientNames = "";
+    /** The last webhook delivery in words, for the app's status line; empty before the first one. */
+    public static volatile String webhookLast = "";
+    public static volatile boolean webhookLastOk = true;
 
     private static volatile BridgeService instance;
     /**
@@ -101,6 +120,24 @@ public class BridgeService extends Service {
     });
     private static final AtomicBoolean controlSyncQueued = new AtomicBoolean();
     private static volatile Pattern pairingCodePattern;
+    /** The saved webhook URL and signing secret, blanked out of DroidPod's own screen like the code. */
+    private static volatile String[] webhookRedactions = new String[0];
+    /** Which delivery {@link #webhookLast} describes, so a poll does not repeat an old one. */
+    private static volatile long webhookLastAt = -1;
+
+    private static final int WEBHOOK_MAX_TEXT = 4000;
+    private static final int WEBHOOK_MAX_TITLE = 300;
+    /**
+     * Hands webhook deliveries to tsfunnel one at a time. The queue is short
+     * and drops its oldest entry: while tsfunnel is restarting, notifications
+     * are not piled up to be sent late.
+     */
+    private static final ExecutorService webhookPool = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(64), r -> {
+                Thread t = new Thread(r, "droidpod-webhook");
+                t.setDaemon(true);
+                return t;
+            }, new ThreadPoolExecutor.DiscardOldestPolicy());
 
     private volatile boolean running = false;
     private volatile Process tsProcess;
@@ -206,6 +243,211 @@ public class BridgeService extends Service {
         return p.matcher(s).replaceAll("[hidden]");
     }
 
+    /**
+     * Everything that must not be read off DroidPod's own screen: the pairing
+     * code, and the webhook URL and signing secret. A webhook URL often carries
+     * a token of its own, and the secret lets its holder forge deliveries.
+     */
+    public static String redactOwnSecrets(String s) {
+        if (s == null || s.isEmpty()) return s;
+        for (String secret : webhookRedactions) {
+            if (s.contains(secret)) s = s.replace(secret, "[hidden]");
+        }
+        return redactPairingCode(s);
+    }
+
+    public static String networkMode(Context ctx) {
+        String mode = ctx.getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_NETWORK_MODE, MODE_FUNNEL);
+        return MODE_TAILNET.equals(mode) ? MODE_TAILNET : MODE_FUNNEL;
+    }
+
+    /**
+     * Switches between Public Funnel and Tailnet Only. The preference is read
+     * on every launch of tsfunnel, so the restart is what applies it.
+     */
+    public static void setNetworkMode(Context ctx, String mode) {
+        Context app = ctx.getApplicationContext();
+        String want = MODE_TAILNET.equals(mode) ? MODE_TAILNET : MODE_FUNNEL;
+        if (want.equals(networkMode(app))) return;
+        app.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_NETWORK_MODE, want).commit();
+        Log.i(TAG, "network_mode=" + want);
+        BridgeService svc = instance;
+        if (svc != null) {
+            funnelReady = false;
+            svc.updateStatus(MODE_TAILNET.equals(want) ? "Switching to Tailnet Only…" : "Switching to Public Funnel…");
+            svc.restartTsProcess();
+        } else {
+            ensureStarted(app);
+        }
+    }
+
+    // ---- Notification webhook ----------------------------------------------
+
+    public static String webhookUrl(Context ctx) {
+        return webhookPref(ctx, KEY_WEBHOOK_URL);
+    }
+
+    public static String webhookSecret(Context ctx) {
+        return webhookPref(ctx, KEY_WEBHOOK_SECRET);
+    }
+
+    public static String webhookPackages(Context ctx) {
+        return webhookPref(ctx, KEY_WEBHOOK_PACKAGES);
+    }
+
+    /** Every read refreshes the redaction list, so it is in place before a value can reach the screen. */
+    private static String webhookPref(Context ctx, String key) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, MODE_PRIVATE);
+        rememberWebhookForRedaction(sp.getString(KEY_WEBHOOK_URL, ""), sp.getString(KEY_WEBHOOK_SECRET, ""));
+        return sp.getString(key, "");
+    }
+
+    private static void rememberWebhookForRedaction(String url, String secret) {
+        List<String> out = new ArrayList<>();
+        // Anything shorter would blank ordinary words out of the tree.
+        if (url.length() >= 4) out.add(url);
+        if (secret.length() >= 4) out.add(secret);
+        webhookRedactions = out.toArray(new String[0]);
+    }
+
+    /** Whether url is something the webhook can be pointed at. The real checks run in tsfunnel. */
+    public static boolean looksLikeWebhookUrl(String url) {
+        Uri u = Uri.parse(url);
+        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.US);
+        return ("http".equals(scheme) || "https".equals(scheme)) && u.getHost() != null && !u.getHost().isEmpty();
+    }
+
+    public static void saveWebhook(Context ctx, String url, String secret, String packages) {
+        StringBuilder filter = new StringBuilder();
+        for (String pkg : packages.split("[,\\s]+")) {
+            if (pkg.isEmpty()) continue;
+            if (filter.length() > 0) filter.append(", ");
+            filter.append(pkg);
+        }
+        rememberWebhookForRedaction(url, secret);
+        ctx.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(KEY_WEBHOOK_URL, url)
+                .putString(KEY_WEBHOOK_SECRET, secret)
+                .putString(KEY_WEBHOOK_PACKAGES, filter.toString())
+                .commit();
+        webhookLast = "";
+        webhookLastOk = true;
+        // Never the URL or the secret: logcat is readable over adb.
+        Log.i(TAG, "webhook " + (url.isEmpty() ? "off" : "saved") + " signed=" + !secret.isEmpty()
+                + " filtered=" + (filter.length() > 0));
+    }
+
+    /** An entry is a package name, or a prefix ending in ".*", as in {@link SensitiveApps}. */
+    static boolean matchesPackageFilter(String filter, String pkg) {
+        if (filter == null || filter.trim().isEmpty()) return true;
+        for (String entry : filter.split("[,\\s]+")) {
+            if (entry.isEmpty()) continue;
+            if (entry.endsWith(".*")) {
+                String stem = entry.substring(0, entry.length() - 2);
+                if (pkg.equals(stem) || pkg.startsWith(stem + ".")) return true;
+            } else if (entry.equals(pkg)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Pushes one notification to the configured webhook, unless something
+     * says it must stay on the phone. All of the rules are here, in front of
+     * the only code that hands a notification to tsfunnel: no webhook while
+     * paused, none for an app behind Sensitive App Guard, none for DroidPod
+     * itself, and none for an app outside the user's package filter.
+     *
+     * @param notification id, package, title, text, timestamp, replyable and
+     *     optionally room and reply_key
+     * @return whether the notification was accepted for delivery
+     */
+    public static boolean dispatchNotificationWebhook(Context ctx, JSONObject notification) {
+        Context app = ctx.getApplicationContext();
+        String url = webhookUrl(app);
+        if (url.isEmpty()) return false;
+        String pkg = notification.optString("package", "");
+        if (pkg.isEmpty() || PACKAGE.equals(pkg)) return false;
+        if (isPaused(app)) return false;
+        if (sensitiveGuardEnabled(app) && SensitiveApps.isSensitive(pkg)) return false;
+        if (!matchesPackageFilter(webhookPackages(app), pkg)) return false;
+        String secret = webhookSecret(app);
+
+        webhookPool.execute(() -> {
+            try {
+                // Both switches may have been flipped while this waited its turn.
+                if (isPaused(app)) return;
+                if (sensitiveGuardEnabled(app) && SensitiveApps.isSensitive(pkg)) return;
+                notification.put("app", appLabel(app, pkg));
+                notification.put("title", clip(notification.optString("title", ""), WEBHOOK_MAX_TITLE));
+                notification.put("text", clip(notification.optString("text", ""), WEBHOOK_MAX_TEXT));
+                JSONObject req = new JSONObject();
+                req.put("url", url);
+                req.put("secret", secret);
+                req.put("event", "notification");
+                req.put("notification", notification);
+                controlCall("POST", "/control/webhook", req, 4000);
+            } catch (Exception e) {
+                // tsfunnel is starting or restarting. The class name only: the
+                // message could quote the request.
+                Log.w(TAG, "webhook handoff failed: " + e.getClass().getSimpleName());
+            }
+        });
+        return true;
+    }
+
+    /**
+     * Sends a test event to the saved webhook and waits for the receiver's
+     * answer. Blocking; call it off the main thread.
+     *
+     * @return whether the receiver accepted it; {@link #webhookLast} says what happened
+     */
+    public static boolean sendTestWebhook(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        boolean ok = false;
+        String line;
+        try {
+            JSONObject req = new JSONObject();
+            req.put("url", webhookUrl(app));
+            req.put("secret", webhookSecret(app));
+            req.put("event", "test");
+            req.put("wait", true);
+            // tsfunnel gives the receiver 8 seconds.
+            JSONObject res = controlCall("POST", "/control/webhook", req, 12000);
+            ok = res.optBoolean("ok", false);
+            line = describeDelivery("test", ok, res.optInt("status", 0), res.optString("error", ""), 0);
+        } catch (Exception e) {
+            line = "Last test failed: the server is starting. Try again in a moment.";
+        }
+        webhookLastOk = ok;
+        webhookLast = line;
+        return ok;
+    }
+
+    private static String describeDelivery(String event, boolean ok, int status, String error, long atSeconds) {
+        String what = "test".equals(event) ? "test" : "notification";
+        String line = ok ? "Last " + what + ": " + status + " OK"
+                : "Last " + what + " failed: " + (error.isEmpty() ? "no answer" : error);
+        if (atSeconds > 0) {
+            line += " · " + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(atSeconds * 1000));
+        }
+        return line;
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() > max ? s.substring(0, max) + "…" : s;
+    }
+
+    private static String appLabel(Context ctx, String pkg) {
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
     public static boolean isPaused(Context ctx) {
         return ctx.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_PAUSED, false);
     }
@@ -261,6 +503,17 @@ public class BridgeService extends Service {
             }
             clientNames = names.toString();
             clientCount = st.optInt("client_count", 0);
+            JSONObject hook = st.optJSONObject("webhook");
+            JSONObject last = hook == null ? null : hook.optJSONObject("last");
+            // Only notification deliveries are picked up here: a test reports
+            // its own result, with more detail, in sendTestWebhook.
+            if (last != null && "notification".equals(last.optString("event"))
+                    && last.optLong("at") != webhookLastAt) {
+                webhookLastAt = last.optLong("at");
+                webhookLastOk = last.optBoolean("ok", false);
+                webhookLast = describeDelivery("notification", webhookLastOk, last.optInt("status", 0),
+                        last.optString("error", ""), webhookLastAt);
+            }
         } catch (Exception e) {
             // tsfunnel is starting or restarting; the next poll asks again.
             clientCount = -1;
@@ -284,12 +537,22 @@ public class BridgeService extends Service {
         return res.optInt("revoked_clients", 0);
     }
 
+    /** A control call that must answer 200. */
     private static JSONObject control(String method, String path, JSONObject body) throws Exception {
+        JSONObject res = controlCall(method, path, body, 4000);
+        int status = res.optInt("http_status", 0);
+        if (status != 200) throw new IOException("control " + path + " answered " + status);
+        return res;
+    }
+
+    /** Calls tsfunnel's control API and returns its JSON answer, with the HTTP status as http_status. */
+    private static JSONObject controlCall(String method, String path, JSONObject body, int readTimeoutMs)
+            throws Exception {
         URL url = new URL("http://127.0.0.1:" + LOCAL_CONTROL_PORT + path);
         HttpURLConnection c = (HttpURLConnection) url.openConnection(Proxy.NO_PROXY);
         try {
             c.setConnectTimeout(1500);
-            c.setReadTimeout(4000);
+            c.setReadTimeout(readTimeoutMs);
             c.setRequestMethod(method);
             c.setRequestProperty("X-Local-Secret", localSecret);
             if (body != null) {
@@ -311,8 +574,9 @@ public class BridgeService extends Service {
                     while ((n = is.read(chunk)) != -1) buf.write(chunk, 0, n);
                 }
             }
-            if (status != 200) throw new IOException("control " + path + " answered " + status);
-            return new JSONObject(buf.toString(StandardCharsets.UTF_8.name()));
+            String text = buf.toString(StandardCharsets.UTF_8.name());
+            JSONObject res = text.trim().isEmpty() ? new JSONObject() : new JSONObject(text);
+            return res.put("http_status", status);
         } finally {
             c.disconnect();
         }
@@ -336,6 +600,7 @@ public class BridgeService extends Service {
         serviceRunning = true;
         instance = this;
         getPairingCode(this);
+        webhookUrl(this);
         if (isPaused(this)) postStatus();
         startLocalRpcServer();
         startTsFunnelSupervisor();
@@ -502,6 +767,7 @@ public class BridgeService extends Service {
                     SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
                     String hostname = sp.getString(KEY_HOSTNAME, DEFAULT_HOSTNAME);
                     String authKey = sp.getString(KEY_AUTHKEY, "");
+                    String mode = networkMode(this);
 
                     ProcessBuilder pb = new ProcessBuilder(bin.getAbsolutePath());
                     pb.redirectErrorStream(true);
@@ -511,6 +777,7 @@ public class BridgeService extends Service {
                     env.put("LOCAL_RPC_URL", "http://127.0.0.1:" + LOCAL_RPC_PORT + "/rpc");
                     env.put("LOCAL_SECRET", localSecret);
                     env.put("LOCAL_CONTROL_ADDR", "127.0.0.1:" + LOCAL_CONTROL_PORT);
+                    env.put("TS_MODE", mode);
                     // The kill switch has to hold across every restart of the child.
                     if (isPaused(this)) env.put("DROIDPOD_PAUSED", "1");
                     else env.remove("DROIDPOD_PAUSED");
@@ -521,11 +788,11 @@ public class BridgeService extends Service {
                     }
 
                     authUrl = "";
-                    funnelError = "";
+                    setupError = "";
                     funnelHelpUrl = "";
                     certProvisioning = false;
                     updateStatus("Starting Tailscale as \"" + hostname + "\"…");
-                    Log.i(TAG, "Launching " + bin.getAbsolutePath() + " hostname=" + hostname);
+                    Log.i(TAG, "Launching " + bin.getAbsolutePath() + " hostname=" + hostname + " mode=" + mode);
                     Process proc = pb.start();
                     tsProcess = proc;
 
@@ -558,15 +825,20 @@ public class BridgeService extends Service {
         if ((v = marker(line, "FUNNEL_HELP_URL=")) != null) {
             funnelHelpUrl = v;
         } else if ((v = marker(line, "FUNNEL_ERROR=")) != null) {
-            funnelError = v;
+            setupError = v;
             updateStatus("Funnel is not enabled for this tailnet yet.");
-        } else if (line.contains("FUNNEL_LISTENING")) {
-            funnelError = "";
+        } else if ((v = marker(line, "TAILNET_ERROR=")) != null) {
+            setupError = v;
+            updateStatus("MagicDNS and HTTPS certificates are not enabled for this tailnet yet.");
+        } else if (line.contains("FUNNEL_LISTENING") || line.contains("TAILNET_LISTENING")) {
+            setupError = "";
             funnelHelpUrl = "";
         } else if ((v = marker(line, "MCP_URL=")) != null) {
             mcpUrl = v;
             authUrl = "";
-            updateStatus("Joined the tailnet. Opening Funnel…");
+            updateStatus(MODE_TAILNET.equals(networkMode(this))
+                    ? "Joined the tailnet. Starting the Tailnet-only listener…"
+                    : "Joined the tailnet. Opening Funnel…");
         } else if (marker(line, "CERT_PROVISIONING=") != null) {
             certProvisioning = true;
             updateStatus("Getting a Let's Encrypt certificate… The first time can take a minute.");
@@ -578,6 +850,10 @@ public class BridgeService extends Service {
             funnelReady = true;
             authUrl = "";
             updateStatus("Serving MCP over Tailscale Funnel.");
+        } else if (line.contains("READY Tailnet-only listening")) {
+            funnelReady = true;
+            authUrl = "";
+            updateStatus("Serving MCP on your Tailnet only.");
         } else {
             Matcher m = LOGIN_URL_PATTERN.matcher(line);
             if (m.find() && !funnelReady) {
@@ -754,6 +1030,7 @@ public class BridgeService extends Service {
             JSONObject out = new JSONObject();
             out.put("standalone_on_phone", true);
             out.put("funnel_ready", funnelReady);
+            out.put("network_mode", networkMode(this));
             out.put("mcp_url", mcpUrl);
             out.put("accessibility_enabled", ax != null);
             out.put("notification_listener_enabled", NotificationBridgeService.instance != null);

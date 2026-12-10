@@ -12,6 +12,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -57,8 +58,9 @@ public class MainActivity extends Activity {
     private static final int WAITING = 2;
 
     private static final int REQ_NOTIFICATIONS = 1001;
-    /** Where HTTPS certificates and Funnel are switched on, when control gave no direct link. */
-    private static final String FUNNEL_SETTINGS_URL = "https://login.tailscale.com/admin/dns";
+    /** Where MagicDNS and HTTPS certificates are switched on; also the fallback when control gave no Funnel link. */
+    private static final String DNS_SETTINGS_URL = "https://login.tailscale.com/admin/dns";
+    private static final int HINT = 0xFF6E7681;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int refreshTick;
@@ -89,6 +91,16 @@ public class MainActivity extends Activity {
     private Step batteryStep;
     private Step tailscaleStep;
     private EditText hostInput;
+    private ScrollView scroll;
+    private int keyboardHeight;
+    private Button modeFunnelButton;
+    private Button modeTailnetButton;
+    private EditText webhookUrlInput;
+    private EditText webhookSecretInput;
+    private EditText webhookPackagesInput;
+    private Button webhookTestButton;
+    private TextView webhookStatus;
+    private boolean webhookTesting;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -98,7 +110,7 @@ public class MainActivity extends Activity {
         // can capture the screen while the app switcher is open.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
 
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
 
@@ -126,6 +138,10 @@ public class MainActivity extends Activity {
             }
             v.setPadding(l, t, r, 0);
             root.setPadding(dp(20), dp(24), dp(20), dp(32) + b);
+            // Before API 30 the keyboard is only told apart from the gesture bar by its size.
+            keyboardHeight = Build.VERSION.SDK_INT >= 30
+                    ? insets.getInsets(WindowInsets.Type.ime()).bottom : (b > dp(160) ? b : 0);
+            revealFocusedField();
             return insets;
         });
         root.setPadding(dp(20), dp(24), dp(20), dp(32));
@@ -137,7 +153,8 @@ public class MainActivity extends Activity {
         root.addView(buildConnectionCard(), topMargin(20));
         root.addView(buildAccessCard(), topMargin(12));
         root.addView(buildSetupCard(), topMargin(12));
-        root.addView(buildHostnameCard(), topMargin(12));
+        root.addView(buildTailscaleCard(), topMargin(12));
+        root.addView(buildWebhookCard(), topMargin(12));
 
         setContentView(scroll);
         handleIncomingIntent(getIntent());
@@ -318,28 +335,33 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    private View buildHostnameCard() {
+    private View buildTailscaleCard() {
         LinearLayout card = card();
-        card.addView(label("TAILSCALE HOSTNAME"));
+        card.addView(label("NETWORK MODE"));
+
+        modeFunnelButton = button("Public Funnel", false);
+        modeFunnelButton.setOnClickListener(v -> switchMode(BridgeService.MODE_FUNNEL));
+        modeTailnetButton = button("Tailnet Only", false);
+        modeTailnetButton.setOnClickListener(v -> switchMode(BridgeService.MODE_TAILNET));
+        LinearLayout modes = new LinearLayout(this);
+        modes.addView(modeFunnelButton, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        mlp.leftMargin = dp(8);
+        modes.addView(modeTailnetButton, mlp);
+        card.addView(modes, topMargin(8));
+
+        TextView modeHint = text("Public Funnel: for Claude, ChatGPT, Meta Muse · "
+                + "Tailnet Only: private to your Tailscale devices", 12, TEXT_DIM, false);
+        modeHint.setLineSpacing(dp(2), 1f);
+        card.addView(modeHint, topMargin(10));
+
+        addDivider(card, 16);
+        card.addView(label("TAILSCALE HOSTNAME"), topMargin(16));
 
         SharedPreferences sp = getSharedPreferences(BridgeService.PREFS, MODE_PRIVATE);
-        hostInput = new EditText(this);
-        hostInput.setText(sp.getString(BridgeService.KEY_HOSTNAME, BridgeService.DEFAULT_HOSTNAME));
-        hostInput.setTextColor(TEXT);
-        hostInput.setTextSize(14);
-        hostInput.setTypeface(Typeface.MONOSPACE);
-        hostInput.setSingleLine(true);
-        hostInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        hostInput.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        hostInput.setPadding(dp(12), 0, dp(12), 0);
-        hostInput.setMinHeight(dp(40));
-        hostInput.setMinimumHeight(dp(40));
-        GradientDrawable field = new GradientDrawable();
-        field.setCornerRadius(dp(8));
-        field.setColor(BG);
-        field.setStroke(dp(1), BUTTON_STROKE);
-        hostInput.setBackground(field);
+        hostInput = field(sp.getString(BridgeService.KEY_HOSTNAME, BridgeService.DEFAULT_HOSTNAME), "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
+                        | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
 
         Button save = button("Save & Restart", false);
         save.setOnClickListener(v -> saveHostname());
@@ -354,14 +376,113 @@ public class MainActivity extends Activity {
         return card;
     }
 
+    private View buildWebhookCard() {
+        LinearLayout card = card();
+        card.addView(text("Notifications Webhook", 16, TEXT, true));
+        TextView desc = text("Sends each new notification to your server as JSON. "
+                + "The URL can be public or a device on your tailnet.", 12, TEXT_DIM, false);
+        desc.setLineSpacing(dp(2), 1f);
+        card.addView(desc, topMargin(4));
+
+        card.addView(label("WEBHOOK URL"), topMargin(16));
+        // A webhook URL often carries a token. The visible-password type keeps
+        // it readable here while the accessibility service treats it like any
+        // password field and never reads it back to a remote client.
+        webhookUrlInput = field(BridgeService.webhookUrl(this), "https://example.com/hook",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                        | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        card.addView(webhookUrlInput, fieldParams());
+
+        card.addView(label("SIGNING SECRET (OPTIONAL)"), topMargin(14));
+        webhookSecretInput = field(BridgeService.webhookSecret(this), "Signs each delivery",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        card.addView(webhookSecretInput, fieldParams());
+
+        card.addView(label("APPS (OPTIONAL)"), topMargin(14));
+        webhookPackagesInput = field(BridgeService.webhookPackages(this), "com.whatsapp, com.kakao.talk",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
+                        | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        card.addView(webhookPackagesInput, fieldParams());
+        card.addView(text("Blank sends every app that Sensitive App Guard allows.", 12, TEXT_DIM, false),
+                topMargin(6));
+
+        Button save = button("Save", false);
+        save.setOnClickListener(v -> saveWebhook(true));
+        webhookTestButton = button("Send Test", false);
+        webhookTestButton.setOnClickListener(v -> sendTestWebhook());
+        card.addView(buttonRow(save, webhookTestButton), topMargin(14));
+
+        webhookStatus = text("", 12, TEXT_DIM, false);
+        webhookStatus.setLineSpacing(dp(2), 1f);
+        card.addView(webhookStatus, topMargin(10));
+        return card;
+    }
+
+    private EditText field(String value, String hint, int inputType) {
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setInputType(inputType);
+        e.setText(value);
+        e.setHint(hint);
+        e.setHintTextColor(HINT);
+        e.setTextColor(TEXT);
+        e.setTextSize(14);
+        // After setInputType: a password type would otherwise reset the typeface.
+        e.setTypeface(Typeface.MONOSPACE);
+        e.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        e.setPadding(dp(12), 0, dp(12), 0);
+        e.setMinHeight(dp(40));
+        e.setMinimumHeight(dp(40));
+        if (Build.VERSION.SDK_INT >= 26) e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        e.setOnFocusChangeListener((v, focused) -> {
+            if (focused) revealFocusedField();
+        });
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(8));
+        bg.setColor(BG);
+        bg.setStroke(dp(1), BUTTON_STROKE);
+        e.setBackground(bg);
+        return e;
+    }
+
+    /**
+     * Scrolls the field being edited clear of the keyboard. The window draws
+     * edge to edge, so the keyboard covers the ScrollView instead of resizing
+     * it, and the ScrollView does not know that part of it is hidden.
+     */
+    private void revealFocusedField() {
+        if (keyboardHeight <= 0) return;
+        scroll.post(() -> {
+            View focused = getCurrentFocus();
+            if (!(focused instanceof EditText) || keyboardHeight <= 0) return;
+            Rect r = new Rect(0, 0, focused.getWidth(), focused.getHeight());
+            scroll.offsetDescendantRectToMyCoords(focused, r);
+            // Room for the field's label above it and a margin below it.
+            int top = scroll.getScrollY() + scroll.getPaddingTop() + dp(36);
+            int bottom = scroll.getScrollY() + scroll.getHeight() - keyboardHeight - dp(16);
+            if (r.bottom > bottom) {
+                scroll.smoothScrollBy(0, r.bottom - bottom);
+            } else if (r.top < top) {
+                scroll.smoothScrollBy(0, r.top - top);
+            }
+        });
+    }
+
+    private LinearLayout.LayoutParams fieldParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        lp.topMargin = dp(6);
+        return lp;
+    }
+
     // ---- State ------------------------------------------------------------
 
     private void updateUi() {
         String authUrl = BridgeService.authUrl;
-        String funnelError = BridgeService.funnelError;
+        String setupError = BridgeService.setupError;
+        boolean tailnetOnly = BridgeService.MODE_TAILNET.equals(BridgeService.networkMode(this));
         boolean live = BridgeService.funnelReady;
         boolean needsLogin = !live && !authUrl.isEmpty();
-        boolean needsFunnel = !live && !needsLogin && !funnelError.isEmpty();
+        boolean needsFunnel = !live && !needsLogin && !setupError.isEmpty();
         boolean paused = BridgeService.isPaused(this);
 
         // Signing in and enabling Funnel still need doing while paused, so
@@ -373,7 +494,7 @@ public class MainActivity extends Activity {
         } else if (needsLogin) {
             setBadge("LOGIN REQUIRED", AMBER);
         } else if (needsFunnel) {
-            setBadge("FUNNEL SETUP", AMBER);
+            setBadge(tailnetOnly ? "HTTPS SETUP" : "FUNNEL SETUP", AMBER);
         } else {
             setBadge("STARTING", GRAY);
         }
@@ -423,15 +544,24 @@ public class MainActivity extends Activity {
                 "Stops Android from pausing the server in the background.",
                 "Allow Background Use", false, this::requestBatteryExemption);
 
+        styleButton(modeFunnelButton, !tailnetOnly);
+        styleButton(modeTailnetButton, tailnetOnly);
+        updateWebhookStatus(paused);
+
+        tailscaleStep.setTitle(tailnetOnly ? "Tailscale (Tailnet only)" : "Tailscale & Funnel");
         if (live) {
             tailscaleStep.set(DONE, null, null, false, null);
         } else if (needsLogin) {
             tailscaleStep.set(TODO, "Sign in to add this phone to your tailnet.",
                     "Open Tailscale Login", true, () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)), null));
+        } else if (needsFunnel && tailnetOnly) {
+            tailscaleStep.set(TODO, "MagicDNS or HTTPS certificates are off for this tailnet. "
+                            + "Enable both in the Tailscale admin console.", "Open DNS Settings", true,
+                    () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(DNS_SETTINGS_URL)), null));
         } else if (needsFunnel) {
             String helpUrl = BridgeService.funnelHelpUrl;
-            String target = helpUrl.isEmpty() ? FUNNEL_SETTINGS_URL : helpUrl;
-            String why = funnelError.contains("HTTPS")
+            String target = helpUrl.isEmpty() ? DNS_SETTINGS_URL : helpUrl;
+            String why = setupError.contains("HTTPS")
                     ? "HTTPS certificates are off for this tailnet. Enable HTTPS and Funnel in the Tailscale admin console."
                     : "Funnel is not allowed for this device yet. Enable it in the Tailscale admin console.";
             tailscaleStep.set(TODO, why, "Open Funnel Settings", true,
@@ -446,6 +576,26 @@ public class MainActivity extends Activity {
             if (ok) done++;
         }
         setText(setupCount, done == 5 ? "All set" : done + " of 5");
+    }
+
+    private void updateWebhookStatus(boolean paused) {
+        String line;
+        int color = TEXT_DIM;
+        String last = BridgeService.webhookLast;
+        if (webhookTesting) {
+            line = "Sending test…";
+        } else if (BridgeService.webhookUrl(this).isEmpty()) {
+            line = "Off. Add a URL to push new notifications as they arrive.";
+        } else if (last.isEmpty()) {
+            line = paused ? "Paused. Notifications are not pushed until you resume."
+                    : "On. Nothing has been sent yet.";
+        } else {
+            line = paused ? "Paused · " + last : last;
+            color = BridgeService.webhookLastOk ? GREEN : AMBER;
+        }
+        setText(webhookStatus, line);
+        webhookStatus.setTextColor(color);
+        setEnabled(webhookTestButton, !webhookTesting);
     }
 
     private boolean notificationsAllowed() {
@@ -542,6 +692,56 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "Restarting as " + host, Toast.LENGTH_SHORT).show();
     }
 
+    private void switchMode(String mode) {
+        if (mode.equals(BridgeService.networkMode(this))) return;
+        BridgeService.setNetworkMode(this, mode);
+        updateUi();
+        Toast.makeText(this, BridgeService.MODE_TAILNET.equals(mode)
+                ? "Tailnet Only. Restarting; public access is off."
+                : "Public Funnel. Restarting; the MCP URL is public again.", Toast.LENGTH_SHORT).show();
+    }
+
+    /** Stores what the webhook fields hold. Returns false, with a toast, when the URL cannot be used. */
+    private boolean saveWebhook(boolean announce) {
+        String url = webhookUrlInput.getText().toString().trim();
+        String secret = webhookSecretInput.getText().toString().trim();
+        String packages = webhookPackagesInput.getText().toString().trim();
+        if (!url.isEmpty() && !BridgeService.looksLikeWebhookUrl(url)) {
+            Toast.makeText(this, "Enter a full http:// or https:// URL.", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        BridgeService.saveWebhook(this, url, secret, packages);
+        webhookUrlInput.setText(url);
+        webhookSecretInput.setText(secret);
+        webhookPackagesInput.setText(BridgeService.webhookPackages(this));
+        for (EditText e : new EditText[] {webhookUrlInput, webhookSecretInput, webhookPackagesInput}) {
+            e.clearFocus();
+        }
+        if (announce) {
+            Toast.makeText(this, url.isEmpty() ? "Webhook is off." : "Webhook saved.", Toast.LENGTH_SHORT).show();
+        }
+        updateUi();
+        return true;
+    }
+
+    /** Saves the fields first, so the test always exercises what is on screen. */
+    private void sendTestWebhook() {
+        if (webhookTesting || !saveWebhook(false)) return;
+        if (BridgeService.webhookUrl(this).isEmpty()) {
+            Toast.makeText(this, "Add a webhook URL first.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        webhookTesting = true;
+        updateUi();
+        new Thread(() -> {
+            BridgeService.sendTestWebhook(this);
+            runOnUiThread(() -> {
+                webhookTesting = false;
+                updateUi();
+            });
+        }, "droidpod-webhook-test").start();
+    }
+
     private void copy(String what, String value, boolean sensitive) {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm == null || value == null || value.isEmpty()) return;
@@ -611,6 +811,7 @@ public class MainActivity extends Activity {
         final TextView icon;
         final TextView desc;
         final Button action;
+        private final TextView titleView;
         private Runnable onAction;
         private int shownState = -1;
 
@@ -629,7 +830,7 @@ public class MainActivity extends Activity {
 
             LinearLayout col = new LinearLayout(MainActivity.this);
             col.setOrientation(LinearLayout.VERTICAL);
-            TextView titleView = text(title, 14, TEXT, true);
+            titleView = text(title, 14, TEXT, true);
             titleView.setMinHeight(dp(20));
             titleView.setGravity(Gravity.CENTER_VERTICAL);
             col.addView(titleView);
@@ -642,6 +843,10 @@ public class MainActivity extends Activity {
             });
             col.addView(action, topMargin(10, true));
             view.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+
+        void setTitle(String title) {
+            setText(titleView, title);
         }
 
         void set(int state, String description, String actionLabel, boolean primary, Runnable run) {

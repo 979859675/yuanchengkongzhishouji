@@ -114,7 +114,7 @@ func (a *App) callPhoneRPC(ctx context.Context, action string, params map[string
 	return rpcResp.Result, nil
 }
 
-const serverVersion = "0.4.0"
+const serverVersion = "0.5.0"
 
 // mcpInstructions is sent once at initialize; keep it within 150 words.
 const mcpInstructions = "DroidPod drives a real Android phone. " +

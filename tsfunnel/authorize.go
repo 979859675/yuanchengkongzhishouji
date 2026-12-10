@@ -157,6 +157,28 @@ func redirectAllowed(c OAuthClient, redirectURI string) bool {
 	return false
 }
 
+// pkceProblem explains why an authorization request does not meet the PKCE
+// requirement, or returns "" when it does. An S256 challenge is the
+// unpadded base64url form of a SHA-256 digest: always 43 characters.
+func pkceProblem(challenge, method string) string {
+	if challenge == "" {
+		return "This client did not send a PKCE code challenge. DroidPod only accepts connections that use PKCE with the S256 method; update the MCP client and try again."
+	}
+	if method != "S256" {
+		return "This client asked for an unsupported PKCE method. DroidPod only accepts the S256 method; update the MCP client and try again."
+	}
+	if len(challenge) != 43 {
+		return "This client sent a PKCE code challenge that is not a valid S256 value, so the request cannot be approved."
+	}
+	for i := 0; i < len(challenge); i++ {
+		c := challenge[i]
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return "This client sent a PKCE code challenge that is not a valid S256 value, so the request cannot be approved."
+		}
+	}
+	return ""
+}
+
 type consentData struct {
 	ClientName          string
 	ClientID            string
@@ -288,9 +310,6 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallengeMethod: r.Form.Get("code_challenge_method"),
 		Scope:               r.Form.Get("scope"),
 	}
-	if d.CodeChallengeMethod == "" {
-		d.CodeChallengeMethod = "S256"
-	}
 	if d.Scope == "" {
 		d.Scope = "phone:read phone:control"
 	}
@@ -313,6 +332,15 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	d.ClientName = client.ClientName
 	if d.ClientName == "" {
 		d.ClientName = d.ClientID
+	}
+
+	// PKCE with S256 is required, on the page request and again on the form
+	// post. A missing method is not read as S256: RFC 7636 defines the default
+	// as "plain", which is exactly what must not get through.
+	if msg := pkceProblem(d.CodeChallenge, d.CodeChallengeMethod); msg != "" {
+		log.Printf("[OAuth] Rejected authorization without PKCE S256 (client=%s)", d.ClientID)
+		renderConsent(w, http.StatusBadRequest, consentData{Fatal: true, Error: msg})
+		return
 	}
 
 	if r.Method == http.MethodGet {
@@ -348,12 +376,11 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	code := randomB64(24)
 	a.mu.Lock()
 	a.authCodes[code] = AuthCodeRecord{
-		ClientID:            d.ClientID,
-		RedirectURI:         d.RedirectURI,
-		CodeChallenge:       d.CodeChallenge,
-		CodeChallengeMethod: d.CodeChallengeMethod,
-		Scope:               d.Scope,
-		ExpiresAt:           time.Now().Add(5 * time.Minute).UnixMilli(),
+		ClientID:      d.ClientID,
+		RedirectURI:   d.RedirectURI,
+		CodeChallenge: d.CodeChallenge,
+		Scope:         d.Scope,
+		ExpiresAt:     time.Now().Add(5 * time.Minute).UnixMilli(),
 	}
 	a.mu.Unlock()
 	q := u.Query()

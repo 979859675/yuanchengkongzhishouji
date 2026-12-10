@@ -496,12 +496,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
-    /** Text read from DroidPod's own windows, with the pairing code blanked out. */
+    /** Text read from DroidPod's own windows, with the pairing code and the webhook settings blanked out. */
     private static String ownSafe(AccessibilityNodeInfo n, String s) {
         if (s.isEmpty()) return s;
         CharSequence pkg = n.getPackageName();
         if (pkg == null || !BridgeService.PACKAGE.contentEquals(pkg)) return s;
-        return BridgeService.redactPairingCode(s);
+        return BridgeService.redactOwnSecrets(s);
     }
 
     /** What the user is looking at, reduced to what tells two screens apart. */

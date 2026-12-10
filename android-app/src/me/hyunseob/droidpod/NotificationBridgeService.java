@@ -70,6 +70,14 @@ public class NotificationBridgeService extends NotificationListenerService {
     /** conversation identity + message -> uptime of the last send. Guarded by itself. */
     private static final Map<String, Long> recentReplies = new LinkedHashMap<>();
 
+    /** notification key -> fingerprint of the content last pushed to the webhook. Guarded by itself. */
+    private static final LinkedHashMap<String, String> pushed = new LinkedHashMap<String, String>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > MAX_OPERATIONS;
+        }
+    };
+
     private volatile String ackKey;
     private volatile String ackSignal;
     private volatile CountDownLatch ackLatch;
@@ -98,8 +106,11 @@ public class NotificationBridgeService extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn != null) {
-            recordNotification(sbn);
+            JSONObject recorded = recordNotification(sbn);
             signalAck(sbn.getKey(), "updated");
+            // Only a notification that arrives now is pushed. The ones replayed
+            // when the listener connects were, or were not, pushed in their time.
+            if (recorded != null) pushWebhook(sbn, recorded);
         }
     }
 
@@ -108,7 +119,65 @@ public class NotificationBridgeService extends NotificationListenerService {
         if (sbn != null) {
             // A dismissed notification's PendingIntent must not stay replyable forever.
             replyTargets.remove(sbn.getKey());
+            synchronized (pushed) {
+                pushed.remove(sbn.getKey());
+            }
             signalAck(sbn.getKey(), "removed");
+        }
+    }
+
+    /**
+     * Hands a freshly posted notification to the webhook. Apps re-post a
+     * notification for many reasons that are not news (a progress bar moving,
+     * a silent refresh, a group being re-sorted), so one whose content was
+     * already pushed is skipped, and progress notifications are left out.
+     */
+    private void pushWebhook(StatusBarNotification sbn, JSONObject recorded) {
+        try {
+            Notification notif = sbn.getNotification();
+            Bundle extras = notif.extras;
+            if (extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0
+                    || extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)) {
+                return;
+            }
+            String key = sbn.getKey();
+            String title = recorded.optString("title", "");
+            String text = recorded.optString("text", "");
+            // The time of the newest message tells a second "ok" from a re-post of the first.
+            String print = sha8(title + "\n" + text + "\n" + lastMessageTime(extras));
+            synchronized (pushed) {
+                if (print.equals(pushed.get(key))) return;
+            }
+
+            JSONObject n = new JSONObject();
+            n.put("id", key);
+            n.put("package", sbn.getPackageName());
+            n.put("title", title);
+            if (recorded.has("room")) n.put("room", recorded.optString("room"));
+            n.put("text", text);
+            n.put("timestamp", sbn.getPostTime() / 1000);
+            n.put("replyable", recorded.has("reply_key"));
+            if (recorded.has("reply_key")) n.put("reply_key", recorded.optString("reply_key"));
+            // Pause, Sensitive App Guard and the package filter are applied in
+            // there. What they hold back is not remembered as pushed.
+            if (BridgeService.dispatchNotificationWebhook(this, n)) {
+                synchronized (pushed) {
+                    pushed.put(key, print);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** The timestamp of the newest MessagingStyle message, or 0 for any other notification. */
+    private static long lastMessageTime(Bundle extras) {
+        try {
+            android.os.Parcelable[] messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES);
+            if (messages == null || messages.length == 0) return 0;
+            android.os.Parcelable last = messages[messages.length - 1];
+            return last instanceof Bundle ? ((Bundle) last).getLong("time", 0) : 0;
+        } catch (Exception e) {
+            return 0;
         }
     }
 
@@ -164,21 +233,22 @@ public class NotificationBridgeService extends NotificationListenerService {
         return sbnKey + KEY_SEP + t.identity;
     }
 
-    private void recordNotification(StatusBarNotification sbn) {
+    /** Adds sbn to the history and returns what was stored, or null when it is not kept. */
+    private JSONObject recordNotification(StatusBarNotification sbn) {
         String pkg = sbn.getPackageName();
-        if (BridgeService.PACKAGE.equals(pkg)) return;
+        if (BridgeService.PACKAGE.equals(pkg)) return null;
 
         Notification notif = sbn.getNotification();
-        if (notif == null) return;
+        if (notif == null) return null;
         Bundle extras = notif.extras;
-        if (extras == null) return;
+        if (extras == null) return null;
 
         String title = charSeq(extras.getCharSequence(Notification.EXTRA_TITLE));
         String text = charSeq(extras.getCharSequence(Notification.EXTRA_TEXT));
         String bigText = charSeq(extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
         String subText = charSeq(extras.getCharSequence(Notification.EXTRA_SUB_TEXT));
         String convTitle = charSeq(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
-        if (text.isEmpty() && bigText.isEmpty() && title.isEmpty()) return;
+        if (text.isEmpty() && bigText.isEmpty() && title.isEmpty()) return null;
 
         String key = sbn.getKey();
         ReplyTarget target = targetOf(sbn);
@@ -202,7 +272,9 @@ public class NotificationBridgeService extends NotificationListenerService {
                     history.remove(0);
                 }
             }
+            return obj;
         } catch (Exception ignored) {
+            return null;
         }
     }
 

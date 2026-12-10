@@ -12,9 +12,10 @@ import (
 )
 
 // The control API is how the Android app manages this process: it lists the
-// connected clients, revokes them and pauses the server. It listens on
-// loopback only and every request must carry the per-launch LOCAL_SECRET, so
-// nothing reachable through the Funnel can call it.
+// connected clients, revokes them, pauses the server and hands over webhook
+// deliveries. It listens on loopback only and every request must carry the
+// per-launch LOCAL_SECRET, so nothing reachable through the Funnel or the
+// tailnet can call it.
 
 const defaultControlAddr = "127.0.0.1:18788"
 
@@ -37,6 +38,9 @@ type controlStatus struct {
 	RegisteredCount int             `json:"registered_count"`
 	Clients         []controlClient `json:"clients"`
 	Paused          bool            `json:"paused"`
+	// Webhook is the outcome of recent webhook deliveries, for the app's
+	// status line. It holds no URL, secret or notification content.
+	Webhook webhookStatus `json:"webhook"`
 }
 
 func (a *App) isPaused() bool { return a.paused.Load() }
@@ -65,6 +69,7 @@ func (a *App) controlStatus() controlStatus {
 		RegisteredCount: len(a.state.Clients),
 		Clients:         []controlClient{},
 		Paused:          a.isPaused(),
+		Webhook:         a.webhooks.snapshot(),
 	}
 	for id := range a.connectedLocked() {
 		c := controlClient{ClientID: id, ClientName: id}
@@ -150,6 +155,7 @@ func (a *App) controlHandler() http.Handler {
 		a.setPaused(*body.Paused)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "paused": a.isPaused()})
 	})
+	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeControlJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
 	})

@@ -2,10 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -392,6 +395,278 @@ func TestPKCES256TokenFlow(t *testing.T) {
 	}
 }
 
+func TestMetadataAdvertisesOnlyS256(t *testing.T) {
+	_, _, srv := newTestApp(t)
+	for _, path := range []string{"/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"} {
+		resp, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var meta map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&meta)
+		resp.Body.Close()
+		methods, _ := meta["code_challenge_methods_supported"].([]any)
+		if len(methods) != 1 || methods[0] != "S256" {
+			t.Errorf("%s: code_challenge_methods_supported = %v, want [S256]", path, meta["code_challenge_methods_supported"])
+		}
+	}
+}
+
+// Authorization without PKCE S256 is refused before the pairing form is
+// shown and before a pairing code is looked at.
+func TestAuthorizeRequiresPKCES256(t *testing.T) {
+	app, _, srv := newTestApp(t)
+	clientID := registerClient(t, srv, testRedirect)
+	challenge := sha256B64(testVerifier)
+
+	type params struct{ challenge, method string }
+	bad := map[string]params{
+		"no challenge":             {"", "S256"},
+		"no challenge, no method":  {"", ""},
+		"plain":                    {challenge, "plain"},
+		"plain verifier":           {testVerifier, "plain"},
+		"method left out":          {challenge, ""},
+		"lower-case method":        {challenge, "s256"},
+		"unknown method":           {challenge, "S512"},
+		"challenge too short":      {challenge[:42], "S256"},
+		"challenge too long":       {challenge + "A", "S256"},
+		"challenge padded":         {challenge[:42] + "=", "S256"},
+		"challenge not base64url":  {challenge[:42] + "+", "S256"},
+		"challenge with separator": {challenge[:21] + " " + challenge[22:], "S256"},
+	}
+	for name, p := range bad {
+		form := authorizeForm(clientID, testCode)
+		form.Set("code_challenge", p.challenge)
+		form.Set("code_challenge_method", p.method)
+		if p.challenge == "" {
+			form.Del("code_challenge")
+		}
+		if p.method == "" {
+			form.Del("code_challenge_method")
+		}
+
+		presp, pbody := postAuthorize(t, srv, form)
+		if presp.StatusCode != http.StatusBadRequest || presp.Header.Get("Location") != "" {
+			t.Errorf("POST %s: status %d location %q, want 400 without a redirect", name, presp.StatusCode, presp.Header.Get("Location"))
+		}
+
+		form.Del("pairing_code")
+		resp, err := http.Get(srv.URL + "/oauth/authorize?" + form.Encode())
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("GET %s: status %d, want 400", name, resp.StatusCode)
+		}
+		for label, page := range map[string]string{"GET": string(raw), "POST": pbody} {
+			if !strings.Contains(page, "S256") || !strings.Contains(page, "This connection was not approved") {
+				t.Errorf("%s %s: the page does not explain the PKCE requirement:\n%s", label, name, page)
+			}
+			if strings.Contains(page, `name="pairing_code"`) {
+				t.Errorf("%s %s: the rejected request still offers the pairing form", label, name)
+			}
+		}
+	}
+	app.mu.Lock()
+	issued, failures := len(app.authCodes), app.pairFailures
+	app.mu.Unlock()
+	if issued != 0 {
+		t.Errorf("%d authorization codes were issued without PKCE S256", issued)
+	}
+	if failures != 0 {
+		t.Errorf("a PKCE rejection counted as %d pairing failures", failures)
+	}
+
+	// The same request with a proper S256 challenge goes through.
+	approve(t, srv, clientID)
+}
+
+func TestTokenRequiresCodeVerifier(t *testing.T) {
+	app, _, srv := newTestApp(t)
+	clientID := registerClient(t, srv, testRedirect)
+	challenge := sha256B64(testVerifier)
+
+	tokenForm := func(code string) url.Values {
+		return url.Values{"grant_type": {"authorization_code"}, "code": {code}, "client_id": {clientID}, "redirect_uri": {testRedirect}}
+	}
+	for name, verifier := range map[string]string{
+		"missing verifier":         "",
+		"wrong verifier":           "not-the-verifier-not-the-verifier-not-the-verifier",
+		"the challenge (as plain)": challenge,
+	} {
+		form := tokenForm(approve(t, srv, clientID))
+		if verifier != "" {
+			form.Set("code_verifier", verifier)
+		}
+		status, out := exchange(t, srv, form)
+		if status != http.StatusBadRequest || out["error"] != "invalid_grant" || out["access_token"] != nil {
+			t.Errorf("%s: status %d body %v, want 400 invalid_grant", name, status, out)
+		}
+	}
+
+	// A code that somehow carries no challenge redeems with nothing at all:
+	// not with an empty verifier, and not with any other.
+	for _, verifier := range []string{"", testVerifier} {
+		app.mu.Lock()
+		app.authCodes["code-without-challenge"] = AuthCodeRecord{
+			ClientID: clientID, RedirectURI: testRedirect, Scope: "phone:read",
+			ExpiresAt: time.Now().Add(time.Minute).UnixMilli(),
+		}
+		app.mu.Unlock()
+		form := tokenForm("code-without-challenge")
+		if verifier != "" {
+			form.Set("code_verifier", verifier)
+		}
+		if status, out := exchange(t, srv, form); status != http.StatusBadRequest || out["access_token"] != nil {
+			t.Errorf("code without a challenge, verifier %q: status %d body %v, want 400", verifier, status, out)
+		}
+	}
+	app.mu.Lock()
+	tokens := len(app.state.Tokens)
+	app.mu.Unlock()
+	if tokens != 0 {
+		t.Fatalf("%d tokens were issued without a valid verifier", tokens)
+	}
+
+	form := tokenForm(approve(t, srv, clientID))
+	form.Set("code_verifier", testVerifier)
+	if status, out := exchange(t, srv, form); status != http.StatusOK || out["access_token"] == nil {
+		t.Errorf("valid S256 verifier: status %d body %v, want a token", status, out)
+	}
+}
+
+func countClients(app *App) (total, unlinked int) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	linked := app.connectedLocked()
+	for id := range app.state.Clients {
+		if !linked[id] {
+			unlinked++
+		}
+	}
+	return len(app.state.Clients), unlinked
+}
+
+func hasClient(app *App, id string) bool {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	_, ok := app.state.Clients[id]
+	return ok
+}
+
+// Registration is open to anyone, so registrations that never pair are
+// capped by dropping the oldest. Paired clients are never the ones dropped.
+func TestRegisterPrunesOldestUnlinkedClients(t *testing.T) {
+	app, clock, srv := newTestApp(t)
+
+	paired := registerClient(t, srv, testRedirect)
+	access, refresh := issueToken(t, srv, paired)
+	clock.t = clock.t.Add(time.Second)
+	// In the middle of pairing: approved, token not fetched yet.
+	pending := registerClient(t, srv, testRedirect)
+	pendingCode := approve(t, srv, pending)
+
+	var flood []string
+	for i := 0; i < maxUnlinkedClients+15; i++ {
+		clock.t = clock.t.Add(time.Second)
+		id := registerClient(t, srv, testRedirect)
+		flood = append(flood, id)
+		if !hasClient(app, id) {
+			t.Fatalf("registration %d was pruned as soon as it was made", i)
+		}
+		if _, unlinked := countClients(app); unlinked > maxUnlinkedClients+1 {
+			t.Fatalf("after %d registrations %d unlinked clients are stored", i+1, unlinked)
+		}
+	}
+
+	total, _ := countClients(app)
+	if want := maxUnlinkedClients + 2; total != want {
+		t.Errorf("%d clients stored, want %d unpaired plus the paired and the pending one", total, want)
+	}
+	for i, id := range flood {
+		if got, want := hasClient(app, id), i >= 15; got != want {
+			t.Errorf("registration %d of %d: kept=%v, want %v (oldest go first)", i, len(flood), got, want)
+		}
+	}
+	if !hasClient(app, paired) || !hasClient(app, pending) {
+		t.Fatal("a client that paired, or is pairing, was pruned")
+	}
+	if status, _ := postMCP(t, srv, access); status != http.StatusOK {
+		t.Errorf("/mcp with the paired client's token: status %d, want 200", status)
+	}
+	if status, _ := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}}); status != http.StatusOK {
+		t.Errorf("refresh for the paired client: status %d, want 200", status)
+	}
+	if status, _ := exchange(t, srv, url.Values{
+		"grant_type": {"authorization_code"}, "code": {pendingCode}, "code_verifier": {testVerifier}, "client_id": {pending},
+	}); status != http.StatusOK {
+		t.Errorf("the client that was mid-pairing could not finish: status %d", status)
+	}
+
+	// The cap holds on disk and across a restart.
+	restarted := newApp(filepath.Dir(app.statePath), "http://127.0.0.1:1/rpc", "secret")
+	if total, unlinked := countClients(restarted); unlinked != maxUnlinkedClients || total != maxUnlinkedClients+2 {
+		t.Errorf("after a restart: %d clients, %d unlinked", total, unlinked)
+	}
+}
+
+func TestRegisterCapHoldsWithinOneSecond(t *testing.T) {
+	// The clock does not move: every registration has the same created_at.
+	app, _, srv := newTestApp(t)
+	for i := 0; i < maxUnlinkedClients*2; i++ {
+		if id := registerClient(t, srv, testRedirect); !hasClient(app, id) {
+			t.Fatalf("registration %d was pruned as soon as it was made", i)
+		}
+	}
+	if total, _ := countClients(app); total != maxUnlinkedClients {
+		t.Errorf("%d clients stored, want %d", total, maxUnlinkedClients)
+	}
+}
+
+func TestLoadStatePrunesUnlinkedClients(t *testing.T) {
+	dir := t.TempDir()
+	state := PersistedState{Clients: map[string]OAuthClient{}, Tokens: map[string]TokenRecord{}}
+	for i := 0; i < maxUnlinkedClients+30; i++ {
+		id := fmt.Sprintf("client_%03d", i)
+		state.Clients[id] = OAuthClient{ClientID: id, ClientName: "Old", RedirectURIs: []string{testRedirect}, CreatedAt: int64(1000 + i)}
+	}
+	state.Clients["client_paired"] = OAuthClient{ClientID: "client_paired", ClientName: "Paired", RedirectURIs: []string{testRedirect}, CreatedAt: 1}
+	state.Tokens["at_live"] = TokenRecord{ClientID: "client_paired", RefreshToken: "rt_live"}
+	raw, _ := json.Marshal(state)
+	if err := os.WriteFile(filepath.Join(dir, "mcp-state.json"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	app := newApp(dir, "http://127.0.0.1:1/rpc", "secret")
+	if total, unlinked := countClients(app); unlinked != maxUnlinkedClients || total != maxUnlinkedClients+1 {
+		t.Fatalf("loaded %d clients, %d unlinked; want the cap plus the paired one", total, unlinked)
+	}
+	if !hasClient(app, "client_paired") {
+		t.Error("the paired client, the oldest of all, was pruned")
+	}
+	if hasClient(app, "client_029") || !hasClient(app, "client_030") {
+		t.Error("pruning should drop exactly the 30 oldest unpaired clients")
+	}
+}
+
+func TestRegisterRejectsOversizedBody(t *testing.T) {
+	app, _, srv := newTestApp(t)
+	body, _ := json.Marshal(map[string]any{
+		"client_name":   strings.Repeat("x", maxRegisterBody),
+		"redirect_uris": []string{testRedirect},
+	})
+	resp, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(string(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if total, _ := countClients(app); resp.StatusCode != http.StatusBadRequest || total != 0 {
+		t.Errorf("oversized registration: status %d, %d clients stored; want 400 and none", resp.StatusCode, total)
+	}
+}
+
 func TestHealthRequiresAuthForPhoneStatus(t *testing.T) {
 	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -537,6 +812,15 @@ func TestConsentPagesAreEnglish(t *testing.T) {
 	for i := 0; i < pairingFreeAttempts; i++ {
 		_, pages["locked"] = postAuthorize(t, srv, authorizeForm(clientID, "000000"))
 	}
+	noPKCE := authorizeForm(clientID, "")
+	noPKCE.Del("code_challenge")
+	pages["noChallenge"] = get(noPKCE)
+	plain := authorizeForm(clientID, "")
+	plain.Set("code_challenge_method", "plain")
+	pages["plainMethod"] = get(plain)
+	short := authorizeForm(clientID, "")
+	short.Set("code_challenge", "abc")
+	pages["badChallenge"] = get(short)
 	app.setPaused(true)
 	pages["paused"] = get(authorizeForm(clientID, ""))
 
@@ -556,6 +840,9 @@ func TestConsentPagesAreEnglish(t *testing.T) {
 		"unavailable":   "did not provide its pairing code",
 		"locked":        "Too many incorrect codes",
 		"paused":        "DroidPod is currently paused on the phone.",
+		"noChallenge":   "did not send a PKCE code challenge",
+		"plainMethod":   "unsupported PKCE method",
+		"badChallenge":  "not a valid S256 value",
 	} {
 		if !strings.Contains(pages[name], want) {
 			t.Errorf("%s page is missing %q", name, want)

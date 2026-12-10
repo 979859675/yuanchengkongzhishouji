@@ -43,8 +43,9 @@ func TestControlRequiresLocalSecret(t *testing.T) {
 	for _, secret := range []string{"", "wrong", "secre", "secretx"} {
 		for _, call := range [][2]string{
 			{"GET", "/control/status"}, {"POST", "/control/revoke_all"}, {"POST", "/control/pause"},
+			{"POST", "/control/webhook"},
 		} {
-			status, out := control(t, ctl, secret, call[0], call[1], `{"paused":true}`)
+			status, out := control(t, ctl, secret, call[0], call[1], `{"paused":true,"url":"http://hooks.example/","event":"test"}`)
 			if status != http.StatusUnauthorized || out["ok"] != false {
 				t.Errorf("%s %s with secret %q: status %d body %v, want 401", call[0], call[1], secret, status, out)
 			}
@@ -52,6 +53,9 @@ func TestControlRequiresLocalSecret(t *testing.T) {
 	}
 	if app.isPaused() {
 		t.Error("an unauthenticated request paused the server")
+	}
+	if st := app.webhooks.snapshot(); st.Last != nil || st.Dropped != 0 {
+		t.Errorf("an unauthenticated request reached the webhook sender: %+v", st)
 	}
 
 	// An app started without a secret has no control API at all.
@@ -63,8 +67,8 @@ func TestControlRequiresLocalSecret(t *testing.T) {
 
 func TestControlIsNotReachableThroughTheFunnel(t *testing.T) {
 	_, _, srv := newTestApp(t)
-	for _, path := range []string{"/control/status", "/control/revoke_all", "/control/pause"} {
-		req, _ := http.NewRequest("POST", srv.URL+path, strings.NewReader(`{"paused":true}`))
+	for _, path := range []string{"/control/status", "/control/revoke_all", "/control/pause", "/control/webhook"} {
+		req, _ := http.NewRequest("POST", srv.URL+path, strings.NewReader(`{"paused":true,"url":"http://hooks.example/","event":"test"}`))
 		req.Header.Set("X-Local-Secret", "secret")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {

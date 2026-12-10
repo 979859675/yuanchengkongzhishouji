@@ -9,9 +9,11 @@
 ![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2B%20OAuth%202.0-8A2BE2)
 
 DroidPod is one APK. Install it, sign in to Tailscale once, and the phone itself answers at
-`https://droidpod.<your-tailnet>.ts.net/mcp` as a public HTTPS [Model Context Protocol](https://modelcontextprotocol.io) server.
+`https://droidpod.<your-tailnet>.ts.net/mcp` as an HTTPS [Model Context Protocol](https://modelcontextprotocol.io) server:
+public by default, or [private to your tailnet](#network-mode-public-funnel-or-tailnet-only) if you prefer.
 Claude, ChatGPT, Meta Muse or any other MCP client can then read the screen, tap, type, scroll, open apps and
-answer notifications on that phone, with the screen off and nothing else running anywhere.
+answer notifications on that phone, with the screen off and nothing else running anywhere. The phone can also
+[push every new notification to a webhook](#notification-webhook) of yours.
 
 <p align="center">
   <img src="docs/screenshots/droidpod-live.png" width="300" alt="The DroidPod app: LIVE badge, MCP URL, pairing code, connected clients and the Sensitive App Guard switch">
@@ -19,7 +21,7 @@ answer notifications on that phone, with the screen off and nothing else running
   <img src="docs/screenshots/oauth-consent.png" width="300" alt="The consent page a client sees, asking for the 6-digit pairing code">
 </p>
 
-> **Status: early (v0.4.0).** It works end to end, but it has been verified on a single device
+> **Status: early (v0.5.0).** It works end to end, but it has been verified on a single device
 > (see [Tested on](#tested-on)). Expect rough edges on other phones.
 
 ## Why
@@ -31,8 +33,10 @@ device or a Shizuku/Termux setup that dies on reboot. DroidPod puts every moving
   and provisions its own Let's Encrypt certificate on the device. No port forwarding, no VPS, no PC.
 - **Built for agents, not for humans with a mouse.** Screens come back as a compact text tree instead of
   screenshots, every input reports whether it was delivered, and ambiguous targets are refused rather than guessed.
-- **Locked down by default.** OAuth 2.0 with a pairing code only you can see, a kill switch, one-tap revoke,
-  and a guard that keeps agents out of banking, 2FA and password-manager apps.
+- **Locked down by default.** OAuth 2.0 (PKCE S256 only) with a pairing code only you can see, a kill switch,
+  one-tap revoke, and a guard that keeps agents out of banking, 2FA and password-manager apps.
+- **Public or private, your choice.** One switch moves the endpoint between the public internet (Funnel) and
+  your own tailnet.
 - **Survives real life.** Comes back after reboots, app updates and process kills.
 
 ## Architecture
@@ -42,15 +46,15 @@ MCP client (Claude / ChatGPT / Meta Muse / ...)
   │  HTTPS · Streamable HTTP MCP · OAuth 2.0 (PKCE S256, dynamic client registration)
   ▼
 Tailscale Funnel edge (:443)          relays the encrypted TCP stream; TLS ends on the phone
-  │  WireGuard / DERP
+  │  WireGuard / DERP                 (Tailnet Only mode skips the edge: tailnet devices connect directly)
   ▼
 Android phone ── one APK (me.hyunseob.droidpod)
-  ├─ libtsfunnel.so          Go: tsnet + Funnel + ACME, OAuth server, MCP server
+  ├─ libtsfunnel.so          Go: tsnet + Funnel + ACME, OAuth server, MCP server, webhook sender
   │     ├─ 127.0.0.1:18787   → RPC to the app (per-launch shared secret)
-  │     └─ 127.0.0.1:18788   ← control from the app: clients, revoke, pause
+  │     └─ 127.0.0.1:18788   ← control from the app: clients, revoke, pause, webhook deliveries
   └─ BridgeService           foreground service, supervises libtsfunnel.so
         ├─ PhoneAccessibilityService   screen tree, click / type / scroll / wait, screenshot
-        └─ NotificationBridgeService   live notifications, inline (RemoteInput) replies
+        └─ NotificationBridgeService   live notifications, inline (RemoteInput) replies, webhook push
 ```
 
 ## Quick start
@@ -85,7 +89,7 @@ The Setup card in the app is a checklist with a button for each step:
 | **Accessibility service** | Reads the screen and performs taps, typing and scrolling |
 | **Notification access** | Reads notifications and sends inline replies |
 | **Battery optimization** | Stops Android from freezing the server in the background |
-| **Tailscale & Funnel** | Puts the phone online (next step) |
+| **Tailscale & Funnel** | Puts the phone online (next step). Reads **Tailscale (Tailnet only)** in that mode |
 
 ### 4. Sign in to Tailscale and enable Funnel (once per tailnet)
 
@@ -106,6 +110,10 @@ While something is missing the app shows **FUNNEL SETUP** with a button that ope
 When everything is in place the badge turns **LIVE** and the MCP URL appears. The first certificate can
 take a minute.
 
+Step 3 is only needed for the default **Public Funnel** mode. If the clients you use all run on devices of
+your own tailnet, switch to **Tailnet Only** instead and skip it; see
+[Network mode](#network-mode-public-funnel-or-tailnet-only).
+
 ### 5. Connect a client
 
 Add the **MCP URL** from the app as a remote MCP server (often called a *custom connector*):
@@ -122,6 +130,106 @@ app and tap **Approve and connect**. That is the whole login: there is no accoun
 
 To check that it works, ask the agent something like *"What is on my phone's screen right now?"*
 
+## Network mode: Public Funnel or Tailnet Only
+
+The Tailscale card in the app has a two-way switch. Both modes serve the same MCP URL with the same
+Let's Encrypt certificate, provisioned on the phone; they differ in who can open a connection to it.
+
+| | **Public Funnel** (default) | **Tailnet Only** |
+| --- | --- | --- |
+| Reachable from | The whole internet, through Tailscale Funnel | Only devices signed in to your tailnet |
+| Pick it for | Cloud-hosted clients: Claude, ChatGPT and Meta Muse connectors call the phone from their own servers | Clients that run on your own machines: Claude Code, Cursor, scripts, a home server |
+| Tailscale setup | MagicDNS, HTTPS certificates and the `funnel` node attribute | MagicDNS and HTTPS certificates. No Funnel policy needed |
+| Exposure | Hostname is public; OAuth and the pairing code are what protect it | No public listener at all. OAuth and the pairing code still apply inside the tailnet |
+
+Switching saves the choice and restarts the embedded server, which takes a few seconds; connected clients
+keep their tokens. In Tailnet Only mode DroidPod opens no Funnel listener and clears any Funnel setting left
+on its node, so the public side is closed, not merely unused. A cloud connector cannot reach a phone in
+Tailnet Only mode: it is not a device of your tailnet.
+
+The hostname still appears in public Certificate Transparency logs in both modes, because the certificate
+is a public one.
+
+## Notification webhook
+
+DroidPod can push each new notification to an HTTP endpoint of yours the moment it arrives, so an agent or
+automation does not have to poll `phone_notifications`. Set it up in the **Notifications Webhook** card:
+
+- **Webhook URL.** `https://…` or `http://…`. Leave it empty to turn the webhook off.
+- **Signing secret** (optional). When set, every delivery is signed with it.
+- **Apps** (optional). A comma-separated list of package names, such as `com.whatsapp, com.kakao.talk`;
+  an entry ending in `.*` covers everything below it. Blank means every app that Sensitive App Guard allows.
+- **Save** stores the three fields. **Send Test** saves them too, sends a `test` event and shows the
+  receiver's answer in the status line (`Last test: 200 OK`, or the error).
+
+**Public and tailnet URLs both work.** Deliveries are sent by DroidPod's embedded server, which is itself a
+node of your tailnet. A URL that points at another device of your tailnet
+(`http://my-server.<your-tailnet>.ts.net:8080/hook`, a bare MagicDNS name, or a `100.64.0.0/10` /
+`fd7a:115c:a1e0::/48` address) travels through the tailnet, without the Tailscale app being installed on
+the phone. Any other URL is sent over the open internet.
+
+### What a delivery looks like
+
+```http
+POST /hook HTTP/1.1
+Content-Type: application/json
+User-Agent: DroidPod/0.5.0
+X-DroidPod-Event: notification
+X-DroidPod-Signature: sha256=3f6c…  (only when a signing secret is set)
+
+{"event":"notification","id":"0|com.example.chat|7|null|10123","package":"com.example.chat","app":"Example Chat","title":"Ada","text":"Lunch at noon?","timestamp":1800000123,"replyable":true,"reply_key":"0|com.example.chat|7|null|10123~1a2b3c4d"}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `event` | `notification`, or `test` for the **Send Test** button |
+| `id` | Android's key for the notification. An update of the same notification keeps its `id` |
+| `package`, `app` | Package name and display name of the app that posted it |
+| `title`, `text` | The notification's title and (expanded) text; `text` is cut off after 4,000 characters |
+| `room` | Conversation or group title. Present only when the notification has one |
+| `timestamp` | When it was posted, in Unix seconds |
+| `replyable` | Whether it offers an inline reply |
+| `reply_key` | Present when `replyable`. Pass it to `phone_reply_notification` to answer through MCP |
+
+A test event is `{"event":"test","service":"droidpod","timestamp":1800000000}`.
+
+### Verifying the signature
+
+`X-DroidPod-Signature` is `sha256=` followed by the hex HMAC-SHA256 of the **raw request body**, keyed with
+the signing secret. Compute it over the bytes you received, before parsing them, and compare in constant time:
+
+```python
+import hashlib, hmac
+
+def is_from_droidpod(secret: str, raw_body: bytes, signature_header: str) -> bool:
+    expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature_header or "")
+```
+
+Use a signing secret whenever the URL is reachable by anyone but you, and prefer `https://` for anything
+outside your tailnet: the body is the content of your notifications.
+
+### What is and is not sent
+
+- **Nothing while paused.** The **Pause** switch stops notification webhooks along with everything else.
+  Notifications that arrive during a pause are not sent later. (**Send Test** still works: it carries no
+  phone content and only you can press it.)
+- **Nothing from protected apps.** With Sensitive App Guard on, notifications from the guarded banking,
+  wallet, 2FA and password-manager apps never leave the phone.
+- **Nothing from DroidPod itself**, and nothing outside the **Apps** list when one is set.
+- **No repeats.** A notification that is re-posted with the same content is sent once, and progress
+  notifications (downloads, uploads) are skipped.
+- **Never to the phone itself.** Only `http` and `https` URLs are accepted, and loopback and unspecified
+  addresses (`localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`, `::`) are refused, both as written and after DNS
+  resolution, so a webhook cannot be aimed at DroidPod's own internal ports. Redirects are not followed.
+- **Best effort.** Each delivery gets 8 seconds and one attempt; anything but a `2xx` answer counts as
+  failed and is shown in the status line. At most 64 deliveries wait in line, and a burst beyond that is
+  dropped rather than delayed.
+
+The webhook URL and the signing secret are settings of the phone's owner: a connected MCP client can neither
+read nor change them, since DroidPod's own screen is off limits to remote input and both fields are masked
+in its screen tree. Neither is written to the device log.
+
 ## Security and privacy
 
 DroidPod gives whoever holds a token the ability to operate your phone. Treat it accordingly.
@@ -129,8 +237,12 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
 **What protects the endpoint**
 
 - **OAuth 2.0 only.** `/mcp` accepts nothing but access tokens issued through the authorization-code flow
-  (PKCE S256 and dynamic client registration, as MCP clients use them). There is no static API key or
-  admin token.
+  with dynamic client registration, as MCP clients use it. There is no static API key or admin token.
+- **PKCE S256 is mandatory.** An authorization request must carry a `code_challenge` with
+  `code_challenge_method=S256`; a missing challenge, a missing method, `plain` or anything else is answered
+  with `400` before the pairing form is even shown. The token endpoint then requires the matching
+  `code_verifier`. A client that intercepts an authorization code cannot redeem it. The server metadata
+  advertises `S256` only.
 - **Pairing code.** Approving a client requires the 6-digit code displayed in the app, compared in constant
   time. After 5 wrong attempts pairing locks for 30 seconds, doubling on each further failure up to
   15 minutes. The limit is global, so spreading guesses across addresses does not help. Regenerating the
@@ -144,7 +256,10 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   can be approved, no token is issued or refreshed, and the app refuses local commands as a second layer.
   It stays paused across restarts and reboots until you tap **Resume**.
 - **Loopback control plane.** The app and the embedded server talk over `127.0.0.1` with a random secret
-  generated at every app start. None of it is reachable through the Funnel.
+  generated at every app start. None of it is reachable through the Funnel or the tailnet, and the webhook
+  sender refuses to connect to loopback addresses.
+- **Tailnet Only mode.** If no cloud client needs the phone, take it off the public internet altogether:
+  see [Network mode](#network-mode-public-funnel-or-tailnet-only).
 
 **What protects your data on the phone**
 
@@ -165,11 +280,14 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   sessions, the Settings app) is fully visible and operable. Text on screen is also untrusted input to the
   agent: a web page or a chat message can try to steer it (prompt injection). The safest setup is a phone
   that only holds the accounts you are willing to hand to an agent.
-- **The endpoint is public.** Funnel exposes the hostname to the internet, and the certificate puts
-  `droidpod.<your-tailnet>.ts.net` in public Certificate Transparency logs. Authentication is what protects
-  it, not obscurity. Without a token, `/health` reveals only `{"ok":true,"service":"droidpod"}`.
+- **The endpoint is public in the default mode.** Funnel exposes the hostname to the internet, and the
+  certificate puts `droidpod.<your-tailnet>.ts.net` in public Certificate Transparency logs. Authentication
+  is what protects it, not obscurity. Without a token, `/health` reveals only
+  `{"ok":true,"service":"droidpod"}`. Tailnet Only mode removes the public listener.
 - **TLS ends on the phone.** Tailscale's Funnel servers relay the encrypted stream and do not hold the
   certificate key. No DroidPod server exists; nothing is sent to the author.
+- **A webhook sends notification content off the phone,** to the URL you configured and nowhere else. It is
+  off until you enter a URL. See [Notification webhook](#notification-webhook) for exactly what is sent.
 - **Tokens** live in the app's private storage. Access tokens expire after 30 days and are renewed with a
   refresh token until you revoke them.
 - **Accessibility is powerful.** The service can see everything on screen. That is the feature, and the
@@ -184,7 +302,7 @@ line per node.
 
 | Tool | What it does |
 | --- | --- |
-| `phone_status` | Screen / lock / keyboard state, `screen_size`, `foreground_package`, top windows, service health, `sensitive_app_active`, and `last_actions` (the 5 most recent inputs with their outcome) |
+| `phone_status` | Screen / lock / keyboard state, `screen_size`, `foreground_package`, top windows, service health, `network_mode`, `sensitive_app_active`, and `last_actions` (the 5 most recent inputs with their outcome) |
 | `phone_get_tree` | The current screen as a compact tree (`format: "json"` for one object per node). `only_interactive`, `max_nodes` |
 | `phone_screenshot` | Visual fallback for canvases, WebViews and images: a JPEG plus the real screen dimensions. Android 11+ |
 | `phone_wait` | Wait up to 10 s for `text`, `text_gone` and/or `package`, then return the screen. Use instead of polling |
@@ -294,7 +412,7 @@ cannot be updated in place.
 | --- | --- |
 | **Device** | POCO X3 Pro |
 | **OS** | Android 17 (API 37), AOSP-based crDroid |
-| **How** | Every tool and protection exercised over the public Funnel endpoint with a scripted OAuth 2.0 + MCP client |
+| **How** | Every tool and protection exercised over the public Funnel endpoint with a scripted OAuth 2.0 + MCP client; both network modes switched back and forth; webhook deliveries received and signature-checked on another tailnet device |
 
 That is the only configuration verified so far. Things to expect elsewhere:
 
@@ -316,8 +434,11 @@ Reports from other devices, good or bad, are very welcome.
   that use it to disable autocorrect.
 - `last_actions`, `operation_id` results and the 60 s duplicate guard live in memory and reset when the app
   process restarts.
-- Client registration is open (as dynamic registration requires); registrations that never complete
-  pairing are kept until the next **Revoke All**. Only clients that hold a token count as connected.
+- Client registration is open (as dynamic registration requires). At most 50 registrations that never
+  completed pairing are kept; beyond that the oldest are dropped, so a client that registered long ago
+  without pairing may have to register again. Paired clients are never dropped, and only they count as
+  connected.
+- Webhook deliveries are not retried, and the last-delivery status line is not kept across app restarts.
 - Sensitive App Guard works by package name. It does not recognize a bank's website in a browser.
 
 ## License

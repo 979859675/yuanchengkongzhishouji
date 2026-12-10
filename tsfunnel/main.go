@@ -14,16 +14,19 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"tailscale.com/client/local"
+	"tailscale.com/ipn"
 	"tailscale.com/ipn/localapi"
 	"tailscale.com/net/netmon"
 	"tailscale.com/tsnet"
@@ -47,13 +50,41 @@ type TokenRecord struct {
 	ExpiresAt    int64  `json:"expires_at"`
 }
 
+// AuthCodeRecord has no challenge method: S256 is the only one accepted.
 type AuthCodeRecord struct {
-	ClientID            string
-	RedirectURI         string
-	CodeChallenge       string
-	CodeChallengeMethod string
-	Scope               string
-	ExpiresAt           int64
+	ClientID      string
+	RedirectURI   string
+	CodeChallenge string
+	Scope         string
+	ExpiresAt     int64
+}
+
+const (
+	// maxUnlinkedClients bounds the registrations that never finished pairing.
+	// Registering is open to anyone who can reach the endpoint, so without a
+	// bound the state file would grow for as long as someone keeps posting.
+	maxUnlinkedClients = 50
+	// maxRegisterBody bounds a single registration for the same reason.
+	maxRegisterBody = 16 << 10
+)
+
+// The two ways the MCP endpoint can be served (TS_MODE).
+const (
+	modeFunnel  = "funnel"  // public internet, through Tailscale Funnel
+	modeTailnet = "tailnet" // devices of the user's tailnet only
+)
+
+// parseMode reads TS_MODE. An empty value means Funnel, the default; anything
+// unknown is an error rather than a guess, since guessing wrong could publish
+// a server its owner meant to keep private.
+func parseMode(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", modeFunnel:
+		return modeFunnel, nil
+	case modeTailnet:
+		return modeTailnet, nil
+	}
+	return "", fmt.Errorf("TS_MODE must be %q or %q, got %q", modeFunnel, modeTailnet, raw)
 }
 
 // PersistedState is everything that survives a restart. There is no static
@@ -90,6 +121,8 @@ type App struct {
 	// paused is the kill switch set from the Android app: while it is on,
 	// /mcp, new authorizations and token requests are all refused.
 	paused atomic.Bool
+
+	webhooks *webhookSender
 }
 
 func randomB64(n int) string {
@@ -243,6 +276,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		now:         time.Now,
 	}
 	a.pairingCode = a.fetchPairingCode
+	a.webhooks = newWebhookSender(a.isPaused)
 	a.loadState()
 	return a
 }
@@ -260,8 +294,44 @@ func (a *App) loadState() {
 	if a.state.Tokens == nil {
 		a.state.Tokens = make(map[string]TokenRecord)
 	}
+	a.pruneUnlinkedLocked("")
 	// Rewriting on load also drops fields older versions stored.
 	_ = a.saveStateLocked()
+}
+
+// pruneUnlinkedLocked keeps at most maxUnlinkedClients registrations that
+// hold neither a token nor a pending authorization code, dropping the oldest
+// first. A paired client is never touched, and keep (the registration being
+// answered right now) is spared as well, so a new client can always register.
+// The caller holds a.mu.
+func (a *App) pruneUnlinkedLocked(keep string) int {
+	linked := a.connectedLocked()
+	for _, rec := range a.authCodes {
+		linked[rec.ClientID] = true
+	}
+	var unlinked []OAuthClient
+	for id, c := range a.state.Clients {
+		if !linked[id] {
+			unlinked = append(unlinked, c)
+		}
+	}
+	excess := len(unlinked) - maxUnlinkedClients
+	if excess <= 0 {
+		return 0
+	}
+	sort.Slice(unlinked, func(i, j int) bool {
+		if (unlinked[i].ClientID == keep) != (unlinked[j].ClientID == keep) {
+			return unlinked[j].ClientID == keep
+		}
+		if unlinked[i].CreatedAt != unlinked[j].CreatedAt {
+			return unlinked[i].CreatedAt < unlinked[j].CreatedAt
+		}
+		return unlinked[i].ClientID < unlinked[j].ClientID
+	})
+	for _, c := range unlinked[:excess] {
+		delete(a.state.Clients, c.ClientID)
+	}
+	return excess
 }
 
 // saveStateLocked writes the state through a temporary file, so a process
@@ -388,7 +458,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"response_types_supported":              []string{"code"},
 			"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
 			"token_endpoint_auth_methods_supported": []string{"none", "client_secret_post", "client_secret_basic"},
-			"code_challenge_methods_supported":      []string{"S256", "plain"},
+			"code_challenge_methods_supported":      []string{"S256"},
 			"scopes_supported":                      []string{"phone:read", "phone:control"},
 		})
 		return
@@ -399,7 +469,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var body map[string]any
-		_ = json.NewDecoder(r.Body).Decode(&body)
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRegisterBody)).Decode(&body)
 		if body == nil {
 			body = map[string]any{}
 		}
@@ -442,13 +512,17 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			GrantTypes:              []string{"authorization_code", "refresh_token"},
 			ResponseTypes:           []string{"code"},
 			TokenEndpointAuthMethod: authMethod,
-			CreatedAt:               time.Now().Unix(),
+			CreatedAt:               a.now().Unix(),
 		}
 		a.mu.Lock()
 		a.state.Clients[clientID] = rec
+		pruned := a.pruneUnlinkedLocked(clientID)
 		_ = a.saveStateLocked()
 		a.mu.Unlock()
-		log.Printf("[OAuth] Registered client %s (%s)", clientID, clientName)
+		log.Printf("[OAuth] Registered client %s (%q)", clientID, clientName)
+		if pruned > 0 {
+			log.Printf("[OAuth] Dropped %d unpaired registration(s) over the limit of %d", pruned, maxUnlinkedClients)
+		}
 		writeJSON(w, http.StatusCreated, rec)
 		return
 
@@ -495,15 +569,16 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "client mismatch"})
 				return
 			}
-			if rec.CodeChallenge != "" {
-				expected := sha256B64(verifier)
-				if rec.CodeChallengeMethod == "plain" {
-					expected = verifier
-				}
-				if subtle.ConstantTimeCompare([]byte(expected), []byte(rec.CodeChallenge)) != 1 {
-					writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "PKCE failed"})
-					return
-				}
+			// PKCE is not optional: every code was issued against an S256
+			// challenge, and only the verifier behind it redeems the code.
+			if verifier == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "code_verifier is required (PKCE S256)"})
+				return
+			}
+			if rec.CodeChallenge == "" ||
+				subtle.ConstantTimeCompare([]byte(sha256B64(verifier)), []byte(rec.CodeChallenge)) != 1 {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "PKCE verification failed"})
+				return
 			}
 			accessToken := "at_" + randomB64(32)
 			refreshToken := "rt_" + randomB64(32)
@@ -673,6 +748,13 @@ func main() {
 	}
 	localSecret := os.Getenv("LOCAL_SECRET")
 
+	// Checked before anything is brought up: see parseMode.
+	mode, err := parseMode(os.Getenv("TS_MODE"))
+	if err != nil {
+		log.Fatalf("MODE_ERROR=%v", err)
+	}
+	log.Printf("MODE=%s", mode)
+
 	app := newApp(stateDir, localRPC, localSecret)
 	// The app passes the persisted kill-switch state, so a restart of this
 	// process never silently resumes a paused server.
@@ -716,7 +798,21 @@ func main() {
 		log.Fatalf("tsnet.LocalClient failed: %v", err)
 	}
 
-	ln := listenFunnel(srv, lc)
+	// Webhooks to other tailnet devices leave through this node.
+	app.webhooks.setTailnet(srv.Dial, func(ctx context.Context, host string) []netip.Addr {
+		st, err := lc.Status(ctx)
+		if err != nil {
+			return nil
+		}
+		return tailnetPeerAddrs(st, host)
+	})
+
+	var ln net.Listener
+	if mode == modeTailnet {
+		ln = listenTailnet(srv, lc)
+	} else {
+		ln = listenFunnel(srv, lc)
+	}
 	defer ln.Close()
 
 	serveErr := make(chan error, 1)
@@ -726,7 +822,11 @@ func main() {
 	// does not stall on ACME, and so the app can show progress meanwhile.
 	go func() {
 		warmCert(lc, dnsName)
-		log.Printf("READY Funnel listening on %s/mcp", app.publicBase)
+		if mode == modeTailnet {
+			log.Printf("READY Tailnet-only listening on %s/mcp", app.publicBase)
+		} else {
+			log.Printf("READY Funnel listening on %s/mcp", app.publicBase)
+		}
 	}()
 
 	if err := <-serveErr; err != nil {
@@ -757,6 +857,62 @@ func listenFunnel(srv *tsnet.Server, lc *local.Client) net.Listener {
 		}
 		time.Sleep(5 * time.Second)
 	}
+}
+
+// listenTailnet blocks until the tailnet-only HTTPS listener is up. It serves
+// the same handler with the same Let's Encrypt certificate as Funnel mode,
+// but only devices of the tailnet can connect. HTTPS being disabled for the
+// tailnet is reported (TAILNET_ERROR) and retried, like a missing Funnel.
+func listenTailnet(srv *tsnet.Server, lc *local.Client) net.Listener {
+	lastMsg := ""
+	for {
+		// An earlier run in Funnel mode leaves its Funnel switch in the node's
+		// stored serve config. Clear it first, so the node stops accepting
+		// public traffic before the private listener comes up.
+		err := disableFunnel(lc)
+		if err != nil {
+			err = fmt.Errorf("could not switch Funnel off: %w", err)
+		} else {
+			var ln net.Listener
+			if ln, err = srv.ListenTLS("tcp", ":443"); err == nil {
+				log.Printf("TAILNET_LISTENING")
+				return ln
+			}
+		}
+		if msg := err.Error(); msg != lastMsg {
+			lastMsg = msg
+			log.Printf("TAILNET_ERROR=%s", msg)
+		}
+		time.Sleep(5 * time.Second)
+	}
+}
+
+// disableFunnel removes every Funnel permission from the node's serve config.
+func disableFunnel(lc *local.Client) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	sc, err := lc.GetServeConfig(ctx)
+	if err != nil {
+		return err
+	}
+	if !clearFunnel(sc) {
+		return nil
+	}
+	if err := lc.SetServeConfig(ctx, sc); err != nil {
+		return err
+	}
+	log.Printf("FUNNEL_DISABLED")
+	return nil
+}
+
+// clearFunnel strips the Funnel permissions from sc and reports whether
+// there were any.
+func clearFunnel(sc *ipn.ServeConfig) bool {
+	if sc == nil || len(sc.AllowFunnel) == 0 {
+		return false
+	}
+	sc.AllowFunnel = nil
+	return true
 }
 
 func warmCert(lc *local.Client, domain string) {
