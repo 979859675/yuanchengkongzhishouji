@@ -1,0 +1,102 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # Optional. Without it the release ships a debug-signed APK, named so.
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the app version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android-app/AndroidManifest.xml)"
+          server="$(sed -n 's/^const serverVersion = "\([^"]*\)".*/\1/p' tsfunnel/mcp.go)"
+          echo "tag=$tag manifest=$manifest server=$server"
+          if [ "$tag" != "$manifest" ] || [ "$tag" != "$server" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName ($manifest) and serverVersion ($server)."
+            exit 1
+          fi
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tsfunnel/go.mod
+          cache-dependency-path: tsfunnel/go.sum
+
+      - name: Vet and test
+        working-directory: tsfunnel
+        run: |
+          go vet ./...
+          go test -race ./...
+
+      - name: Build libtsfunnel.so (android/arm64)
+        working-directory: tsfunnel
+        env:
+          CGO_ENABLED: "0"
+          GOOS: android
+          GOARCH: arm64
+        run: go build -trimpath -ldflags="-s -w" -o libtsfunnel.so .
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
+
+      - name: Decode the release keystore
+        if: env.ANDROID_KEYSTORE_B64 != ''
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        env:
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./android-app/build.sh
+
+      - name: Name the APK and write checksums
+        id: assets
+        run: |
+          mkdir dist
+          if [ -n "${KEYSTORE_PATH:-}" ]; then
+            apk="droidpod-${GITHUB_REF_NAME}.apk"
+            note="Signed with the project's release key."
+          else
+            apk="droidpod-${GITHUB_REF_NAME}-debug.apk"
+            note="**Debug-signed build.** No release keystore is configured for this repository, so this APK is signed with a throwaway key: it cannot be installed over a build signed with another key, and the next release will not install over it without uninstalling first."
+          fi
+          cp android-app/build/droidpod.apk "dist/$apk"
+          (cd dist && sha256sum "$apk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          {
+            echo "$note"
+            echo
+            echo "Verify the download with \`sha256sum -c SHA256SUMS.txt\`."
+          } > "$RUNNER_TEMP/notes.md"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/${{ steps.assets.outputs.apk }}
+            dist/SHA256SUMS.txt
+          body_path: ${{ runner.temp }}/notes.md
+          generate_release_notes: true
+          fail_on_unmatched_files: true

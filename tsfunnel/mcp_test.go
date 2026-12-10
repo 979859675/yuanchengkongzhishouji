@@ -1,0 +1,480 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+type bridgeRequest struct {
+	Action     string         `json:"action"`
+	Params     map[string]any `json:"params"`
+	DeadlineMs int            `json:"deadline_ms"`
+}
+
+// newBridgeApp returns an App whose phone bridge is the given handler. The
+// handler's return value becomes the RPC result.
+func newBridgeApp(t *testing.T, handle func(req bridgeRequest) any) *App {
+	t.Helper()
+	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req bridgeRequest
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &req)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": handle(req)})
+	}))
+	t.Cleanup(bridge.Close)
+	return newApp(t.TempDir(), bridge.URL, "secret")
+}
+
+// callTool runs tools/call and returns the result's text blocks and isError.
+func callTool(t *testing.T, app *App, ctx context.Context, name string, args map[string]any) (string, bool) {
+	t.Helper()
+	resp := app.handleRPC(ctx, map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": name, "arguments": args},
+	})
+	result, ok := resp["result"].(map[string]any)
+	if !ok {
+		t.Fatalf("%s: no result in %v", name, resp)
+	}
+	isError, _ := result["isError"].(bool)
+	var texts []string
+	for _, c := range result["content"].([]map[string]any) {
+		if c["type"] == "text" {
+			texts = append(texts, c["text"].(string))
+		}
+	}
+	return strings.Join(texts, "\n"), isError
+}
+
+func decode(t *testing.T, text string) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(text), &m); err != nil {
+		t.Fatalf("result is not JSON: %v\n%s", err, text)
+	}
+	return m
+}
+
+func TestToolsListCoversAllThirteenTools(t *testing.T) {
+	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
+	resp := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
+
+	listed := map[string]bool{}
+	for _, tool := range tools {
+		name, _ := tool["name"].(string)
+		listed[name] = true
+		if _, ok := toolActions[name]; !ok {
+			t.Errorf("tool %q is listed but cannot be called", name)
+		}
+		if desc, _ := tool["description"].(string); desc == "" {
+			t.Errorf("tool %q has no description", name)
+		}
+		if s, _ := tool["inputSchema"].(map[string]any); s["type"] != "object" {
+			t.Errorf("tool %q has no object input schema", name)
+		}
+	}
+	if len(tools) != 13 || len(listed) != 13 {
+		t.Fatalf("got %d tools (%d distinct), want 13", len(tools), len(listed))
+	}
+	for name := range toolActions {
+		if !listed[name] {
+			t.Errorf("tool %q can be called but is not listed", name)
+		}
+	}
+	for _, name := range []string{"phone_wait", "phone_open_url"} {
+		if !listed[name] {
+			t.Errorf("new tool %q is missing", name)
+		}
+	}
+}
+
+func TestNewToolsReachTheirBridgeActions(t *testing.T) {
+	var got []string
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		got = append(got, req.Action)
+		return map[string]any{"matched": true}
+	})
+	callTool(t, app, context.Background(), "phone_wait", map[string]any{"text": "Wi-Fi"})
+	callTool(t, app, context.Background(), "phone_open_url", map[string]any{"url": "https://example.com"})
+	if strings.Join(got, ",") != "wait,open_url" {
+		t.Fatalf("bridge actions = %v, want [wait open_url]", got)
+	}
+}
+
+func TestInitializeCarriesInstructions(t *testing.T) {
+	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
+	resp := app.handleRPC(context.Background(), map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "initialize",
+		"params": map[string]any{"protocolVersion": "2025-06-18"},
+	})
+	result := resp["result"].(map[string]any)
+	instructions, _ := result["instructions"].(string)
+	if instructions == "" {
+		t.Fatal("initialize has no instructions")
+	}
+	if n := len(strings.Fields(instructions)); n > 150 {
+		t.Errorf("instructions are %d words, want at most 150", n)
+	}
+	for _, want := range []string{"`sent`", "`not_sent`", "`unknown`", "return_tree", "phone_wait", "stale_node", "phone_reply_notification", "operation_id"} {
+		if !strings.Contains(instructions, want) {
+			t.Errorf("instructions do not mention %s", want)
+		}
+	}
+	if result["protocolVersion"] != "2025-06-18" {
+		t.Errorf("protocolVersion = %v, want the client's", result["protocolVersion"])
+	}
+}
+
+// A request that never reached the phone is not_sent; once it may have, the
+// outcome is unknown.
+func TestTransportErrorsMapToOutcomes(t *testing.T) {
+	refused := func(t *testing.T) *App {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := ln.Addr().String()
+		ln.Close() // nothing listens here any more
+		return newApp(t.TempDir(), "http://"+addr+"/rpc", "secret")
+	}
+	hanging := func(t *testing.T) *App {
+		release := make(chan struct{})
+		bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		}))
+		t.Cleanup(func() { close(release); bridge.Close() })
+		app := newApp(t.TempDir(), bridge.URL, "secret")
+		app.httpClient = &http.Client{Timeout: 150 * time.Millisecond}
+		return app
+	}
+	dropping := func(t *testing.T) *App {
+		bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.ReadAll(r.Body)
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err == nil {
+				conn.Close() // read the request, then hang up without answering
+			}
+		}))
+		t.Cleanup(bridge.Close)
+		return newApp(t.TempDir(), bridge.URL, "secret")
+	}
+	garbled := func(t *testing.T) *App {
+		bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("<html>not json"))
+		}))
+		t.Cleanup(bridge.Close)
+		return newApp(t.TempDir(), bridge.URL, "secret")
+	}
+
+	cases := []struct {
+		name    string
+		app     func(*testing.T) *App
+		outcome string
+		code    string
+	}{
+		{"connection refused", refused, outcomeNotSent, "bridge_unreachable"},
+		{"timeout", hanging, outcomeUnknown, "bridge_timeout"},
+		{"connection dropped", dropping, outcomeUnknown, "bridge_interrupted"},
+		{"unreadable answer", garbled, outcomeUnknown, "bridge_bad_response"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			text, isError := callTool(t, tc.app(t), context.Background(), "phone_click", map[string]any{"text": "OK"})
+			m := decode(t, text)
+			if !isError {
+				t.Error("a transport failure must be a tool error")
+			}
+			if m["outcome"] != tc.outcome || m["error_code"] != tc.code {
+				t.Errorf("got outcome=%v error_code=%v, want %s / %s\n%s", m["outcome"], m["error_code"], tc.outcome, tc.code, text)
+			}
+			if hint, _ := m["hint"].(string); hint == "" {
+				t.Error("a transport failure should say what to do next")
+			}
+		})
+	}
+
+	t.Run("request cancelled", func(t *testing.T) {
+		app := hanging(t)
+		app.httpClient = &http.Client{Timeout: 5 * time.Second}
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(100*time.Millisecond, cancel)
+		text, _ := callTool(t, app, ctx, "phone_type", map[string]any{"text": "hi"})
+		m := decode(t, text)
+		if m["outcome"] != outcomeUnknown || m["error_code"] != "request_cancelled" {
+			t.Errorf("got outcome=%v error_code=%v, want unknown / request_cancelled", m["outcome"], m["error_code"])
+		}
+	})
+
+	t.Run("read-only tool has no outcome", func(t *testing.T) {
+		text, isError := callTool(t, refused(t), context.Background(), "phone_get_tree", nil)
+		m := decode(t, text)
+		if !isError || m["error_code"] != "bridge_unreachable" {
+			t.Errorf("got isError=%v error_code=%v", isError, m["error_code"])
+		}
+		if _, has := m["outcome"]; has {
+			t.Errorf("a read-only tool delivers nothing, so it has no outcome: %s", text)
+		}
+	})
+}
+
+func TestBridgeRefusalIsNotSent(t *testing.T) {
+	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"ok":false,"error":"unauthorized"}`))
+	}))
+	defer bridge.Close()
+	app := newApp(t.TempDir(), bridge.URL, "wrong-secret")
+
+	text, isError := callTool(t, app, context.Background(), "phone_scroll", nil)
+	m := decode(t, text)
+	if !isError || m["outcome"] != outcomeNotSent || m["error_code"] != "bridge_error" {
+		t.Fatalf("got isError=%v %s", isError, text)
+	}
+}
+
+func TestBridgeGetsDeadlineInsideHTTPTimeout(t *testing.T) {
+	var seen bridgeRequest
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		seen = req
+		return map[string]any{}
+	})
+	callTool(t, app, context.Background(), "phone_scroll", map[string]any{"until_text": "About phone"})
+
+	if seen.DeadlineMs != phoneBudgetMs {
+		t.Errorf("deadline_ms = %d, want %d", seen.DeadlineMs, phoneBudgetMs)
+	}
+	if seen.Params["until_text"] != "About phone" {
+		t.Errorf("arguments were not forwarded: %v", seen.Params)
+	}
+	want := time.Duration(phoneBudgetMs+5000) * time.Millisecond
+	if app.httpClient.Timeout != want {
+		t.Errorf("HTTP timeout = %v, want %v (5s past the phone's budget)", app.httpClient.Timeout, want)
+	}
+}
+
+func TestResultsAreCompactAndVerdictFirst(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		return map[string]any{
+			"value":         "naïve ☕ <b>&</b>",
+			"value_matches": true,
+			"outcome":       "sent",
+			"method":        "set_text",
+			"nested":        map[string]any{"a": []int{1, 2}},
+		}
+	})
+	text, isError := callTool(t, app, context.Background(), "phone_type", map[string]any{"text": "x"})
+	if isError {
+		t.Error("a sent result is not an error")
+	}
+	if strings.ContainsAny(text, "\n\t") || strings.Contains(text, ": ") || strings.Contains(text, ", ") {
+		t.Errorf("result is not compact: %q", text)
+	}
+	if !strings.HasPrefix(text, `{"outcome":"sent",`) {
+		t.Errorf("outcome should come first: %s", text)
+	}
+	if !strings.Contains(text, "naïve ☕ <b>&</b>") {
+		t.Errorf("text should not be escaped: %s", text)
+	}
+	if m := decode(t, text); m["method"] != "set_text" {
+		t.Errorf("fields were lost: %s", text)
+	}
+}
+
+func screenFixture(format string) map[string]any {
+	sc := map[string]any{
+		"format":      format,
+		"package":     "com.android.settings",
+		"screen_on":   true,
+		"is_locked":   false,
+		"ime_visible": false,
+		"truncated":   false,
+		"node_count":  2,
+		"windows": []any{
+			map[string]any{"type": "app", "package": "com.android.settings", "title": "Settings", "bounds": []int{0, 0, 1080, 2400}, "active": true},
+			map[string]any{"type": "system", "package": "com.android.systemui", "bounds": []int{0, 0, 1080, 90}},
+		},
+	}
+	if format == "json" {
+		sc["nodes"] = []any{map[string]any{"id": 7001, "cls": "TextView", "text": "Wi-Fi", "bounds": []int{0, 300, 1080, 450}}}
+	} else {
+		sc["tree"] = "[7001] LinearLayout \"Wi-Fi | Home\" click [0,300,1080,450]\n[7002] RecyclerView #list scroll [0,200,1080,2400]"
+	}
+	return sc
+}
+
+func TestCompactScreenIsLinePerNode(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		if req.Action == "get_tree" {
+			return map[string]any{"screen": screenFixture("compact")}
+		}
+		return map[string]any{"outcome": "sent", "window_changed": true, "app_changed": false, "screen": screenFixture("compact")}
+	})
+
+	tree, _ := callTool(t, app, context.Background(), "phone_get_tree", nil)
+	lines := strings.Split(tree, "\n")
+	want := []string{
+		"screen: package=com.android.settings screen_on=true is_locked=false ime_visible=false truncated=false nodes=2",
+		`windows: app com.android.settings "Settings" [0,0,1080,2400] active | system com.android.systemui [0,0,1080,90]`,
+		`[7001] LinearLayout "Wi-Fi | Home" click [0,300,1080,450]`,
+		"[7002] RecyclerView #list scroll [0,200,1080,2400]",
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("got %d lines, want %d:\n%s", len(lines), len(want), tree)
+	}
+	for i := range want {
+		if lines[i] != want[i] {
+			t.Errorf("line %d:\n got %s\nwant %s", i, lines[i], want[i])
+		}
+	}
+
+	// An input tool leads with its verdict, then the same screen block.
+	click, _ := callTool(t, app, context.Background(), "phone_click", map[string]any{"text": "Wi-Fi"})
+	clickLines := strings.Split(click, "\n")
+	if clickLines[0] != `{"outcome":"sent","app_changed":false,"window_changed":true}` {
+		t.Errorf("verdict line = %s", clickLines[0])
+	}
+	if strings.Join(clickLines[1:], "\n") != tree {
+		t.Errorf("screen block differs from phone_get_tree:\n%s", click)
+	}
+}
+
+func TestJSONScreenStaysJSON(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		return map[string]any{"screen": screenFixture("json")}
+	})
+	text, _ := callTool(t, app, context.Background(), "phone_get_tree", map[string]any{"format": "json"})
+	if strings.Contains(text, "\n") {
+		t.Errorf("JSON tree should be one compact line: %q", text)
+	}
+	screen, _ := decode(t, text)["screen"].(map[string]any)
+	nodes, _ := screen["nodes"].([]any)
+	if len(nodes) != 1 || nodes[0].(map[string]any)["id"] != float64(7001) {
+		t.Fatalf("nodes were not passed through: %s", text)
+	}
+}
+
+func TestStructuredRejectionIsErrorWithHint(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		return map[string]any{
+			"outcome":    "not_sent",
+			"error_code": "ambiguous_selector",
+			"error":      "2 targets match; refusing to guess.",
+			"candidates": []any{
+				map[string]any{"node_id": 8003, "text": "OK"},
+				map[string]any{"node_id": 8009, "text": "OK"},
+			},
+			"screen": screenFixture("compact"),
+		}
+	})
+	text, isError := callTool(t, app, context.Background(), "phone_click", map[string]any{"text": "OK"})
+	if !isError {
+		t.Error("a rejection must be a tool error")
+	}
+	head, screen, _ := strings.Cut(text, "\n")
+	m := decode(t, head)
+	if m["outcome"] != outcomeNotSent || m["error_code"] != "ambiguous_selector" {
+		t.Errorf("verdict lost: %s", head)
+	}
+	if hint, _ := m["hint"].(string); !strings.Contains(hint, "candidates") {
+		t.Errorf("hint should point at the candidates, got %q", hint)
+	}
+	if c, _ := m["candidates"].([]any); len(c) != 2 {
+		t.Errorf("candidates lost: %s", head)
+	}
+	if !strings.HasPrefix(screen, "screen: package=com.android.settings") {
+		t.Errorf("fresh screen should follow the verdict:\n%s", text)
+	}
+
+	// An unknown outcome always tells the agent to look before retrying.
+	unknown := newBridgeApp(t, func(req bridgeRequest) any {
+		return map[string]any{"outcome": "unknown", "error_code": "gesture_cancelled", "error": "cancelled"}
+	})
+	text, _ = callTool(t, unknown, context.Background(), "phone_scroll", nil)
+	if hint, _ := decode(t, text)["hint"].(string); hint != unknownHint {
+		t.Errorf("unknown outcome hint = %q", hint)
+	}
+}
+
+func TestScreenshotKeepsImageAndCompactMeta(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		return map[string]any{
+			"mime_type": "image/jpeg", "base64": "QUJD",
+			"screen_width": 1080, "screen_height": 2400, "image_width": 540, "image_height": 1200,
+		}
+	})
+	resp := app.handleRPC(context.Background(), map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": "phone_screenshot"},
+	})
+	content := resp["result"].(map[string]any)["content"].([]map[string]any)
+	if len(content) != 2 || content[0]["type"] != "image" || content[0]["data"] != "QUJD" {
+		t.Fatalf("unexpected content: %v", content)
+	}
+	meta, _ := content[1]["text"].(string)
+	if strings.Contains(meta, "\n") || decode(t, meta)["screen_width"] != float64(1080) {
+		t.Errorf("meta should be compact JSON with the screen size: %q", meta)
+	}
+}
+
+func TestGuardRefusalsCarryHints(t *testing.T) {
+	for code, want := range map[string]string{
+		"blocked_app":  "Sensitive App Guard",
+		"protected_ui": "pairing code is never included",
+		"paused":       "Resume",
+	} {
+		app := newBridgeApp(t, func(req bridgeRequest) any {
+			return map[string]any{"outcome": "not_sent", "error_code": code, "error": "refused"}
+		})
+		for _, tool := range []string{"phone_get_tree", "phone_open_app"} {
+			text, isError := callTool(t, app, context.Background(), tool, map[string]any{"app": "com.x8bit.bitwarden"})
+			m := decode(t, text)
+			if !isError || m["outcome"] != outcomeNotSent || m["error_code"] != code {
+				t.Errorf("%s / %s: got isError=%v %s", tool, code, isError, text)
+			}
+			if hint, _ := m["hint"].(string); !strings.Contains(hint, want) {
+				t.Errorf("%s / %s: hint %q should mention %q", tool, code, hint, want)
+			}
+		}
+	}
+}
+
+// An input that lands in a protected app is still "sent", but the screen it
+// led to comes back hidden, with a note saying why.
+func TestBlockedScreenIsExplained(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		return map[string]any{
+			"outcome": "sent",
+			"screen": map[string]any{
+				"format": "compact", "package": "com.x8bit.bitwarden", "screen_on": true, "is_locked": false,
+				"ime_visible": false, "truncated": false, "node_count": 0, "error": "blocked_app", "tree": "",
+			},
+		}
+	})
+	text, isError := callTool(t, app, context.Background(), "phone_click", map[string]any{"text": "Bitwarden"})
+	if isError {
+		t.Errorf("the click itself was delivered: %s", text)
+	}
+	if !strings.Contains(text, "error=blocked_app") || !strings.Contains(text, "note: "+blockedScreenNote) {
+		t.Errorf("hidden screen is not explained:\n%s", text)
+	}
+}
+
+func TestServerVersion(t *testing.T) {
+	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
+	resp := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+	info := resp["result"].(map[string]any)["serverInfo"].(map[string]any)
+	if info["name"] != "droidpod" || info["version"] != "0.4.0" {
+		t.Errorf("serverInfo = %v, want droidpod 0.4.0", info)
+	}
+}

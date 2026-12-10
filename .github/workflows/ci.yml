@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tsfunnel/go.mod
+          cache-dependency-path: tsfunnel/go.sum
+
+      - name: Vet
+        working-directory: tsfunnel
+        run: go vet ./...
+
+      - name: Test
+        working-directory: tsfunnel
+        run: go test -v -race ./...
+
+      # CGO off and GOOS=android are both required: see AGENTS.md.
+      - name: Build libtsfunnel.so (android/arm64)
+        working-directory: tsfunnel
+        env:
+          CGO_ENABLED: "0"
+          GOOS: android
+          GOARCH: arm64
+        run: go build -trimpath -ldflags="-s -w" -o libtsfunnel.so .
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
+
+      - name: Build APK (debug-signed)
+        run: ./android-app/build.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: droidpod-apk
+          path: android-app/build/droidpod.apk
+          if-no-files-found: error
