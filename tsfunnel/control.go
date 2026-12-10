@@ -251,6 +251,11 @@ func (a *App) controlHandler() http.Handler {
 		rctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		rebound, err := a.net.applyUpdate(rctx, body.Ifaces, body.DefaultIface, online, strings.TrimSpace(body.Reason))
 		cancel()
+		if rebound {
+			if wd := a.watchdog.Load(); wd != nil {
+				wd.recheckSoon()
+			}
+		}
 		resp := map[string]any{
 			"ok":      err == nil,
 			"online":  online,

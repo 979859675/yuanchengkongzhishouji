@@ -20,6 +20,11 @@ const (
 	watchdogRestartAfter = 3 * time.Minute
 )
 
+// watchdogRecheckDelays are the extra status reads after a network rebind,
+// measured from the rebind, so a recovery shows up within seconds instead of
+// waiting for the next poll tick.
+var watchdogRecheckDelays = []time.Duration{3 * time.Second, 10 * time.Second}
+
 // tailscaleHealth summarizes the live tsnet node status for the Android app.
 type tailscaleHealth struct {
 	BackendState    string `json:"backend_state"`
@@ -56,6 +61,8 @@ type tsWatchdog struct {
 	lastLoggedAuthURL string
 	lastOfflineReason string
 	restarted         bool
+
+	recheck chan struct{}
 }
 
 func newTSWatchdog(
@@ -79,6 +86,16 @@ func newTSWatchdog(
 		onRestart:    onRestart,
 		rebindAfter:  watchdogRebindAfter,
 		restartAfter: watchdogRestartAfter,
+		recheck:      make(chan struct{}, 1),
+	}
+}
+
+// recheckSoon asks the poller to read Tailscale status again shortly. Called
+// after a network-driven rebind; it never blocks.
+func (w *tsWatchdog) recheckSoon() {
+	select {
+	case w.recheck <- struct{}{}:
+	default:
 	}
 }
 
@@ -309,12 +326,31 @@ func (w *tsWatchdog) run(ctx context.Context, lc *local.Client, pollInterval tim
 
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
+	recheckTimer := time.NewTimer(time.Hour)
+	recheckTimer.Stop()
+	defer recheckTimer.Stop()
+	step := -1 // index into watchdogRecheckDelays of the pending recheck
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 			w.pollOnce(ctx, lc)
+		case <-w.recheck:
+			step = 0
+			recheckTimer.Reset(watchdogRecheckDelays[0])
+		case <-recheckTimer.C:
+			w.pollOnce(ctx, lc)
+			if h := w.snapshot(); h != nil && h.Online {
+				step = -1
+				continue
+			}
+			if step >= 0 && step+1 < len(watchdogRecheckDelays) {
+				recheckTimer.Reset(watchdogRecheckDelays[step+1] - watchdogRecheckDelays[step])
+				step++
+			} else {
+				step = -1
+			}
 		}
 	}
 }

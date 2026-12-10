@@ -958,8 +958,8 @@ public class MainActivity extends Activity {
             statusActionBtn.setOnClickListener(v -> togglePause());
         }
 
-        // Home warning banner when a permission drops, power/data restrictions
-        // are active, Tailscale key expiry is close, or Android killed the app.
+        // Home warning banner when a permission drops, Tailscale key expiry is
+        // close, or Android killed the app.
         int missingLocal = (notifOk ? 0 : 1) + (accessOk ? 0 : 1) + (listenerOk ? 0 : 1) + (batteryOk ? 0 : 1);
         if (missingLocal > 0) {
             warningBanner.setVisibility(View.VISIBLE);
@@ -981,19 +981,6 @@ public class MainActivity extends Activity {
             setText(warningActionBtn, "Console");
             warningActionBtn.setOnClickListener(v ->
                     open(new Intent(Intent.ACTION_VIEW, Uri.parse(MACHINES_SETTINGS_URL)), null));
-        } else if (BridgeService.powerSaveMode) {
-            warningBanner.setVisibility(View.VISIBLE);
-            setText(warningText, "Battery Saver is on and may pause the Tailscale connection while idle.");
-            setText(warningActionBtn, "Settings");
-            warningActionBtn.setOnClickListener(v ->
-                    open(new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), new Intent(Settings.ACTION_SETTINGS)));
-        } else if (BridgeService.backgroundDataRestricted) {
-            warningBanner.setVisibility(View.VISIBLE);
-            setText(warningText, "Data Saver is restricting background data for DroidPod.");
-            setText(warningActionBtn, "Allow");
-            warningActionBtn.setOnClickListener(v -> open(
-                    new Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, packageUri()),
-                    new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri())));
         } else if (!BridgeService.recentBackgroundKillNotice.isEmpty()) {
             warningBanner.setVisibility(View.VISIBLE);
             setText(warningText, BridgeService.recentBackgroundKillNotice);

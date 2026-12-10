@@ -227,3 +227,22 @@ func TestControlStatusIncludesTailscaleHealth(t *testing.T) {
 		t.Errorf("unexpected tailscale health: %v", ts)
 	}
 }
+
+func TestWatchdogRecheckSoonNeverBlocks(t *testing.T) {
+	wd := newTSWatchdog(nil, nil, nil, nil, nil)
+	done := make(chan struct{})
+	go func() {
+		for i := 0; i < 5; i++ {
+			wd.recheckSoon()
+		}
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("recheckSoon blocked with no poller running")
+	}
+	if got := len(wd.recheck); got != 1 {
+		t.Fatalf("pending rechecks = %d, want 1 (coalesced)", got)
+	}
+}

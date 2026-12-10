@@ -638,7 +638,13 @@ public class BridgeService extends Service {
         refreshAlertNotification(ctx);
     }
 
-    /** Reads Android's current Battery Saver and Data Saver flags. */
+    /**
+     * Reads Android's current Battery Saver and Data Saver flags. They are
+     * reported in phone_status for reference only: a foreground service is
+     * exempt from Data Saver, and the battery optimization exemption also keeps
+     * Battery Saver's network restriction off DroidPod (verified on device), so
+     * neither one raises an alert. A missing battery exemption has its own.
+     */
     public static void refreshPowerAndDataState(Context ctx) {
         if (ctx == null) return;
         try {
@@ -1815,14 +1821,6 @@ public class BridgeService extends Service {
                 key = "battery_opt";
                 title = "Battery optimization is on";
                 body = "Set DroidPod battery usage to Unrestricted so Android does not stop it.";
-            } else if (setupDone && powerSaveMode) {
-                key = "power_save";
-                title = "Battery Saver may pause DroidPod";
-                body = "Android Battery Saver can interrupt the Tailscale connection while idle.";
-            } else if (setupDone && backgroundDataRestricted) {
-                key = "data_saver";
-                title = "Data Saver is restricting DroidPod";
-                body = "Allow unrestricted background data for DroidPod to stay reachable.";
             } else if (tsKeyExpiringSoon && tsKeyExpiryAt > 0L) {
                 int days = daysUntilKeyExpiry();
                 key = "key_expiring:" + days;
@@ -1901,14 +1899,6 @@ public class BridgeService extends Service {
         if (!batteryOptIgnored) {
             issues.put(issueJson("battery_optimization_active",
                     "Set DroidPod battery usage to Unrestricted under Settings > Apps > DroidPod > Battery so Android does not stop it in the background."));
-        }
-        if (powerSaveMode) {
-            issues.put(issueJson("power_save_mode_active",
-                    "Turn off Battery Saver on the phone so Android does not pause Tailscale while the screen is off."));
-        }
-        if (backgroundDataRestricted) {
-            issues.put(issueJson("background_data_restricted",
-                    "Allow unrestricted data usage for DroidPod under Settings > Apps > DroidPod > Mobile data & Wi-Fi."));
         }
         if (tsKeyExpired) {
             issues.put(issueJson("tailscale_key_expired",
