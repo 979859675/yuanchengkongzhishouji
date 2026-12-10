@@ -42,8 +42,8 @@ func TestControlRequiresLocalSecret(t *testing.T) {
 
 	for _, secret := range []string{"", "wrong", "secre", "secretx"} {
 		for _, call := range [][2]string{
-			{"GET", "/control/status"}, {"POST", "/control/revoke_all"}, {"POST", "/control/pause"},
-			{"POST", "/control/webhook"},
+			{"GET", "/control/status"}, {"POST", "/control/revoke"}, {"POST", "/control/revoke_all"},
+			{"POST", "/control/pause"}, {"POST", "/control/webhook"}, {"POST", "/control/network"},
 		} {
 			status, out := control(t, ctl, secret, call[0], call[1], `{"paused":true,"url":"http://hooks.example/","event":"test"}`)
 			if status != http.StatusUnauthorized || out["ok"] != false {
@@ -67,7 +67,7 @@ func TestControlRequiresLocalSecret(t *testing.T) {
 
 func TestControlIsNotReachableThroughTheFunnel(t *testing.T) {
 	_, _, srv := newTestApp(t)
-	for _, path := range []string{"/control/status", "/control/revoke_all", "/control/pause", "/control/webhook"} {
+	for _, path := range []string{"/control/status", "/control/revoke", "/control/revoke_all", "/control/pause", "/control/webhook", "/control/network"} {
 		req, _ := http.NewRequest("POST", srv.URL+path, strings.NewReader(`{"paused":true,"url":"http://hooks.example/","event":"test"}`))
 		req.Header.Set("X-Local-Secret", "secret")
 		resp, err := http.DefaultClient.Do(req)
@@ -200,6 +200,100 @@ func TestRevokeAllCutsOffEveryToken(t *testing.T) {
 	access, _ := issueToken(t, srv, again)
 	if status, _ := postMCP(t, srv, access); status != http.StatusOK {
 		t.Errorf("/mcp with a token issued after revoke: status %d, want 200", status)
+	}
+}
+
+func TestRevokeSingleClientLeavesOthersIntact(t *testing.T) {
+	dir := t.TempDir()
+	app := newApp(dir, "http://127.0.0.1:1/rpc", "secret")
+	app.pairingCode = func() (string, error) { return testCode, nil }
+	srv := httptest.NewServer(app)
+	defer srv.Close()
+	ctl := newControlServer(t, app)
+
+	first := registerClient(t, srv, testRedirect)
+	second := registerClient(t, srv, testRedirect)
+	access1, refresh1 := issueToken(t, srv, first)
+	access2, refresh2 := issueToken(t, srv, second)
+	pending1 := approve(t, srv, first)
+
+	// Bad / missing client_id rejected cleanly.
+	if status, _ := control(t, ctl, "secret", "POST", "/control/revoke", `{}`); status != http.StatusBadRequest {
+		t.Fatalf("empty client_id: status %d, want 400", status)
+	}
+	if status, _ := control(t, ctl, "secret", "POST", "/control/revoke", `{"client_id":"client_missing"}`); status != http.StatusNotFound {
+		t.Fatalf("unknown client_id: status %d, want 404", status)
+	}
+
+	// Give first an active screen lease so we can verify revoking it frees the screen.
+	rel, _, conflict := app.lease.acquire(rpcCaller{ClientID: first, ClientName: "First"}, "phone_click", screenControl)
+	if conflict != nil {
+		t.Fatalf("acquire for first: %+v", conflict)
+	}
+	rel()
+	if app.lease.snapshot("") == nil {
+		t.Fatal("expected active lease for first")
+	}
+
+	status, out := control(t, ctl, "secret", "POST", "/control/revoke", `{"client_id":"`+first+`"}`)
+	if status != http.StatusOK || out["ok"] != true || out["client_id"] != first || out["revoked_tokens"] != float64(1) {
+		t.Fatalf("revoke first: status %d body %v", status, out)
+	}
+	if snap := app.lease.snapshot(""); snap != nil {
+		t.Errorf("revoked client's lease was not cleared: %+v", snap)
+	}
+
+	// First is completely cut off (access, refresh, pending auth code, re-authorize).
+	if status, _ := postMCP(t, srv, access1); status != http.StatusUnauthorized {
+		t.Errorf("first /mcp after revoke: status %d, want 401", status)
+	}
+	if code, _ := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh1}}); code != http.StatusBadRequest {
+		t.Errorf("first refresh after revoke: status %d, want 400", code)
+	}
+	if code, _ := exchange(t, srv, url.Values{
+		"grant_type": {"authorization_code"}, "code": {pending1}, "code_verifier": {testVerifier}, "client_id": {first},
+	}); code != http.StatusBadRequest {
+		t.Errorf("first pending code after revoke: status %d, want 400", code)
+	}
+	if resp, _ := postAuthorize(t, srv, authorizeForm(first, testCode)); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("first re-authorize after revoke: status %d, want 400", resp.StatusCode)
+	}
+
+	// Second remains intact in memory, status, and across restart.
+	if status, _ := postMCP(t, srv, access2); status != http.StatusOK {
+		t.Errorf("second /mcp after revoking first: status %d, want 200", status)
+	}
+	if code, _ := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh2}}); code != http.StatusOK {
+		t.Errorf("second refresh after revoking first: status %d, want 200", code)
+	}
+	_, st := control(t, ctl, "secret", "GET", "/control/status", "")
+	if st["client_count"] != float64(1) {
+		t.Errorf("client_count after revoking first = %v, want 1", st["client_count"])
+	}
+
+	// Revoking a third client must not clear second's active screen lease.
+	third := registerClient(t, srv, testRedirect)
+	issueToken(t, srv, third)
+	rel2, _, conflict := app.lease.acquire(rpcCaller{ClientID: second, ClientName: "Second"}, "phone_click", screenControl)
+	if conflict != nil {
+		t.Fatalf("acquire for second: %+v", conflict)
+	}
+	rel2()
+	if status, _ := control(t, ctl, "secret", "POST", "/control/revoke", `{"client_id":"`+third+`"}`); status != http.StatusOK {
+		t.Fatalf("revoke third: status %d, want 200", status)
+	}
+	if snap := app.lease.snapshot(second); snap == nil || snap.Mine == nil || !*snap.Mine {
+		t.Errorf("revoking third disturbed second's lease: %+v", snap)
+	}
+
+	// Persisted on disk across restart.
+	restarted := httptest.NewServer(newApp(dir, "http://127.0.0.1:1/rpc", "secret"))
+	defer restarted.Close()
+	if status, _ := postMCP(t, restarted, access1); status != http.StatusUnauthorized {
+		t.Errorf("first /mcp after restart: status %d, want 401", status)
+	}
+	if status, _ := postMCP(t, restarted, access2); status != http.StatusOK {
+		t.Errorf("second /mcp after restart: status %d, want 200", status)
 	}
 }
 

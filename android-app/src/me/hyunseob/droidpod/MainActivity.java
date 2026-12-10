@@ -44,7 +44,12 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class MainActivity extends Activity {
     // Palette tokens shared with tsfunnel/authorize.go (Canon utility standard).
@@ -83,9 +88,10 @@ public class MainActivity extends Activity {
     private static final int MAX_CONTENT_DP = 600;
 
     private static final int REQ_NOTIFICATIONS = 1001;
-    private static final String KEY_SETUP_COMPLETED = "setup_completed_once";
     /** Where MagicDNS and HTTPS certificates are switched on; also the fallback when control gave no Funnel link. */
     private static final String DNS_SETTINGS_URL = "https://login.tailscale.com/admin/dns";
+    /** Where node key expiry can be disabled in the Tailscale admin console. */
+    private static final String MACHINES_SETTINGS_URL = "https://login.tailscale.com/admin/machines";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int refreshTick;
@@ -130,6 +136,7 @@ public class MainActivity extends Activity {
     private Button statusActionBtn;
     private LinearLayout warningBanner;
     private TextView warningText;
+    private Button warningActionBtn;
     private TextView codeText;
     private TextView copyCodeLink;
     private TextView regenCodeLink;
@@ -138,7 +145,11 @@ public class MainActivity extends Activity {
     private TextView shareUrlLink;
     private TextView clientsText;
     private Button revokeButton;
+    private LinearLayout clientsListBox;
+    private String lastClientsSignature = "";
+    private final Set<String> revokingClientIds = new HashSet<>();
     private Switch guardSwitch;
+    private Switch overlaySwitch;
 
     // Settings views
     private TextView modeFunnelSeg;
@@ -441,15 +452,15 @@ public class MainActivity extends Activity {
 
         warningText = text("", 13, AMBER_TEXT, true);
         warningText.setLineSpacing(dp(2), 1f);
-        Button fixBtn = button("Fix", false);
-        fixBtn.setOnClickListener(v -> {
+        warningActionBtn = button("Fix", false);
+        warningActionBtn.setOnClickListener(v -> {
             checksExpanded = true;
             selectTab(TAB_SETTINGS);
         });
         warningBanner.addView(warningText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams flp = wrap();
         flp.leftMargin = dp(10);
-        warningBanner.addView(fixBtn, flp);
+        warningBanner.addView(warningActionBtn, flp);
         container.addView(warningBanner, topMargin(12));
 
         // 3) Connect Card (Pairing Code + MCP URL)
@@ -521,6 +532,16 @@ public class MainActivity extends Activity {
         revokeButton.setOnClickListener(v -> confirmRevokeAll());
         accessCard.addView(settingRow("Connected clients", clientsText, revokeButton), topMargin(14));
 
+        clientsListBox = new LinearLayout(this);
+        clientsListBox.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable clBg = new GradientDrawable();
+        clBg.setCornerRadius(dp(10));
+        clBg.setColor(BG);
+        clBg.setStroke(dp(1), STROKE);
+        clientsListBox.setBackground(clBg);
+        clientsListBox.setVisibility(View.GONE);
+        accessCard.addView(clientsListBox, topMargin(12));
+
         addDivider(accessCard, 14);
 
         TextView guardDesc = text("Blocks banking, 2FA authenticators, password managers, and wallets",
@@ -539,6 +560,25 @@ public class MainActivity extends Activity {
         });
         guardSwitch.setContentDescription("Protect sensitive apps");
         accessCard.addView(settingRow("Protect sensitive apps", guardDesc, guardSwitch), topMargin(14));
+
+        addDivider(accessCard, 14);
+
+        TextView overlayDesc = text("Shows a glowing screen border, a status label, and a cursor that glides to "
+                        + "each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor.",
+                12, TEXT_DIM, false);
+        overlayDesc.setLineSpacing(dp(2), 1f);
+        overlaySwitch = new Switch(this);
+        overlaySwitch.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
+        overlaySwitch.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
+        overlaySwitch.setMinHeight(dp(48));
+        overlaySwitch.setChecked(BridgeService.showOverlayEnabled(this));
+        overlaySwitch.setOnCheckedChangeListener((v, on) -> {
+            BridgeService.setShowOverlay(this, on);
+            Toast.makeText(this, on ? "Control indicator enabled."
+                    : "Control indicator hidden.", Toast.LENGTH_SHORT).show();
+        });
+        overlaySwitch.setContentDescription("Control indicator");
+        accessCard.addView(settingRow("Control indicator", overlayDesc, overlaySwitch), topMargin(14));
 
         container.addView(accessCard, topMargin(14));
         return container;
@@ -728,6 +768,7 @@ public class MainActivity extends Activity {
         boolean listenerOk = NotificationBridgeService.instance != null;
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         boolean batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        BridgeService.refreshPowerAndDataState(this);
 
         boolean[] flags = {notifOk, accessOk, listenerOk, batteryOk, live};
         int done = 0;
@@ -738,15 +779,15 @@ public class MainActivity extends Activity {
         }
 
         SharedPreferences sp = getSharedPreferences(BridgeService.PREFS, MODE_PRIVATE);
-        boolean setupCompletedOnce = sp.getBoolean(KEY_SETUP_COMPLETED, false);
+        boolean setupCompletedOnce = sp.getBoolean(BridgeService.KEY_SETUP_COMPLETED, false);
         if (done == 5 && !setupCompletedOnce) {
-            sp.edit().putBoolean(KEY_SETUP_COMPLETED, true).apply();
+            sp.edit().putBoolean(BridgeService.KEY_SETUP_COMPLETED, true).apply();
             setupCompletedOnce = true;
             manualSetupStep = -1;
         }
         // If already live on an upgraded install, treat setup as completed once.
         if (live && !setupCompletedOnce) {
-            sp.edit().putBoolean(KEY_SETUP_COMPLETED, true).apply();
+            sp.edit().putBoolean(BridgeService.KEY_SETUP_COMPLETED, true).apply();
             setupCompletedOnce = true;
         }
 
@@ -855,6 +896,15 @@ public class MainActivity extends Activity {
             setText(statusActionBtn, "Resume");
             styleButton(statusActionBtn, true);
             statusActionBtn.setOnClickListener(v -> togglePause());
+        } else if (live && !BridgeService.tsOnline) {
+            styleBanner(AMBER_SURFACE, AMBER_STROKE);
+            showStatusIndicator(true, AMBER_TEXT);
+            statusTitle.setTextColor(AMBER_TEXT);
+            setText(statusTitle, "Reconnecting…");
+            setText(statusDetail, "Tailscale connection interrupted. Reconnecting automatically.");
+            setText(statusActionBtn, "Pause");
+            styleButton(statusActionBtn, false);
+            statusActionBtn.setOnClickListener(v -> togglePause());
         } else if (live) {
             styleBanner(GREEN_SURFACE, GREEN_STROKE);
             showStatusIndicator(false, GREEN_TEXT);
@@ -870,8 +920,10 @@ public class MainActivity extends Activity {
             styleBanner(AMBER_SURFACE, AMBER_STROKE);
             showStatusIndicator(false, AMBER_TEXT);
             statusTitle.setTextColor(AMBER_TEXT);
-            setText(statusTitle, "Tailscale login required");
-            setText(statusDetail, "Sign in to connect this device to your tailnet.");
+            setText(statusTitle, BridgeService.tsKeyExpired ? "Tailscale key expired" : "Tailscale login required");
+            setText(statusDetail, BridgeService.tsKeyExpired
+                    ? "Sign in again and disable key expiry in the Tailscale admin console."
+                    : "Sign in to connect this device to your tailnet.");
             setText(statusActionBtn, "Sign In");
             styleButton(statusActionBtn, true);
             statusActionBtn.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)), null));
@@ -906,7 +958,8 @@ public class MainActivity extends Activity {
             statusActionBtn.setOnClickListener(v -> togglePause());
         }
 
-        // Home warning banner when any local permission drops after initial setup
+        // Home warning banner when a permission drops, power/data restrictions
+        // are active, Tailscale key expiry is close, or Android killed the app.
         int missingLocal = (notifOk ? 0 : 1) + (accessOk ? 0 : 1) + (listenerOk ? 0 : 1) + (batteryOk ? 0 : 1);
         if (missingLocal > 0) {
             warningBanner.setVisibility(View.VISIBLE);
@@ -915,6 +968,40 @@ public class MainActivity extends Activity {
                     : !notifOk ? "Notifications are disabled."
                     : "Battery optimization is restricting background use.";
             setText(warningText, missingLabel);
+            setText(warningActionBtn, "Fix");
+            warningActionBtn.setOnClickListener(v -> {
+                checksExpanded = true;
+                selectTab(TAB_SETTINGS);
+            });
+        } else if (!BridgeService.tsKeyExpired && BridgeService.tsKeyExpiringSoon && BridgeService.tsKeyExpiryAt > 0L) {
+            int days = BridgeService.daysUntilKeyExpiry();
+            warningBanner.setVisibility(View.VISIBLE);
+            setText(warningText, (days <= 1 ? "Tailscale key expires within 24 hours." : "Tailscale key expires in " + days + " days.")
+                    + " Disable key expiry in the admin console.");
+            setText(warningActionBtn, "Console");
+            warningActionBtn.setOnClickListener(v ->
+                    open(new Intent(Intent.ACTION_VIEW, Uri.parse(MACHINES_SETTINGS_URL)), null));
+        } else if (BridgeService.powerSaveMode) {
+            warningBanner.setVisibility(View.VISIBLE);
+            setText(warningText, "Battery Saver is on and may pause the Tailscale connection while idle.");
+            setText(warningActionBtn, "Settings");
+            warningActionBtn.setOnClickListener(v ->
+                    open(new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), new Intent(Settings.ACTION_SETTINGS)));
+        } else if (BridgeService.backgroundDataRestricted) {
+            warningBanner.setVisibility(View.VISIBLE);
+            setText(warningText, "Data Saver is restricting background data for DroidPod.");
+            setText(warningActionBtn, "Allow");
+            warningActionBtn.setOnClickListener(v -> open(
+                    new Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, packageUri()),
+                    new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri())));
+        } else if (!BridgeService.recentBackgroundKillNotice.isEmpty()) {
+            warningBanner.setVisibility(View.VISIBLE);
+            setText(warningText, BridgeService.recentBackgroundKillNotice);
+            setText(warningActionBtn, "Dismiss");
+            warningActionBtn.setOnClickListener(v -> {
+                BridgeService.dismissBackgroundKillNotice(this);
+                updateUi();
+            });
         } else {
             warningBanner.setVisibility(View.GONE);
         }
@@ -930,11 +1017,23 @@ public class MainActivity extends Activity {
         setEnabled(copyUrlLink, hasUrl);
         setEnabled(shareUrlLink, hasUrl);
 
-        setText(clientsText, clients < 0 ? "Checking…"
-                : clients + " connected" + (names.isEmpty() ? "" : " · " + names));
+        List<BridgeService.ConnectedClient> clientList = BridgeService.connectedClients;
+        if (clients < 0) {
+            setText(clientsText, "Checking…");
+        } else if (clients == 0) {
+            setText(clientsText, "None paired yet");
+        } else if (!clientList.isEmpty()) {
+            setText(clientsText, clients + " connected");
+        } else {
+            setText(clientsText, clients + " connected" + (names.isEmpty() ? "" : " · " + names));
+        }
         setEnabled(revokeButton, clients > 0);
+        renderClientsList(clientList);
         if (guardSwitch.isChecked() != BridgeService.sensitiveGuardEnabled(this)) {
             guardSwitch.setChecked(BridgeService.sensitiveGuardEnabled(this));
+        }
+        if (overlaySwitch.isChecked() != BridgeService.showOverlayEnabled(this)) {
+            overlaySwitch.setChecked(BridgeService.showOverlayEnabled(this));
         }
 
         // ---- Settings views
@@ -1062,6 +1161,115 @@ public class MainActivity extends Activity {
         updateUi();
         Toast.makeText(this, pause ? "Paused. Remote access is off."
                 : "Resumed. Connected clients can reach this phone again.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void renderClientsList(List<BridgeService.ConnectedClient> clients) {
+        if (clients == null || clients.isEmpty()) {
+            clientsListBox.setVisibility(View.GONE);
+            if (!lastClientsSignature.isEmpty()) {
+                clientsListBox.removeAllViews();
+                lastClientsSignature = "";
+            }
+            return;
+        }
+        clientsListBox.setVisibility(View.VISIBLE);
+        StringBuilder sig = new StringBuilder();
+        for (BridgeService.ConnectedClient c : clients) {
+            sig.append(c.clientId).append('|').append(c.clientName).append('|').append(c.createdAt)
+                    .append('|').append(revokingClientIds.contains(c.clientId) ? '1' : '0').append('\n');
+        }
+        String nextSig = sig.toString();
+        if (nextSig.equals(lastClientsSignature)) return;
+        lastClientsSignature = nextSig;
+
+        clientsListBox.removeAllViews();
+        for (int i = 0; i < clients.size(); i++) {
+            if (i > 0) {
+                View sep = new View(this);
+                sep.setBackgroundColor(STROKE);
+                clientsListBox.addView(sep, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+            }
+            BridgeService.ConnectedClient c = clients.get(i);
+            clientsListBox.addView(buildClientRow(c));
+        }
+    }
+
+    private View buildClientRow(BridgeService.ConnectedClient c) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(8), dp(10), dp(8));
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        TextView nameView = text(c.clientName, 14, TEXT, true);
+        nameView.setSingleLine(true);
+        nameView.setEllipsize(TextUtils.TruncateAt.END);
+        col.addView(nameView);
+
+        String sub = formatClientMeta(c);
+        TextView metaView = text(sub, 12, TEXT_DIM, false);
+        metaView.setSingleLine(true);
+        metaView.setEllipsize(TextUtils.TruncateAt.END);
+        col.addView(metaView, topMargin(2));
+
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        boolean revoking = revokingClientIds.contains(c.clientId);
+        TextView revokeLink = inlineAction(revoking ? "Revoking…" : "Revoke", RED, true);
+        setEnabled(revokeLink, !revoking);
+        revokeLink.setContentDescription("Revoke " + c.clientName);
+        revokeLink.setOnClickListener(v -> confirmRevokeClient(c));
+        LinearLayout.LayoutParams rlp = wrap();
+        rlp.leftMargin = dp(8);
+        row.addView(revokeLink, rlp);
+        return row;
+    }
+
+    private static String formatClientMeta(BridgeService.ConnectedClient c) {
+        String id = shortClientId(c.clientId);
+        if (c.createdAt <= 0L) return id;
+        String date = new SimpleDateFormat("MMM d, HH:mm", Locale.US).format(new Date(c.createdAt * 1000L));
+        return "Paired " + date + " · " + id;
+    }
+
+    private static String shortClientId(String id) {
+        if (id == null) return "";
+        return id.length() > 14 ? id.substring(0, 14) + "…" : id;
+    }
+
+    private void confirmRevokeClient(BridgeService.ConnectedClient c) {
+        new AlertDialog.Builder(this)
+                .setTitle("Revoke " + c.clientName + "?")
+                .setMessage("This client loses access right away. "
+                        + "To connect again, it has to be approved with the pairing code.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Revoke", (dialog, which) -> revokeClient(c))
+                .show();
+    }
+
+    private void revokeClient(BridgeService.ConnectedClient c) {
+        if (!revokingClientIds.add(c.clientId)) return;
+        updateUi();
+        new Thread(() -> {
+            String message;
+            try {
+                boolean revoked = BridgeService.revokeClient(c.clientId);
+                message = revoked ? "Revoked " + c.clientName + "."
+                        : c.clientName + " was already revoked.";
+            } catch (Exception e) {
+                message = "Could not reach the server. Nothing was revoked; try again in a moment.";
+            }
+            final String toast = message;
+            runOnUiThread(() -> {
+                revokingClientIds.remove(c.clientId);
+                Toast.makeText(this, toast, Toast.LENGTH_LONG).show();
+                BridgeService.pollControl(this);
+                updateUi();
+            });
+        }, "droidpod-revoke-one").start();
     }
 
     private void confirmRevokeAll() {
@@ -1210,6 +1418,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (!BridgeService.serviceRunning) BridgeService.ensureStarted(this);
+        BridgeService.refreshPowerAndDataState(this);
+        BridgeService.refreshAlertNotification(this);
         handler.post(refresher);
     }
 

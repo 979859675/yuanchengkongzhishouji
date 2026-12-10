@@ -1,0 +1,355 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"strings"
+	"sync"
+	"time"
+
+	"tailscale.com/client/local"
+	"tailscale.com/ipn"
+	"tailscale.com/ipn/ipnstate"
+)
+
+const (
+	keyExpiryWarnWindow  = 14 * 24 * time.Hour
+	watchdogPollInterval = 30 * time.Second
+	watchdogRebindAfter  = 60 * time.Second
+	watchdogRestartAfter = 3 * time.Minute
+)
+
+// tailscaleHealth summarizes the live tsnet node status for the Android app.
+type tailscaleHealth struct {
+	BackendState    string `json:"backend_state"`
+	Online          bool   `json:"online"`
+	Relay           string `json:"relay,omitempty"`
+	KeyExpired      bool   `json:"key_expired"`
+	KeyExpiryAt     int64  `json:"key_expiry_at,omitempty"`
+	KeyExpiringSoon bool   `json:"key_expiring_soon,omitempty"`
+	AuthURL         string `json:"auth_url,omitempty"`
+	UnhealthySince  int64  `json:"unhealthy_since,omitempty"`
+}
+
+// tsWatchdog tracks Tailscale node health after tsnet.Up, surfaces runtime
+// key expiry / NeedsLogin transitions to the Android app, and triggers a
+// rebind (then a clean process restart) if the node stays stuck offline while
+// the phone's network is up.
+type tsWatchdog struct {
+	mu sync.Mutex
+
+	now          func() time.Time
+	hostOnline   func() bool
+	rebind       func(context.Context, string) (bool, error)
+	startLogin   func(context.Context) error
+	onRestart    func(reason string)
+	rebindAfter  time.Duration
+	restartAfter time.Duration
+
+	health            tailscaleHealth
+	hasSnapshot       bool
+	wasOnline         bool
+	unhealthySince    time.Time
+	reboundForOutage  bool
+	loginRequested    bool
+	lastLoggedAuthURL string
+	lastOfflineReason string
+	restarted         bool
+}
+
+func newTSWatchdog(
+	now func() time.Time,
+	hostOnline func() bool,
+	rebind func(context.Context, string) (bool, error),
+	startLogin func(context.Context) error,
+	onRestart func(reason string),
+) *tsWatchdog {
+	if now == nil {
+		now = time.Now
+	}
+	if hostOnline == nil {
+		hostOnline = func() bool { return true }
+	}
+	return &tsWatchdog{
+		now:          now,
+		hostOnline:   hostOnline,
+		rebind:       rebind,
+		startLogin:   startLogin,
+		onRestart:    onRestart,
+		rebindAfter:  watchdogRebindAfter,
+		restartAfter: watchdogRestartAfter,
+	}
+}
+
+func (w *tsWatchdog) snapshot() *tailscaleHealth {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.hasSnapshot {
+		return nil
+	}
+	cp := w.health
+	return &cp
+}
+
+// observeNotify handles asynchronous IPN bus events (notably BrowseToURL when
+// a node key expires at runtime and StartLoginInteractive issues a new URL).
+func (w *tsWatchdog) observeNotify(n ipn.Notify) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if n.BrowseToURL != nil {
+		if url := strings.TrimSpace(*n.BrowseToURL); url != "" {
+			w.health.AuthURL = url
+			w.hasSnapshot = true
+			if url != w.lastLoggedAuthURL {
+				w.lastLoggedAuthURL = url
+				log.Printf("TS_NEEDS_LOGIN=%s", url)
+			}
+		}
+	}
+	if n.State != nil {
+		state := n.State.String()
+		w.health.BackendState = state
+		w.hasSnapshot = true
+		if *n.State == ipn.NeedsLogin {
+			w.health.Online = false
+			w.unhealthySince = time.Time{}
+			w.health.UnhealthySince = 0
+			w.reboundForOutage = false
+			if w.lastOfflineReason != "needs_login" {
+				w.lastOfflineReason = "needs_login"
+				log.Printf("TS_OFFLINE=needs_login")
+			}
+		}
+	}
+}
+
+// observeStatus updates the health snapshot from a Tailscale status response
+// and runs any needed recovery step.
+func (w *tsWatchdog) observeStatus(ctx context.Context, st *ipnstate.Status, probeErr error) {
+	now := w.now()
+
+	var (
+		needLoginCall bool
+		needRebind    bool
+		restartReason string
+	)
+
+	w.mu.Lock()
+	if probeErr != nil || st == nil {
+		// Treat a local status failure as unhealthy when the host is online.
+		w.health.Online = false
+		w.hasSnapshot = true
+		if w.wasOnline {
+			w.wasOnline = false
+			w.lastOfflineReason = "status_error"
+			log.Printf("TS_OFFLINE=status_error")
+		}
+		needRebind, restartReason = w.advanceUnhealthyLocked(now)
+		w.mu.Unlock()
+		w.runRecovery(ctx, false, needRebind, restartReason)
+		return
+	}
+
+	h := tailscaleHealth{
+		BackendState: st.BackendState,
+		AuthURL:      strings.TrimSpace(st.AuthURL),
+	}
+	if h.AuthURL == "" && (st.BackendState == "NeedsLogin" || (st.Self != nil && st.Self.Expired)) {
+		// Keep a BrowseToURL delivered via WatchIPNBus if Status doesn't echo it.
+		h.AuthURL = w.health.AuthURL
+	}
+	if st.Self != nil {
+		h.Online = st.Self.Online
+		h.Relay = st.Self.Relay
+		h.KeyExpired = st.Self.Expired
+		if st.Self.KeyExpiry != nil && !st.Self.KeyExpiry.IsZero() {
+			exp := *st.Self.KeyExpiry
+			h.KeyExpiryAt = exp.Unix()
+			if h.KeyExpired || !exp.After(now) || exp.Sub(now) <= keyExpiryWarnWindow {
+				h.KeyExpiringSoon = true
+			}
+		}
+	}
+
+	needsLogin := h.BackendState == "NeedsLogin" || h.KeyExpired
+	healthy := h.BackendState == "Running" && h.Online && !h.KeyExpired
+
+	if healthy {
+		h.AuthURL = ""
+		h.UnhealthySince = 0
+		w.unhealthySince = time.Time{}
+		w.reboundForOutage = false
+		w.loginRequested = false
+		w.lastLoggedAuthURL = ""
+		if w.hasSnapshot && (!w.wasOnline || w.lastOfflineReason != "") {
+			log.Printf("TS_ONLINE")
+		}
+		w.wasOnline = true
+		w.lastOfflineReason = ""
+		w.health = h
+		w.hasSnapshot = true
+		w.mu.Unlock()
+		return
+	}
+
+	w.wasOnline = false
+	if needsLogin {
+		h.Online = false
+		h.UnhealthySince = 0
+		w.unhealthySince = time.Time{}
+		w.reboundForOutage = false
+
+		reason := "needs_login"
+		if h.KeyExpired {
+			reason = "key_expired"
+		}
+		if w.lastOfflineReason != reason {
+			w.lastOfflineReason = reason
+			log.Printf("TS_OFFLINE=%s", reason)
+		}
+		if h.AuthURL != "" && h.AuthURL != w.lastLoggedAuthURL {
+			w.lastLoggedAuthURL = h.AuthURL
+			log.Printf("TS_NEEDS_LOGIN=%s", h.AuthURL)
+		}
+		if h.AuthURL == "" && !w.loginRequested && w.startLogin != nil {
+			w.loginRequested = true
+			needLoginCall = true
+		}
+		w.health = h
+		w.hasSnapshot = true
+		w.mu.Unlock()
+		w.runRecovery(ctx, needLoginCall, false, "")
+		return
+	}
+
+	// Offline or stuck backend (not NeedsLogin).
+	reason := strings.ToLower(strings.TrimSpace(h.BackendState))
+	if reason == "" || reason == "running" {
+		reason = "offline"
+	}
+	if w.lastOfflineReason != reason {
+		w.lastOfflineReason = reason
+		log.Printf("TS_OFFLINE=%s", reason)
+	}
+	needRebind, restartReason = w.advanceUnhealthyLocked(now)
+	if !w.unhealthySince.IsZero() {
+		h.UnhealthySince = w.unhealthySince.Unix()
+	}
+	w.health = h
+	w.hasSnapshot = true
+	w.mu.Unlock()
+
+	w.runRecovery(ctx, false, needRebind, restartReason)
+}
+
+// advanceUnhealthyLocked tracks how long the node has been offline while the
+// phone itself has internet access. Caller holds w.mu.
+func (w *tsWatchdog) advanceUnhealthyLocked(now time.Time) (needRebind bool, restartReason string) {
+	if !w.hostOnline() {
+		// The phone itself has no network; pause the outage timer so we don't
+		// thrash restarts while in airplane mode or a tunnel.
+		w.unhealthySince = time.Time{}
+		w.reboundForOutage = false
+		return false, ""
+	}
+	if w.unhealthySince.IsZero() {
+		w.unhealthySince = now
+		return false, ""
+	}
+	elapsed := now.Sub(w.unhealthySince)
+	if elapsed >= w.restartAfter && !w.restarted {
+		w.restarted = true
+		return false, fmt.Sprintf("tailscale offline for %s", elapsed.Round(time.Second))
+	}
+	if elapsed >= w.rebindAfter && !w.reboundForOutage {
+		w.reboundForOutage = true
+		return true, ""
+	}
+	return false, ""
+}
+
+func (w *tsWatchdog) runRecovery(ctx context.Context, needLogin, needRebind bool, restartReason string) {
+	if needLogin && w.startLogin != nil {
+		lctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		err := w.startLogin(lctx)
+		cancel()
+		if err != nil {
+			log.Printf("[Watchdog] StartLoginInteractive failed: %v", err)
+			w.mu.Lock()
+			w.loginRequested = false
+			w.mu.Unlock()
+		}
+	}
+	if needRebind && w.rebind != nil {
+		rctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		_, _ = w.rebind(rctx, "watchdog_offline")
+		cancel()
+	}
+	if restartReason != "" {
+		log.Printf("TS_WATCHDOG_RESTART=%s", restartReason)
+		if w.onRestart != nil {
+			w.onRestart(restartReason)
+		}
+	}
+}
+
+// run starts both the IPN bus watcher and the periodic status poller until ctx
+// is cancelled.
+func (w *tsWatchdog) run(ctx context.Context, lc *local.Client, pollInterval time.Duration) {
+	if pollInterval <= 0 {
+		pollInterval = watchdogPollInterval
+	}
+
+	// Seed immediately so /control/status has tailscale health right away.
+	w.pollOnce(ctx, lc)
+
+	go w.watchBus(ctx, lc)
+
+	ticker := time.NewTicker(pollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			w.pollOnce(ctx, lc)
+		}
+	}
+}
+
+func (w *tsWatchdog) pollOnce(ctx context.Context, lc *local.Client) {
+	pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	st, err := lc.StatusWithoutPeers(pctx)
+	cancel()
+	w.observeStatus(ctx, st, err)
+}
+
+func (w *tsWatchdog) watchBus(ctx context.Context, lc *local.Client) {
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		watcher, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState)
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(5 * time.Second):
+				continue
+			}
+		}
+		for {
+			n, err := watcher.Next()
+			if err != nil {
+				_ = watcher.Close()
+				break
+			}
+			w.observeNotify(n)
+		}
+	}
+}

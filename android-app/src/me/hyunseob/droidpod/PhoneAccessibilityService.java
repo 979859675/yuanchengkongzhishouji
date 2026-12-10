@@ -82,6 +82,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private volatile long lastUiEventAt;
     private volatile String lastAppPackage = "";
+    private volatile AgentOverlay overlay;
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -89,6 +90,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        overlay = new AgentOverlay(this);
         // Loads the pairing code so it is redacted from the first tree on.
         BridgeService.getPairingCode(this);
         // The system rebinds this service after boot, app updates and process
@@ -115,7 +117,109 @@ public class PhoneAccessibilityService extends AccessibilityService {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (overlay != null) {
+            overlay.destroy();
+            overlay = null;
+        }
         if (instance == this) instance = null;
+    }
+
+    // ---------------------------------------------------------------- overlay
+
+    public void overlayActionStart(String callerName, String action) {
+        AgentOverlay ov = overlay;
+        if (ov != null && BridgeService.showOverlayEnabled(this)) {
+            ov.onActionStart(callerName, action);
+        }
+    }
+
+    public void overlayActionEnd(long leaseTtlMs) {
+        AgentOverlay ov = overlay;
+        if (ov != null) {
+            ov.onActionEnd(leaseTtlMs);
+        }
+    }
+
+    public void hideOverlay() {
+        AgentOverlay ov = overlay;
+        if (ov != null) ov.hideNow();
+    }
+
+    public static void hideOverlayNow() {
+        PhoneAccessibilityService ax = instance;
+        if (ax != null) ax.hideOverlay();
+    }
+
+    /**
+     * Glides the agent cursor to a point and waits for it to arrive, so the
+     * input that follows lands as the pointer does. Adds at most
+     * AgentOverlay.GLIDE_CAP_MS and nothing at all while the control indicator
+     * is off or not showing. Called on the RPC thread with inputLock held; the
+     * wait is a bounded sleep that takes no other lock.
+     *
+     * The screen had time to change during the wait, so the checks that
+     * allowed this input are run again before it goes out.
+     */
+    private void aimCursor(int x, int y) throws BridgeException {
+        AgentOverlay ov = overlay;
+        if (ov == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov.glideTo(x, y) > 0) recheckAfterGlide();
+    }
+
+    /** aimCursor for a whole node: its centre, or wherever in it the cursor already rests. */
+    private void aimCursorAt(AccessibilityNodeInfo node, boolean keepIfInside) throws BridgeException {
+        AgentOverlay ov = overlay;
+        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        Rect r = visibleBounds(node);
+        if (r == null) return;
+        long waited = keepIfInside ? ov.glideInto(r) : ov.glideTo(r.centerX(), r.centerY());
+        if (waited > 0) recheckAfterGlide();
+    }
+
+    private void recheckAfterGlide() throws BridgeException {
+        if (BridgeService.isPaused(this)) {
+            throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");
+        }
+        guardScreen(true);
+    }
+
+    /** The part of a node that is on screen, or null when there is too little to point at. */
+    private Rect visibleBounds(AccessibilityNodeInfo node) {
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        int[] size = screenSize();
+        if (!r.intersect(0, 0, size[0], size[1]) || r.width() < 4 || r.height() < 4) return null;
+        return r;
+    }
+
+    /** The cursor presses at a point for as long as the real contact lasts. */
+    private void cursorPress(int x, int y, long holdMs) {
+        AgentOverlay ov = overlay;
+        if (ov != null && BridgeService.showOverlayEnabled(this)) ov.press(x, y, holdMs);
+    }
+
+    /** A click or long click delivered as a node action: press at the node's centre. */
+    private void cursorPressNode(AccessibilityNodeInfo node, boolean longClick) {
+        AgentOverlay ov = overlay;
+        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        Rect r = visibleBounds(node);
+        if (r != null) ov.press(r.centerX(), r.centerY(), longClick ? AgentOverlay.NODE_LONG_HOLD_MS : TAP_MS);
+    }
+
+    private void cursorDrag(int x1, int y1, int x2, int y2, long durationMs) {
+        AgentOverlay ov = overlay;
+        if (ov != null && BridgeService.showOverlayEnabled(this)) ov.drag(x1, y1, x2, y2, durationMs);
+    }
+
+    /** A scroll delivered as a node action has no finger path; the cursor nudges the way it went. */
+    private void cursorNudgeNode(AccessibilityNodeInfo node, String dir) {
+        AgentOverlay ov = overlay;
+        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        Rect r = visibleBounds(node);
+        if (r == null) return;
+        int dx = "left".equals(dir) ? -1 : "right".equals(dir) ? 1 : 0;
+        int dy = "up".equals(dir) ? -1 : "down".equals(dir) ? 1 : 0;
+        ov.nudge(r.centerX(), r.centerY(), dx, dy);
     }
 
     // ---------------------------------------------------------------- small helpers
@@ -320,10 +424,21 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     // ---------------------------------------------------------------- windows
 
+    private static boolean isOwnOverlay(AccessibilityWindowInfo w) {
+        if (w.getType() != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return false;
+        if (AgentOverlay.WINDOW_TITLE.equals(str(w.getTitle()))) return true;
+        return BridgeService.PACKAGE.equals(windowPackage(w));
+    }
+
     private List<AccessibilityWindowInfo> windowsSafe() {
         try {
             List<AccessibilityWindowInfo> ws = getWindows();
-            return ws != null ? ws : Collections.<AccessibilityWindowInfo>emptyList();
+            if (ws == null || ws.isEmpty()) return Collections.emptyList();
+            List<AccessibilityWindowInfo> filtered = new ArrayList<>(ws.size());
+            for (AccessibilityWindowInfo w : ws) {
+                if (!isOwnOverlay(w)) filtered.add(w);
+            }
+            return filtered;
         } catch (Exception e) {
             return Collections.emptyList();
         }
@@ -1336,10 +1451,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
+    /** How long a dispatched tap and long press keep the finger down. */
+    private static final long TAP_MS = 80;
+    private static final long LONG_PRESS_MS = 700;
+
     private Gesture tap(int x, int y, boolean longPress) {
         Path p = new Path();
         p.moveTo(x, y);
-        return runGesture(p, longPress ? 700 : 80);
+        return runGesture(p, longPress ? LONG_PRESS_MS : TAP_MS);
     }
 
     private Gesture swipe(int x1, int y1, int x2, int y2, long durationMs) {
@@ -1364,67 +1483,73 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AtomicReference<JSONObject> outRef = new AtomicReference<>();
         AtomicReference<String> errRef = new AtomicReference<>();
 
-        takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
-            @Override
-            public void onSuccess(ScreenshotResult screenshot) {
-                HardwareBuffer hb = screenshot.getHardwareBuffer();
-                try {
-                    ColorSpace cs = screenshot.getColorSpace();
-                    Bitmap hw = Bitmap.wrapHardwareBuffer(hb, cs);
-                    if (hw == null) {
-                        errRef.set("Failed to wrap HardwareBuffer into Bitmap");
-                        return;
-                    }
-                    Bitmap soft = hw.copy(Bitmap.Config.ARGB_8888, false);
-                    hw.recycle();
-                    if (soft == null) {
-                        errRef.set("Failed to copy hardware bitmap");
-                        return;
-                    }
-                    int origW = soft.getWidth();
-                    int origH = soft.getHeight();
-                    Bitmap finalBmp = soft;
-                    if (origW > targetMaxW) {
-                        int scaledH = Math.max(1, (int) Math.round((double) origH * targetMaxW / origW));
-                        finalBmp = Bitmap.createScaledBitmap(soft, targetMaxW, scaledH, true);
-                        soft.recycle();
-                    }
-                    int imgW = finalBmp.getWidth();
-                    int imgH = finalBmp.getHeight();
-                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                    finalBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality, baos);
-                    finalBmp.recycle();
+        AgentOverlay ov = overlay;
+        if (ov != null) ov.suppressForScreenshot(true);
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+                @Override
+                public void onSuccess(ScreenshotResult screenshot) {
+                    HardwareBuffer hb = screenshot.getHardwareBuffer();
+                    try {
+                        ColorSpace cs = screenshot.getColorSpace();
+                        Bitmap hw = Bitmap.wrapHardwareBuffer(hb, cs);
+                        if (hw == null) {
+                            errRef.set("Failed to wrap HardwareBuffer into Bitmap");
+                            return;
+                        }
+                        Bitmap soft = hw.copy(Bitmap.Config.ARGB_8888, false);
+                        hw.recycle();
+                        if (soft == null) {
+                            errRef.set("Failed to copy hardware bitmap");
+                            return;
+                        }
+                        int origW = soft.getWidth();
+                        int origH = soft.getHeight();
+                        Bitmap finalBmp = soft;
+                        if (origW > targetMaxW) {
+                            int scaledH = Math.max(1, (int) Math.round((double) origH * targetMaxW / origW));
+                            finalBmp = Bitmap.createScaledBitmap(soft, targetMaxW, scaledH, true);
+                            soft.recycle();
+                        }
+                        int imgW = finalBmp.getWidth();
+                        int imgH = finalBmp.getHeight();
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        finalBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality, baos);
+                        finalBmp.recycle();
 
-                    String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
-                    JSONObject obj = new JSONObject();
-                    obj.put("mime_type", "image/jpeg");
-                    obj.put("base64", b64);
-                    obj.put("screen_width", origW);
-                    obj.put("screen_height", origH);
-                    obj.put("image_width", imgW);
-                    obj.put("image_height", imgH);
-                    shotScreenW = origW;
-                    shotScreenH = origH;
-                    shotImageW = imgW;
-                    shotImageH = imgH;
-                    outRef.set(obj);
-                } catch (Exception e) {
-                    errRef.set(e.getMessage() != null ? e.getMessage() : e.toString());
-                } finally {
-                    hb.close();
+                        String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                        JSONObject obj = new JSONObject();
+                        obj.put("mime_type", "image/jpeg");
+                        obj.put("base64", b64);
+                        obj.put("screen_width", origW);
+                        obj.put("screen_height", origH);
+                        obj.put("image_width", imgW);
+                        obj.put("image_height", imgH);
+                        shotScreenW = origW;
+                        shotScreenH = origH;
+                        shotImageW = imgW;
+                        shotImageH = imgH;
+                        outRef.set(obj);
+                    } catch (Exception e) {
+                        errRef.set(e.getMessage() != null ? e.getMessage() : e.toString());
+                    } finally {
+                        hb.close();
+                        latch.countDown();
+                    }
+                }
+
+                @Override
+                public void onFailure(int errorCode) {
+                    errRef.set("takeScreenshot failed with errorCode=" + errorCode);
                     latch.countDown();
                 }
-            }
+            });
 
-            @Override
-            public void onFailure(int errorCode) {
-                errRef.set("takeScreenshot failed with errorCode=" + errorCode);
-                latch.countDown();
+            if (!latch.await(10, TimeUnit.SECONDS)) {
+                throw BridgeException.failed("screenshot_timeout", "takeScreenshot timed out");
             }
-        });
-
-        if (!latch.await(10, TimeUnit.SECONDS)) {
-            throw BridgeException.failed("screenshot_timeout", "takeScreenshot timed out");
+        } finally {
+            if (ov != null) ov.suppressForScreenshot(false);
         }
         if (errRef.get() != null) {
             throw BridgeException.failed("screenshot_failed", errRef.get());
@@ -1466,7 +1591,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 throw BridgeException.notSent("out_of_bounds",
                         "(" + tx + "," + ty + ") is outside the " + size[0] + "x" + size[1] + " screen.");
             }
+            aimCursor(tx, ty);
             rejectIfCovered(tx, ty, -1, true);
+            cursorPress(tx, ty, longClick ? LONG_PRESS_MS : TAP_MS);
             long at = now();
             requireCompleted(tap(tx, ty, longClick));
             out.put("outcome", BridgeException.SENT);
@@ -1492,8 +1619,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
         // single real touch gesture up front so the click is never sent twice.
         boolean preferGesture = isWebContentNode(target);
         AccessibilityNodeInfo actionable = actionableAncestor(target, longClick);
+        // Either way the input lands on the target's centre; bring the cursor there first.
+        aimCursorAt(target, false);
         long at = now();
         if (!preferGesture && actionable != null) {
+            cursorPressNode(target, longClick);
             boolean ok = actionable.performAction(longClick
                     ? AccessibilityNodeInfo.ACTION_LONG_CLICK
                     : AccessibilityNodeInfo.ACTION_CLICK);
@@ -1522,6 +1652,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             int cx = r.centerX();
             int cy = r.centerY();
             rejectIfCovered(cx, cy, target.getWindowId(), false);
+            cursorPress(cx, cy, longClick ? LONG_PRESS_MS : TAP_MS);
             at = now();
             requireCompleted(tap(cx, cy, longClick));
             out.put("outcome", BridgeException.SENT);
@@ -1532,6 +1663,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             return out;
         }
         if (preferGesture && actionable != null) {
+            cursorPressNode(target, longClick);
             at = now();
             boolean ok = actionable.performAction(longClick
                     ? AccessibilityNodeInfo.ACTION_LONG_CLICK
@@ -1732,6 +1864,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (!target.isEnabled()) {
             throw BridgeException.notSent("node_disabled", "The field is disabled.").withScreen();
         }
+
+        // Typing has no touch point; the cursor only goes to the field it is about to fill.
+        aimCursorAt(target, true);
 
         Snapshot before = snapshot();
         boolean imeBefore = imeBounds(windowsSafe()) != null;
@@ -2050,9 +2185,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (node != null) {
             int action = scrollActionFor(node, dir);
             if (action != 0) {
+                aimCursorAt(node, false);
                 long at = now();
                 boolean ok = node.performAction(action);
                 long took = now() - at;
+                if (ok) cursorNudgeNode(node, dir);
                 if (!ok && took > SLOW_ACTION_MS) {
                     throw BridgeException.unknown("action_timeout",
                             "The app took " + took + "ms to refuse the scroll; it may still have moved.")
@@ -2119,8 +2256,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 y1 = area.top + area.height() * far / 100;
                 y2 = area.top + area.height() * near / 100;
         }
+        aimCursor(x1, y1);
         rejectIfCovered(x1, y1, windowId, false);
         rejectIfCovered(x2, y2, windowId, false);
+        cursorDrag(x1, y1, x2, y2, 350);
         requireCompleted(swipe(x1, y1, x2, y2, 350));
         step.delivered = true;
         step.moved = null;
@@ -2168,7 +2307,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         int rounds = untilText != null ? maxScrolls : 1;
 
         while (!found && scrolls < rounds) {
-            if (scrolls > 0 && now() + 1200 > loopEnd) {
+            // One more round costs a glide, the swipe and the settle after it.
+            if (scrolls > 0 && now() + 1500 > loopEnd) {
                 budgetExhausted = true;
                 break;
             }
@@ -2258,8 +2398,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         + ") is outside the " + size[0] + "x" + size[1] + " screen.");
             }
         }
+        aimCursor(x1, y1);
         rejectIfCovered(x1, y1, -1, false);
         Snapshot before = snapshot();
+        cursorDrag(x1, y1, x2, y2, duration);
         long at = now();
         requireCompleted(swipe(x1, y1, x2, y2, duration));
         JSONObject out = new JSONObject();

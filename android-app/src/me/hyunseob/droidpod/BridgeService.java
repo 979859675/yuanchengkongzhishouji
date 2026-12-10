@@ -1,18 +1,28 @@
 package me.hyunseob.droidpod;
 
 import android.Manifest;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
@@ -39,6 +49,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -50,6 +61,8 @@ import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -69,6 +82,8 @@ public class BridgeService extends Service {
     public static final String KEY_PAUSED = "paused";
     /** Sensitive App Guard, on unless the user turns it off. */
     public static final String KEY_SENSITIVE_GUARD = "sensitive_guard";
+    /** On-screen edge glow, status label and agent cursor while an agent controls the phone, on by default. */
+    public static final String KEY_SHOW_OVERLAY = "show_overlay";
     /** How the MCP endpoint is served: {@link #MODE_FUNNEL} (default) or {@link #MODE_TAILNET}. */
     public static final String KEY_NETWORK_MODE = "network_mode";
     public static final String MODE_FUNNEL = "funnel";
@@ -83,7 +98,12 @@ public class BridgeService extends Service {
     public static final String DEFAULT_HOSTNAME = "droidpod";
     /** Restart tsfunnel even when hostname and auth key are unchanged (the UI's explicit restart). */
     public static final String EXTRA_FORCE_RESTART = "force_restart";
+    /** Set by MainActivity once the initial 5-step setup has completed at least once. */
+    public static final String KEY_SETUP_COMPLETED = "setup_completed_once";
+    private static final String KEY_LAST_EXIT_TS = "last_seen_exit_ts";
     public static final String CHANNEL_ID = "droidpod_channel";
+    public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
+    private static final int ALERT_NOTIFICATION_ID = 2;
     private static final int LOCAL_RPC_PORT = 18787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
     private static final int LOCAL_CONTROL_PORT = 18788;
@@ -102,10 +122,39 @@ public class BridgeService extends Service {
     public static volatile long certProvisioningSince = 0L;
     /** True while a BridgeService instance is alive in this process. */
     public static volatile boolean serviceRunning = false;
+    /** Live Tailscale health reported by tsfunnel's watchdog. */
+    public static volatile boolean tsOnline = true;
+    public static volatile String tsBackendState = "";
+    public static volatile boolean tsKeyExpired = false;
+    /** Unix seconds when the Tailscale node key expires, or 0 if expiry is disabled. */
+    public static volatile long tsKeyExpiryAt = 0L;
+    public static volatile boolean tsKeyExpiringSoon = false;
+    /** Host power / background data restrictions that can break always-on connectivity. */
+    public static volatile boolean powerSaveMode = false;
+    public static volatile boolean backgroundDataRestricted = false;
+    /** Non-empty when Android's exit history shows an unexpected background kill since last check. */
+    public static volatile String recentBackgroundKillNotice = "";
+    /** Tracks the last posted alert key so we don't re-buzz the user for the same condition. */
+    private static volatile String lastAlertKey = "";
+    /** One paired OAuth client reported by tsfunnel's control status. */
+    public static final class ConnectedClient {
+        public final String clientId;
+        public final String clientName;
+        public final long createdAt;
+
+        public ConnectedClient(String clientId, String clientName, long createdAt) {
+            this.clientId = clientId;
+            this.clientName = clientName;
+            this.createdAt = createdAt;
+        }
+    }
+
     /** Clients holding a token, as last reported by tsfunnel; -1 while it cannot be asked. */
     public static volatile int clientCount = -1;
     /** Display names of those clients, comma separated. */
     public static volatile String clientNames = "";
+    /** Paired clients as last reported by tsfunnel. */
+    public static volatile List<ConnectedClient> connectedClients = Collections.emptyList();
     /** The last webhook delivery in words, for the app's status line; empty before the first one. */
     public static volatile String webhookLast = "";
     public static volatile boolean webhookLastOk = true;
@@ -146,11 +195,23 @@ public class BridgeService extends Service {
     private volatile Process tsProcess;
     private volatile ServerSocket rpcServer;
     private final ExecutorService rpcPool = Executors.newCachedThreadPool();
+    private final ScheduledExecutorService monitorScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "droidpod-monitor");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Object networkPushLock = new Object();
+    private ScheduledFuture<?> pendingNetworkPush;
+    private String lastPushedNetworkKey = "";
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private BroadcastReceiver powerReceiver;
 
     /** Longest a single RPC may run. tsfunnel's HTTP timeout is this plus 5 seconds. */
     private static final long MAX_BUDGET_MS = 15000;
     private static final Set<String> MUTATING = new HashSet<>(Arrays.asList(
             "click", "type", "scroll", "global_action", "open_app", "open_url", "reply_notification"));
+    private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
+            "get_tree", "screenshot", "wait", "click", "type", "scroll", "global_action", "open_app", "open_url"));
     private static final int JOURNAL_SIZE = 5;
 
     /**
@@ -464,6 +525,7 @@ public class BridgeService extends Service {
         Context app = ctx.getApplicationContext();
         app.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, paused).commit();
         Log.i(TAG, "paused=" + paused);
+        if (paused) PhoneAccessibilityService.hideOverlayNow();
         BridgeService svc = instance;
         if (svc != null) svc.postStatus();
         controlPool.execute(() -> syncControl(app));
@@ -476,6 +538,16 @@ public class BridgeService extends Service {
     public static void setSensitiveGuard(Context ctx, boolean enabled) {
         ctx.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_SENSITIVE_GUARD, enabled).apply();
         Log.i(TAG, "sensitive_guard=" + enabled);
+    }
+
+    public static boolean showOverlayEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_SHOW_OVERLAY, true);
+    }
+
+    public static void setShowOverlay(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_SHOW_OVERLAY, enabled).apply();
+        Log.i(TAG, "show_overlay=" + enabled);
+        if (!enabled) PhoneAccessibilityService.hideOverlayNow();
     }
 
     /** Refreshes {@link #clientCount} in the background; at most one refresh waits at a time. */
@@ -497,15 +569,24 @@ public class BridgeService extends Service {
                 control("POST", "/control/pause", new JSONObject().put("paused", want));
             }
             StringBuilder names = new StringBuilder();
+            List<ConnectedClient> list = new ArrayList<>();
             JSONArray clients = st.optJSONArray("clients");
             for (int i = 0; clients != null && i < clients.length(); i++) {
-                String name = clients.getJSONObject(i).optString("client_name", "").trim();
+                JSONObject item = clients.getJSONObject(i);
+                String id = item.optString("client_id", "").trim();
+                String name = item.optString("client_name", "").trim();
+                long createdAt = item.optLong("created_at", 0L);
+                if (name.isEmpty()) name = id;
+                if (!id.isEmpty()) {
+                    list.add(new ConnectedClient(id, name, createdAt));
+                }
                 if (name.isEmpty()) continue;
                 if (names.length() > 0) names.append(", ");
                 names.append(name);
             }
+            connectedClients = Collections.unmodifiableList(list);
             clientNames = names.toString();
-            clientCount = st.optInt("client_count", 0);
+            clientCount = st.optInt("client_count", list.size());
             JSONObject hook = st.optJSONObject("webhook");
             JSONObject last = hook == null ? null : hook.optJSONObject("last");
             // Only notification deliveries are picked up here: a test reports
@@ -517,11 +598,98 @@ public class BridgeService extends Service {
                 webhookLast = describeDelivery("notification", webhookLastOk, last.optInt("status", 0),
                         last.optString("error", ""), webhookLastAt);
             }
+            JSONObject ts = st.optJSONObject("tailscale");
+            if (ts != null) {
+                tsBackendState = ts.optString("backend_state", "");
+                tsOnline = ts.optBoolean("online", true);
+                tsKeyExpired = ts.optBoolean("key_expired", false);
+                tsKeyExpiryAt = ts.optLong("key_expiry_at", 0L);
+                tsKeyExpiringSoon = ts.optBoolean("key_expiring_soon", false);
+                String runtimeAuthUrl = ts.optString("auth_url", "").trim();
+                if (!runtimeAuthUrl.isEmpty()) {
+                    authUrl = runtimeAuthUrl;
+                    funnelReady = false;
+                } else if (tsOnline && !tsKeyExpired && "Running".equals(tsBackendState) && !mcpUrl.isEmpty()) {
+                    authUrl = "";
+                }
+            }
         } catch (Exception e) {
             // tsfunnel is starting or restarting; the next poll asks again.
             clientCount = -1;
             clientNames = "";
+            connectedClients = Collections.emptyList();
         }
+        refreshPowerAndDataState(ctx);
+        refreshAlertNotification(ctx);
+    }
+
+    /** Whole days remaining before the Tailscale node key expires, or -1 if expiry is disabled. */
+    public static int daysUntilKeyExpiry() {
+        long exp = tsKeyExpiryAt;
+        if (exp <= 0L) return -1;
+        long remainSec = exp - (System.currentTimeMillis() / 1000L);
+        if (remainSec <= 0L) return 0;
+        return (int) Math.max(1L, (remainSec + 86399L) / 86400L);
+    }
+
+    /** Clears the background-kill notice after the user acknowledges it in the UI. */
+    public static void dismissBackgroundKillNotice(Context ctx) {
+        recentBackgroundKillNotice = "";
+        refreshAlertNotification(ctx);
+    }
+
+    /** Reads Android's current Battery Saver and Data Saver flags. */
+    public static void refreshPowerAndDataState(Context ctx) {
+        if (ctx == null) return;
+        try {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            powerSaveMode = pm != null && pm.isPowerSaveMode();
+        } catch (Exception ignored) {
+        }
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            backgroundDataRestricted = cm != null
+                    && cm.getRestrictBackgroundStatus() == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED;
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Revokes one client's registration, tokens, pending approvals and active
+     * screen lease in tsfunnel. Blocking; call it off the main thread.
+     *
+     * @return true if the client was revoked, false if it was already gone
+     */
+    public static boolean revokeClient(String clientId) throws Exception {
+        JSONObject res = controlCall("POST", "/control/revoke", new JSONObject().put("client_id", clientId), 4000);
+        int status = res.optInt("http_status", 0);
+        if (status == 404) {
+            dropCachedClient(clientId);
+            return false;
+        }
+        if (status != 200 || !res.optBoolean("ok", false)) {
+            throw new IOException("revoke failed (" + status + "): " + res.optString("error", "unknown"));
+        }
+        dropCachedClient(clientId);
+        PhoneAccessibilityService.hideOverlayNow();
+        return true;
+    }
+
+    private static void dropCachedClient(String clientId) {
+        List<ConnectedClient> prev = connectedClients;
+        List<ConnectedClient> next = new ArrayList<>(prev.size());
+        StringBuilder names = new StringBuilder();
+        for (ConnectedClient c : prev) {
+            if (c.clientId.equals(clientId)) continue;
+            next.add(c);
+            if (!c.clientName.isEmpty()) {
+                if (names.length() > 0) names.append(", ");
+                names.append(c.clientName);
+            }
+        }
+        connectedClients = Collections.unmodifiableList(next);
+        clientNames = names.toString();
+        clientCount = next.size();
     }
 
     /**
@@ -537,6 +705,8 @@ public class BridgeService extends Service {
         }
         clientCount = 0;
         clientNames = "";
+        connectedClients = Collections.emptyList();
+        PhoneAccessibilityService.hideOverlayNow();
         return res.optInt("revoked_clients", 0);
     }
 
@@ -604,9 +774,194 @@ public class BridgeService extends Service {
         instance = this;
         getPairingCode(this);
         webhookUrl(this);
+        refreshPowerAndDataState(this);
+        checkRecentBackgroundKill();
         if (isPaused(this)) postStatus();
+        registerNetworkCallback();
+        registerPowerReceivers();
         startLocalRpcServer();
         startTsFunnelSupervisor();
+        // Periodically sync Tailscale health & battery/data restrictions in the
+        // background so alerts surface even when the user hasn't opened the app.
+        monitorScheduler.scheduleWithFixedDelay(() -> {
+            if (!running) return;
+            syncControl(getApplicationContext());
+        }, 1, 5, TimeUnit.MINUTES);
+        refreshAlertNotification(this);
+    }
+
+    private static final class NetworkSnapshot {
+        final String ifaces;
+        final String defaultIface;
+        final boolean online;
+
+        NetworkSnapshot(String ifaces, String defaultIface, boolean online) {
+            this.ifaces = ifaces;
+            this.defaultIface = defaultIface;
+            this.online = online;
+        }
+
+        String key() {
+            return online + "|" + defaultIface + "|" + ifaces;
+        }
+    }
+
+    private static NetworkSnapshot snapshotActiveNetwork(Context ctx) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return new NetworkSnapshot("", "", true);
+            Network active = cm.getActiveNetwork();
+            if (active == null) return new NetworkSnapshot("", "", false);
+            NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+            boolean online = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            LinkProperties lp = cm.getLinkProperties(active);
+            if (lp == null) return new NetworkSnapshot("", "", online);
+
+            String iface = lp.getInterfaceName() == null ? "" : lp.getInterfaceName().trim();
+            StringBuilder sb = new StringBuilder();
+            if (!iface.isEmpty()) {
+                for (LinkAddress la : lp.getLinkAddresses()) {
+                    InetAddress addr = la.getAddress();
+                    if (addr == null || addr.isLoopbackAddress() || addr.isLinkLocalAddress()
+                            || addr.isAnyLocalAddress()) {
+                        continue;
+                    }
+                    String host = addr.getHostAddress();
+                    if (host == null || host.isEmpty()) continue;
+                    int scopeIdx = host.indexOf('%');
+                    if (scopeIdx > 0) host = host.substring(0, scopeIdx);
+                    if (sb.length() > 0) sb.append(';');
+                    sb.append(iface).append('=').append(host).append('/').append(la.getPrefixLength());
+                }
+            }
+            return new NetworkSnapshot(sb.toString(), iface, online);
+        } catch (Exception e) {
+            Log.w(TAG, "snapshotActiveNetwork failed: " + e.getClass().getSimpleName());
+            return new NetworkSnapshot("", "", true);
+        }
+    }
+
+    private void registerNetworkCallback() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    scheduleNetworkPush("available", true);
+                }
+
+                @Override
+                public void onLinkPropertiesChanged(Network network, LinkProperties linkProperties) {
+                    scheduleNetworkPush("link_changed", false);
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    scheduleNetworkPush("capabilities_changed", false);
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    scheduleNetworkPush("lost", true);
+                }
+            };
+            cm.registerDefaultNetworkCallback(networkCallback);
+        } catch (Exception e) {
+            Log.w(TAG, "Could not register NetworkCallback: " + e);
+            networkCallback = null;
+        }
+    }
+
+    private void scheduleNetworkPush(String reason, boolean force) {
+        if (!running) return;
+        synchronized (networkPushLock) {
+            if (pendingNetworkPush != null) pendingNetworkPush.cancel(false);
+            pendingNetworkPush = monitorScheduler.schedule(
+                    () -> pushNetworkSnapshot(reason, force), 500, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private void pushNetworkSnapshot(String reason, boolean force) {
+        if (!running) return;
+        NetworkSnapshot snap = snapshotActiveNetwork(this);
+        String key = snap.key();
+        synchronized (networkPushLock) {
+            if (!force && key.equals(lastPushedNetworkKey)) return;
+            lastPushedNetworkKey = key;
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("ifaces", snap.ifaces);
+            body.put("default_iface", snap.defaultIface);
+            body.put("online", snap.online);
+            body.put("reason", reason);
+            controlCall("POST", "/control/network", body, 4000);
+            Log.i(TAG, "Network update pushed (" + reason + "): online=" + snap.online
+                    + " iface=" + snap.defaultIface);
+        } catch (Exception e) {
+            // tsfunnel may still be starting; clear the cached key so the next
+            // callback retries.
+            synchronized (networkPushLock) {
+                lastPushedNetworkKey = "";
+            }
+        }
+    }
+
+    private void registerPowerReceivers() {
+        try {
+            powerReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    refreshPowerAndDataState(context);
+                    refreshAlertNotification(context);
+                }
+            };
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            filter.addAction(ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(powerReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(powerReceiver, filter);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not register power receiver: " + e);
+            powerReceiver = null;
+        }
+    }
+
+    /**
+     * Checks Android's process exit history (API 30+) to detect when the OS or
+     * OEM battery manager killed DroidPod in the background.
+     */
+    private void checkRecentBackgroundKill() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am == null) return;
+            List<ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(getPackageName(), 0, 5);
+            if (exits == null || exits.isEmpty()) return;
+            ApplicationExitInfo latest = exits.get(0);
+            long ts = latest.getTimestamp();
+            SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+            long seen = sp.getLong(KEY_LAST_EXIT_TS, 0L);
+            if (ts <= seen) return;
+            sp.edit().putLong(KEY_LAST_EXIT_TS, ts).apply();
+            // Do not warn before the user has finished initial setup once.
+            if (!sp.getBoolean(KEY_SETUP_COMPLETED, false)) return;
+
+            int reason = latest.getReason();
+            if (reason == ApplicationExitInfo.REASON_LOW_MEMORY) {
+                recentBackgroundKillNotice = "Android stopped DroidPod due to low memory. Keep battery usage Unrestricted.";
+            } else if (reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE
+                    || reason == ApplicationExitInfo.REASON_FREEZER
+                    || reason == ApplicationExitInfo.REASON_OTHER) {
+                recentBackgroundKillNotice = "Android stopped DroidPod in the background earlier. Check battery and autostart settings.";
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "checkRecentBackgroundKill failed: " + e.getClass().getSimpleName());
+        }
     }
 
     @Override
@@ -701,7 +1056,9 @@ public class BridgeService extends Service {
                 JSONObject params = req.optJSONObject("params");
                 if (params == null) params = new JSONObject();
                 long budget = Math.max(1000, Math.min(req.optLong("deadline_ms", MAX_BUDGET_MS), MAX_BUDGET_MS));
-                JSONObject result = dispatch(action, params, SystemClock.uptimeMillis() + budget);
+                String callerName = req.optString("caller_name", "");
+                long leaseTtlMs = Math.max(0L, req.optLong("lease_ttl_ms", 0L));
+                JSONObject result = dispatch(action, params, SystemClock.uptimeMillis() + budget, callerName, leaseTtlMs);
                 resp.put("ok", true);
                 resp.put("result", result);
             } catch (Exception e) {
@@ -786,6 +1143,14 @@ public class BridgeService extends Service {
                     else env.remove("DROIDPOD_PAUSED");
                     env.put("HOME", getFilesDir().getAbsolutePath());
                     env.put("TMPDIR", getCacheDir().getAbsolutePath());
+                    NetworkSnapshot netSnap = snapshotActiveNetwork(this);
+                    if (!netSnap.ifaces.isEmpty()) env.put("ANDROID_IFACES", netSnap.ifaces);
+                    else env.remove("ANDROID_IFACES");
+                    if (!netSnap.defaultIface.isEmpty()) env.put("ANDROID_DEFAULT_IFACE", netSnap.defaultIface);
+                    else env.remove("ANDROID_DEFAULT_IFACE");
+                    synchronized (networkPushLock) {
+                        lastPushedNetworkKey = netSnap.key();
+                    }
                     if (authKey != null && !authKey.isEmpty()) {
                         env.put("TS_AUTHKEY", authKey);
                     }
@@ -855,17 +1220,54 @@ public class BridgeService extends Service {
             certProvisioningSince = 0L;
         } else if (line.contains("READY Funnel listening")) {
             funnelReady = true;
+            tsOnline = true;
+            tsKeyExpired = false;
             authUrl = "";
             updateStatus("Serving MCP over Tailscale Funnel.");
+            refreshAlertNotification(this);
         } else if (line.contains("READY Tailnet-only listening")) {
             funnelReady = true;
+            tsOnline = true;
+            tsKeyExpired = false;
             authUrl = "";
             updateStatus("Serving MCP on your Tailnet only.");
+            refreshAlertNotification(this);
+        } else if ((v = marker(line, "TS_NEEDS_LOGIN=")) != null) {
+            funnelReady = false;
+            tsOnline = false;
+            authUrl = v;
+            updateStatus("Tailscale sign-in required. Open DroidPod to reconnect.");
+            refreshAlertNotification(this);
+        } else if ((v = marker(line, "TS_OFFLINE=")) != null) {
+            tsOnline = false;
+            if ("key_expired".equals(v)) {
+                tsKeyExpired = true;
+                funnelReady = false;
+                updateStatus("Tailscale key expired. Sign in again to reconnect.");
+            } else if ("needs_login".equals(v)) {
+                funnelReady = false;
+                updateStatus("Tailscale sign-in required.");
+            } else if (funnelReady) {
+                updateStatus("Tailscale connection interrupted. Reconnecting…");
+            }
+            refreshAlertNotification(this);
+        } else if (line.contains("TS_ONLINE")) {
+            tsOnline = true;
+            tsKeyExpired = false;
+            authUrl = "";
+            if (!mcpUrl.isEmpty()) {
+                funnelReady = true;
+                updateStatus(MODE_TAILNET.equals(networkMode(this))
+                        ? "Serving MCP on your Tailnet only."
+                        : "Serving MCP over Tailscale Funnel.");
+            }
+            refreshAlertNotification(this);
         } else {
             Matcher m = LOGIN_URL_PATTERN.matcher(line);
             if (m.find() && !funnelReady) {
                 authUrl = m.group(1);
                 updateStatus("Sign in to Tailscale to bring this phone online.");
+                refreshAlertNotification(this);
             }
         }
     }
@@ -880,22 +1282,28 @@ public class BridgeService extends Service {
      * structured (outcome / error_code) rather than thrown, so the MCP client
      * can tell "nothing happened" from "something may have happened".
      */
-    private JSONObject dispatch(String action, JSONObject p, long deadline) {
+    private JSONObject dispatch(String action, JSONObject p, long deadline, String callerName, long leaseTtlMs) {
         // tsfunnel already refuses everything while paused; this holds even if
         // the two ever disagree. Only the consent page's code lookup passes,
         // and tsfunnel does not approve anything while paused either.
         if (isPaused(this) && !"pairing_code".equals(action)) {
             return BridgeException.guarded("paused", "DroidPod is paused on the phone.").toJson(true);
         }
+        boolean showOverlay = OVERLAY_ACTIONS.contains(action);
+        PhoneAccessibilityService ax = showOverlay ? PhoneAccessibilityService.instance : null;
         if (!MUTATING.contains(action)) {
+            boolean overlayStarted = startOverlay(ax, callerName, action);
+            JSONObject result;
             try {
-                return dispatchInner(action, p, deadline);
+                result = dispatchInner(action, p, deadline);
             } catch (BridgeException e) {
-                return failure(e, p, false);
+                result = failure(e, p, false);
             } catch (Throwable t) {
                 Log.e(TAG, "RPC " + action + " failed", t);
-                return BridgeException.failed("internal_error", String.valueOf(t)).toJson(false);
+                result = BridgeException.failed("internal_error", String.valueOf(t)).toJson(false);
             }
+            if (overlayStarted) finishOverlay(ax, result, leaseTtlMs);
+            return result;
         }
 
         if (!inputLock.tryLock()) {
@@ -904,8 +1312,10 @@ public class BridgeService extends Service {
         }
         JournalEntry entry = journalBegin(action, p);
         JSONObject result;
+        boolean overlayStarted = false;
         try {
             busyWith = action;
+            overlayStarted = startOverlay(ax, callerName, action);
             try {
                 result = dispatchInner(action, p, deadline);
             } catch (BridgeException e) {
@@ -919,8 +1329,34 @@ public class BridgeService extends Service {
             busyWith = "";
             inputLock.unlock();
         }
+        if (overlayStarted) finishOverlay(ax, result, leaseTtlMs);
         journalEnd(entry, result);
         return result;
+    }
+
+    /**
+     * Shows the control indicator for an action, unless a protected app is on
+     * screen. In that case an indicator still up from an earlier action comes
+     * down at once rather than lingering over the protected app until its
+     * lease runs out.
+     */
+    private static boolean startOverlay(PhoneAccessibilityService ax, String callerName, String action) {
+        if (ax == null) return false;
+        if (ax.sensitiveOnScreen() != null) {
+            ax.hideOverlay();
+            return false;
+        }
+        ax.overlayActionStart(callerName, action);
+        return true;
+    }
+
+    private void finishOverlay(PhoneAccessibilityService ax, JSONObject result, long leaseTtlMs) {
+        String code = result != null ? result.optString("error_code", "") : "";
+        if ("blocked_app".equals(code) || "paused".equals(code) || ax.sensitiveOnScreen() != null) {
+            ax.hideOverlay();
+            return;
+        }
+        ax.overlayActionEnd(leaseTtlMs);
     }
 
     private JSONObject failure(BridgeException e, JSONObject p, boolean mutating) {
@@ -1034,6 +1470,7 @@ public class BridgeService extends Service {
         if ("status".equals(action)) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            refreshPowerAndDataState(this);
             boolean accessibilityEnabled = ax != null;
             boolean notifListenerEnabled = NotificationBridgeService.instance != null;
             boolean batteryOptIgnored = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
@@ -1042,11 +1479,17 @@ public class BridgeService extends Service {
             JSONObject out = new JSONObject();
             out.put("standalone_on_phone", true);
             out.put("funnel_ready", funnelReady);
+            out.put("tailscale_online", tsOnline);
+            out.put("tailscale_key_expired", tsKeyExpired);
+            if (tsKeyExpiryAt > 0L) out.put("tailscale_key_expiry_at", tsKeyExpiryAt);
+            if (tsKeyExpiringSoon) out.put("tailscale_key_expiring_soon", true);
             out.put("network_mode", networkMode(this));
             out.put("mcp_url", mcpUrl);
             out.put("accessibility_enabled", accessibilityEnabled);
             out.put("notification_listener_enabled", notifListenerEnabled);
             out.put("battery_optimization_ignored", batteryOptIgnored);
+            out.put("power_save_mode", powerSaveMode);
+            out.put("background_data_restricted", backgroundDataRestricted);
             out.put("post_notifications_granted", postNotifsGranted);
             out.put("screen_on", pm != null && pm.isInteractive());
             out.put("is_locked", km != null && km.isKeyguardLocked());
@@ -1310,11 +1753,23 @@ public class BridgeService extends Service {
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null) return;
             NotificationChannel ch = new NotificationChannel(
                     CHANNEL_ID, "DroidPod", NotificationManager.IMPORTANCE_LOW);
-            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (nm != null) nm.createNotificationChannel(ch);
+            nm.createNotificationChannel(ch);
+            NotificationChannel alerts = new NotificationChannel(
+                    ALERT_CHANNEL_ID, "DroidPod Alerts", NotificationManager.IMPORTANCE_DEFAULT);
+            alerts.setDescription("Connectivity, battery restriction, and Tailscale key expiry warnings");
+            nm.createNotificationChannel(alerts);
         }
+    }
+
+    private static PendingIntent launchMainIntent(Context ctx) {
+        Intent open = new Intent(ctx, MainActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(ctx, 0, open,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private Notification buildNotification(String text) {
@@ -1324,8 +1779,86 @@ public class BridgeService extends Service {
         return b.setContentTitle("DroidPod")
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_stat_droidpod)
+                .setContentIntent(launchMainIntent(this))
                 .setOngoing(true)
                 .build();
+    }
+
+    /**
+     * Posts or clears a heads-up alert notification when a condition can cut
+     * off DroidPod while the app is not open on screen.
+     */
+    public static void refreshAlertNotification(Context ctx) {
+        if (ctx == null) return;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, MODE_PRIVATE);
+            boolean setupDone = sp.getBoolean(KEY_SETUP_COMPLETED, false);
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            boolean batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+
+            String key = "";
+            String title = "";
+            String body = "";
+
+            if (tsKeyExpired) {
+                key = "key_expired";
+                title = "Tailscale key expired";
+                body = "Sign in again and disable key expiry in the Tailscale admin console.";
+            } else if (setupDone && !funnelReady && !authUrl.isEmpty()) {
+                key = "needs_login:" + authUrl;
+                title = "Tailscale sign-in required";
+                body = "Open DroidPod to reconnect this phone to your tailnet.";
+            } else if (setupDone && !batteryOk) {
+                key = "battery_opt";
+                title = "Battery optimization is on";
+                body = "Set DroidPod battery usage to Unrestricted so Android does not stop it.";
+            } else if (setupDone && powerSaveMode) {
+                key = "power_save";
+                title = "Battery Saver may pause DroidPod";
+                body = "Android Battery Saver can interrupt the Tailscale connection while idle.";
+            } else if (setupDone && backgroundDataRestricted) {
+                key = "data_saver";
+                title = "Data Saver is restricting DroidPod";
+                body = "Allow unrestricted background data for DroidPod to stay reachable.";
+            } else if (tsKeyExpiringSoon && tsKeyExpiryAt > 0L) {
+                int days = daysUntilKeyExpiry();
+                key = "key_expiring:" + days;
+                title = "Tailscale key expires soon";
+                body = (days <= 1 ? "Expires within 24 hours." : "Expires in " + days + " days.")
+                        + " Disable key expiry in the Tailscale admin console.";
+            } else if (!recentBackgroundKillNotice.isEmpty()) {
+                key = "bg_kill:" + recentBackgroundKillNotice;
+                title = "DroidPod was stopped by Android";
+                body = recentBackgroundKillNotice;
+            }
+
+            if (key.isEmpty()) {
+                if (!lastAlertKey.isEmpty()) {
+                    lastAlertKey = "";
+                    nm.cancel(ALERT_NOTIFICATION_ID);
+                }
+                return;
+            }
+            if (key.equals(lastAlertKey)) return;
+            lastAlertKey = key;
+
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(ctx, ALERT_CHANNEL_ID)
+                    : new Notification.Builder(ctx);
+            Notification alert = b.setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(new Notification.BigTextStyle().bigText(body))
+                    .setSmallIcon(R.drawable.ic_stat_droidpod)
+                    .setContentIntent(launchMainIntent(ctx))
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify(ALERT_NOTIFICATION_ID, alert);
+        } catch (Exception e) {
+            Log.w(TAG, "refreshAlertNotification failed: " + e.getClass().getSimpleName());
+        }
     }
 
     private void updateStatus(String status) {
@@ -1369,6 +1902,25 @@ public class BridgeService extends Service {
             issues.put(issueJson("battery_optimization_active",
                     "Set DroidPod battery usage to Unrestricted under Settings > Apps > DroidPod > Battery so Android does not stop it in the background."));
         }
+        if (powerSaveMode) {
+            issues.put(issueJson("power_save_mode_active",
+                    "Turn off Battery Saver on the phone so Android does not pause Tailscale while the screen is off."));
+        }
+        if (backgroundDataRestricted) {
+            issues.put(issueJson("background_data_restricted",
+                    "Allow unrestricted data usage for DroidPod under Settings > Apps > DroidPod > Mobile data & Wi-Fi."));
+        }
+        if (tsKeyExpired) {
+            issues.put(issueJson("tailscale_key_expired",
+                    "The Tailscale node key expired. Open DroidPod to sign in again and disable key expiry in the Tailscale admin console."));
+        } else if (tsKeyExpiringSoon && tsKeyExpiryAt > 0L) {
+            int days = daysUntilKeyExpiry();
+            issues.put(issueJson("tailscale_key_expiring_soon",
+                    "Tailscale node key expires in " + days + " day(s). Disable key expiry for this device in the Tailscale admin console."));
+        }
+        if (!recentBackgroundKillNotice.isEmpty()) {
+            issues.put(issueJson("background_kill_detected", recentBackgroundKillNotice));
+        }
         if (!postNotifsGranted) {
             issues.put(issueJson("post_notifications_denied",
                     "Allow notifications for DroidPod under Settings > Apps > DroidPod > Notifications so the foreground service status stays visible."));
@@ -1406,6 +1958,22 @@ public class BridgeService extends Service {
         if (instance == this) instance = null;
         clientCount = -1;
         funnelReady = false;
+        if (networkCallback != null) {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {
+            }
+            networkCallback = null;
+        }
+        if (powerReceiver != null) {
+            try {
+                unregisterReceiver(powerReceiver);
+            } catch (Exception ignored) {
+            }
+            powerReceiver = null;
+        }
+        monitorScheduler.shutdownNow();
         restartTsProcess();
         try {
             if (rpcServer != null) rpcServer.close();

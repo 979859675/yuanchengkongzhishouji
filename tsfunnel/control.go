@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -41,6 +43,9 @@ type controlStatus struct {
 	// Webhook is the outcome of recent webhook deliveries, for the app's
 	// status line. It holds no URL, secret or notification content.
 	Webhook webhookStatus `json:"webhook"`
+	// Tailscale is the live node health (online state, key expiry, runtime
+	// auth URL) once tsnet.Up has finished.
+	Tailscale *tailscaleHealth `json:"tailscale,omitempty"`
 }
 
 func (a *App) isPaused() bool { return a.paused.Load() }
@@ -71,6 +76,9 @@ func (a *App) controlStatus() controlStatus {
 		Paused:          a.isPaused(),
 		Webhook:         a.webhooks.snapshot(),
 	}
+	if wd := a.watchdog.Load(); wd != nil {
+		st.Tailscale = wd.snapshot()
+	}
 	for id := range a.connectedLocked() {
 		c := controlClient{ClientID: id, ClientName: id}
 		if rec, ok := a.state.Clients[id]; ok {
@@ -98,14 +106,47 @@ func (a *App) controlStatus() controlStatus {
 // in-memory state is cleared either way).
 func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	clients = len(a.connectedLocked())
 	tokens = len(a.state.Tokens)
 	a.state.Clients = make(map[string]OAuthClient)
 	a.state.Tokens = make(map[string]TokenRecord)
 	a.authCodes = make(map[string]AuthCodeRecord)
 	err = a.saveStateLocked()
+	a.mu.Unlock()
+	if a.lease != nil {
+		a.lease.clear()
+	}
 	return clients, tokens, err
+}
+
+// revokeClient drops one client's registration, access/refresh tokens, pending
+// authorization codes, and active screen lease without disturbing other clients.
+func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) {
+	a.mu.Lock()
+	_, hadClient := a.state.Clients[clientID]
+	delete(a.state.Clients, clientID)
+	for tok, rec := range a.state.Tokens {
+		if rec.ClientID == clientID {
+			delete(a.state.Tokens, tok)
+			tokens++
+		}
+	}
+	hadCode := false
+	for code, rec := range a.authCodes {
+		if rec.ClientID == clientID {
+			delete(a.authCodes, code)
+			hadCode = true
+		}
+	}
+	found = hadClient || tokens > 0 || hadCode
+	if found {
+		err = a.saveStateLocked()
+	}
+	a.mu.Unlock()
+	if a.lease != nil {
+		a.lease.clearOwner(clientID)
+	}
+	return found, tokens, err
 }
 
 func writeControlJSON(w http.ResponseWriter, status int, v any) {
@@ -123,6 +164,38 @@ func (a *App) controlHandler() http.Handler {
 			return
 		}
 		writeControlJSON(w, http.StatusOK, a.controlStatus())
+	})
+	mux.HandleFunc("/control/revoke", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
+			return
+		}
+		var body struct {
+			ClientID string `json:"client_id"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+			writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "client_id is required"})
+			return
+		}
+		clientID := strings.TrimSpace(body.ClientID)
+		if clientID == "" {
+			writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "client_id is required"})
+			return
+		}
+		found, tokens, err := a.revokeClient(clientID)
+		if !found {
+			writeControlJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "client_not_found"})
+			return
+		}
+		log.Printf("[Control] revoke: client=%s tokens=%d", clientID, tokens)
+		if err != nil {
+			log.Printf("[Control] revoke could not persist state: %v", err)
+			writeControlJSON(w, http.StatusInternalServerError, map[string]any{
+				"ok": false, "error": "persist_failed", "client_id": clientID, "revoked_tokens": tokens,
+			})
+			return
+		}
+		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "client_id": clientID, "revoked_tokens": tokens})
 	})
 	mux.HandleFunc("/control/revoke_all", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -156,6 +229,40 @@ func (a *App) controlHandler() http.Handler {
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "paused": a.isPaused()})
 	})
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
+	mux.HandleFunc("/control/network", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
+			return
+		}
+		var body struct {
+			Ifaces       string `json:"ifaces"`
+			DefaultIface string `json:"default_iface"`
+			Online       *bool  `json:"online"`
+			Reason       string `json:"reason"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil {
+			writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_json"})
+			return
+		}
+		online := true
+		if body.Online != nil {
+			online = *body.Online
+		}
+		rctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		rebound, err := a.net.applyUpdate(rctx, body.Ifaces, body.DefaultIface, online, strings.TrimSpace(body.Reason))
+		cancel()
+		resp := map[string]any{
+			"ok":      err == nil,
+			"online":  online,
+			"rebound": rebound,
+		}
+		if err != nil {
+			resp["error"] = err.Error()
+			writeControlJSON(w, http.StatusBadGateway, resp)
+			return
+		}
+		writeControlJSON(w, http.StatusOK, resp)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeControlJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
 	})

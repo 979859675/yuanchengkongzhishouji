@@ -123,6 +123,9 @@ type App struct {
 	paused atomic.Bool
 
 	webhooks *webhookSender
+	lease    *screenLease
+	net      *networkManager
+	watchdog atomic.Pointer[tsWatchdog]
 }
 
 func randomB64(n int) string {
@@ -213,52 +216,10 @@ func setupAndroidNetworkEnv() {
 	}
 
 	// Avoid netlink_route_socket SELinux denials on Android API 30+.
-	netmon.RegisterInterfaceGetter(func() ([]netmon.Interface, error) {
-		var out []netmon.Interface
-		// Parse optional ANDROID_IFACES="wlan0=192.168.1.10/24;rmnet0=10.0.0.2/32"
-		raw := strings.TrimSpace(os.Getenv("ANDROID_IFACES"))
-		idx := 1
-		if raw != "" {
-			for _, part := range strings.Split(raw, ";") {
-				kv := strings.SplitN(strings.TrimSpace(part), "=", 2)
-				if len(kv) != 2 {
-					continue
-				}
-				name, cidr := kv[0], kv[1]
-				ip, ipNet, err := net.ParseCIDR(cidr)
-				if err != nil {
-					continue
-				}
-				ipNet.IP = ip
-				out = append(out, netmon.Interface{
-					Interface: &net.Interface{
-						Index: idx,
-						MTU:   1500,
-						Name:  name,
-						Flags: net.FlagUp | net.FlagRunning | net.FlagMulticast,
-					},
-					AltAddrs: []net.Addr{ipNet},
-				})
-				idx++
-			}
-		}
-		if len(out) == 0 {
-			// Fallback synthetic non-loopback interface so netmon/magicsock proceed via DERP
-			_, ipNet, _ := net.ParseCIDR("192.0.2.2/24")
-			ipNet.IP = net.ParseIP("192.0.2.2")
-			out = append(out, netmon.Interface{
-				Interface: &net.Interface{
-					Index: 1,
-					MTU:   1500,
-					Name:  "wlan0",
-					Flags: net.FlagUp | net.FlagRunning | net.FlagMulticast,
-				},
-				AltAddrs: []net.Addr{ipNet},
-			})
-		}
-		return out, nil
-	})
-	setDefaultRouteInterface("wlan0")
+	// Seed from the launch environment and let /control/network update the
+	// snapshot live when Android switches Wi-Fi/cellular interfaces.
+	updateAndroidIfaces(os.Getenv("ANDROID_IFACES"), os.Getenv("ANDROID_DEFAULT_IFACE"))
+	netmon.RegisterInterfaceGetter(currentAndroidIfaces)
 
 	// Quick sanity check on system cert pool
 	if pool, err := x509.SystemCertPool(); err != nil || pool == nil {
@@ -277,6 +238,8 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	}
 	a.pairingCode = a.fetchPairingCode
 	a.webhooks = newWebhookSender(a.isPaused)
+	a.lease = newScreenLease(func() time.Time { return a.now() })
+	a.net = newNetworkManager(func() time.Time { return a.now() })
 	a.loadState()
 	return a
 }
@@ -373,25 +336,34 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func (a *App) checkBearer(r *http.Request) bool {
+func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
 	auth := r.Header.Get("Authorization")
 	if !strings.HasPrefix(auth, "Bearer ") {
-		return false
+		return rpcCaller{}, false
 	}
 	tok := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
 	if tok == "" {
-		return false
+		return rpcCaller{}, false
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	rec, ok := a.state.Tokens[tok]
 	if !ok {
-		return false
+		return rpcCaller{}, false
 	}
 	if rec.ExpiresAt > 0 && time.Now().UnixMilli() > rec.ExpiresAt {
-		return false
+		return rpcCaller{}, false
 	}
-	return true
+	caller := rpcCaller{ClientID: rec.ClientID}
+	if c, ok := a.state.Clients[rec.ClientID]; ok {
+		caller.ClientName = c.ClientName
+	}
+	return caller, true
+}
+
+func (a *App) checkBearer(r *http.Request) bool {
+	_, ok := a.authenticateBearer(r)
+	return ok
 }
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -641,7 +613,8 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 
 	case "/mcp":
-		if !a.checkBearer(r) {
+		caller, ok := a.authenticateBearer(r)
+		if !ok {
 			setCORS(w)
 			w.Header().Set("WWW-Authenticate", fmt.Sprintf(`Bearer resource_metadata="%s/.well-known/oauth-protected-resource"`, base))
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
@@ -689,6 +662,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
 				return
 			}
+			ctx := withCaller(r.Context(), caller)
 			trimmed := bytes.TrimSpace(raw)
 			if len(trimmed) > 0 && trimmed[0] == '[' {
 				var batch []map[string]any
@@ -698,7 +672,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				var resps []map[string]any
 				for _, item := range batch {
-					if resp := a.handleRPC(r.Context(), item); resp != nil {
+					if resp := a.handleRPC(ctx, item); resp != nil {
 						resps = append(resps, resp)
 					}
 				}
@@ -715,7 +689,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
 				return
 			}
-			resp := a.handleRPC(r.Context(), single)
+			resp := a.handleRPC(ctx, single)
 			if resp == nil {
 				setCORS(w)
 				w.WriteHeader(http.StatusAccepted)
@@ -798,6 +772,10 @@ func main() {
 		log.Fatalf("tsnet.LocalClient failed: %v", err)
 	}
 
+	app.net.setRebind(func(ctx context.Context) error {
+		return triggerLocalRebind(ctx, lc)
+	})
+
 	// Webhooks to other tailnet devices leave through this node.
 	app.webhooks.setTailnet(srv.Dial, func(ctx context.Context, host string) []netip.Addr {
 		st, err := lc.Status(ctx)
@@ -815,8 +793,29 @@ func main() {
 	}
 	defer ln.Close()
 
-	serveErr := make(chan error, 1)
+	serveErr := make(chan error, 2)
 	go func() { serveErr <- http.Serve(ln, app) }()
+
+	// Monitor runtime Tailscale health: detect key expiry / NeedsLogin,
+	// trigger a rebind if stuck offline, and recycle the process if recovery
+	// still fails so BridgeService brings up a clean session.
+	watchdogCtx, watchdogCancel := context.WithCancel(context.Background())
+	defer watchdogCancel()
+	wd := newTSWatchdog(
+		app.now,
+		app.net.isOnline,
+		app.net.rebind,
+		lc.StartLoginInteractive,
+		func(reason string) {
+			select {
+			case serveErr <- fmt.Errorf("watchdog restart: %s", reason):
+			default:
+			}
+			_ = ln.Close()
+		},
+	)
+	app.watchdog.Store(wd)
+	go wd.run(watchdogCtx, lc, watchdogPollInterval)
 
 	// Provision the Let's Encrypt cert up front so the first client request
 	// does not stall on ACME, and so the app can show progress meanwhile.

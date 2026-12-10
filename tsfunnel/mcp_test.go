@@ -16,6 +16,8 @@ type bridgeRequest struct {
 	Action     string         `json:"action"`
 	Params     map[string]any `json:"params"`
 	DeadlineMs int            `json:"deadline_ms"`
+	CallerName string         `json:"caller_name,omitempty"`
+	LeaseTTLMs int64          `json:"lease_ttl_ms,omitempty"`
 }
 
 // newBridgeApp returns an App whose phone bridge is the given handler. The

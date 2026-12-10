@@ -61,14 +61,25 @@ func transportError(err error) *phoneError {
 }
 
 func (a *App) callPhoneRPC(ctx context.Context, action string, params map[string]any) (json.RawMessage, error) {
+	return a.callPhoneRPCWithMeta(ctx, action, params, "", 0)
+}
+
+func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params map[string]any, callerName string, leaseTTLMs int64) (json.RawMessage, error) {
 	if params == nil {
 		params = map[string]any{}
 	}
-	payload, _ := json.Marshal(map[string]any{
+	reqBody := map[string]any{
 		"action":      action,
 		"params":      params,
 		"deadline_ms": phoneBudgetMs,
-	})
+	}
+	if callerName != "" {
+		reqBody["caller_name"] = callerName
+	}
+	if leaseTTLMs > 0 {
+		reqBody["lease_ttl_ms"] = leaseTTLMs
+	}
+	payload, _ := json.Marshal(reqBody)
 	req, err := http.NewRequestWithContext(ctx, "POST", a.localRPCURL, bytes.NewReader(payload))
 	if err != nil {
 		return nil, &phoneError{outcomeNotSent, "bridge_unreachable", err.Error()}
@@ -129,22 +140,23 @@ const mcpInstructions = "DroidPod drives a real Android phone. " +
 type toolSpec struct {
 	action   string
 	mutating bool
+	screen   screenUse
 }
 
 var toolActions = map[string]toolSpec{
-	"phone_status":             {"status", false},
-	"phone_get_tree":           {"get_tree", false},
-	"phone_screenshot":         {"screenshot", false},
-	"phone_wait":               {"wait", false},
-	"phone_list_apps":          {"list_apps", false},
-	"phone_notifications":      {"get_notifications", false},
-	"phone_click":              {"click", true},
-	"phone_type":               {"type", true},
-	"phone_scroll":             {"scroll", true},
-	"phone_global_action":      {"global_action", true},
-	"phone_open_app":           {"open_app", true},
-	"phone_open_url":           {"open_url", true},
-	"phone_reply_notification": {"reply_notification", true},
+	"phone_status":             {"status", false, screenNone},
+	"phone_get_tree":           {"get_tree", false, screenRead},
+	"phone_screenshot":         {"screenshot", false, screenRead},
+	"phone_wait":               {"wait", false, screenRead},
+	"phone_list_apps":          {"list_apps", false, screenNone},
+	"phone_notifications":      {"get_notifications", false, screenNone},
+	"phone_click":              {"click", true, screenControl},
+	"phone_type":               {"type", true, screenControl},
+	"phone_scroll":             {"scroll", true, screenControl},
+	"phone_global_action":      {"global_action", true, screenControl},
+	"phone_open_app":           {"open_app", true, screenControl},
+	"phone_open_url":           {"open_url", true, screenControl},
+	"phone_reply_notification": {"reply_notification", true, screenNone},
 }
 
 func schema(required []string, props map[string]any) map[string]any {
@@ -174,7 +186,7 @@ var returnTreeProp = prop("boolean", "Default true: wait for the screen to settl
 var mcpTools = []map[string]any{
 	{
 		"name":        "phone_status",
-		"description": "Phone state: screen_on, is_locked, ime_visible, screen_size, foreground_package, top windows, service health (accessibility_enabled, notification_listener_enabled, battery_optimization_ignored, post_notifications_granted, plus issues[] with code and user_action only when a permission or setup check needs user attention), sensitive_app_active (the foreground app is protected by Sensitive App Guard and cannot be read or touched), and last_actions (the 5 most recent inputs with their outcome). Read last_actions after an `unknown` outcome before retrying.",
+		"description": "Phone state: screen_on, is_locked, ime_visible, screen_size, foreground_package, top windows, service health (accessibility_enabled, notification_listener_enabled, battery_optimization_ignored, post_notifications_granted, plus issues[] with code and user_action only when a permission or setup check needs user attention), sensitive_app_active (the foreground app is protected by Sensitive App Guard and cannot be read or touched), screen_lease (present while a client holds the screen lease, with owner, mine, in_flight and expires_in_ms), and last_actions (the 5 most recent inputs with their outcome). Read last_actions after an `unknown` outcome before retrying.",
 		"inputSchema": schema(nil, map[string]any{}),
 	},
 	{
@@ -303,7 +315,7 @@ var mcpTools = []map[string]any{
 
 // errorHints tell the agent what to do next for each error_code.
 var errorHints = map[string]string{
-	"busy":                           "Another input is still running. Wait for it (phone_status.last_actions), then retry.",
+	"busy":                           "Another client or input is using the phone. Wait briefly (see retry_after_ms or phone_status), then retry.",
 	"stale_node":                     "Use a node_id from the screen attached to this result.",
 	"ambiguous_selector":             "Pick one of candidates[].node_id and call again with node_id.",
 	"no_match":                       "Check the attached screen for the exact text, or scroll with until_text.",
@@ -526,6 +538,41 @@ func errorResult(id any, mutating bool, err error) map[string]any {
 	return textResult(id, marshalResult(m), true)
 }
 
+func leaseBusyResult(id any, mutating bool, c *leaseConflict) map[string]any {
+	m := map[string]any{
+		"error_code":     "busy",
+		"error":          formatConflictMessage(c),
+		"busy_by":        c.OwnerName,
+		"retry_after_ms": c.RetryAfterMs,
+	}
+	if mutating {
+		m["outcome"] = outcomeNotSent
+	}
+	if c.InFlight {
+		m["in_flight"] = true
+	}
+	addHint(m, "busy")
+	return textResult(id, marshalResult(m), true)
+}
+
+func injectScreenLease(raw json.RawMessage, snap *leaseSnapshot) json.RawMessage {
+	if snap == nil {
+		return raw
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var m map[string]any
+	if err := dec.Decode(&m); err != nil || m == nil {
+		return raw
+	}
+	m["screen_lease"] = snap
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
 func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any {
 	id := msg["id"]
 	method, _ := msg["method"].(string)
@@ -571,10 +618,34 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 				"error":   map[string]any{"code": -32601, "message": "Unknown tool: " + name},
 			}
 		}
-		log.Printf("[MCP] tools/call %s", name)
-		res, err := a.callPhoneRPC(ctx, spec.action, args)
+		caller, hasCaller := callerFromContext(ctx)
+		if hasCaller {
+			log.Printf("[MCP] tools/call %s (client=%s)", name, caller.ClientID)
+		} else {
+			log.Printf("[MCP] tools/call %s", name)
+		}
+		var leaseTTLMs int64
+		var callerName string
+		if hasCaller {
+			callerName = caller.displayName()
+		}
+		if a.lease != nil && hasCaller && spec.screen != screenNone {
+			release, ttl, conflict := a.lease.acquire(caller, name, spec.screen)
+			if conflict != nil {
+				log.Printf("[MCP] tools/call %s rejected: busy (client=%s, owner=%s)", name, caller.ClientID, conflict.OwnerID)
+				return leaseBusyResult(id, spec.mutating, conflict)
+			}
+			leaseTTLMs = ttl.Milliseconds()
+			defer release()
+		}
+		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, callerName, leaseTTLMs)
 		if err != nil {
 			return errorResult(id, spec.mutating, err)
+		}
+		if name == "phone_status" && a.lease != nil {
+			if snap := a.lease.snapshot(caller.ClientID); snap != nil {
+				res = injectScreenLease(res, snap)
+			}
 		}
 		if name == "phone_screenshot" {
 			var shot struct {
