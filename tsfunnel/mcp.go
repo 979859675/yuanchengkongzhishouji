@@ -174,7 +174,7 @@ var returnTreeProp = prop("boolean", "Default true: wait for the screen to settl
 var mcpTools = []map[string]any{
 	{
 		"name":        "phone_status",
-		"description": "Phone state: screen_on, is_locked, ime_visible, screen_size, foreground_package, top windows, service health, sensitive_app_active (the foreground app is protected by Sensitive App Guard and cannot be read or touched), and last_actions (the 5 most recent inputs with their outcome). Read last_actions after an `unknown` outcome before retrying.",
+		"description": "Phone state: screen_on, is_locked, ime_visible, screen_size, foreground_package, top windows, service health (accessibility_enabled, notification_listener_enabled, battery_optimization_ignored, post_notifications_granted, plus issues[] with code and user_action only when a permission or setup check needs user attention), sensitive_app_active (the foreground app is protected by Sensitive App Guard and cannot be read or touched), and last_actions (the 5 most recent inputs with their outcome). Read last_actions after an `unknown` outcome before retrying.",
 		"inputSchema": schema(nil, map[string]any{}),
 	},
 	{
@@ -226,6 +226,7 @@ var mcpTools = []map[string]any{
 			"direction":   enumProp("Default down.", "down", "up", "left", "right"),
 			"node_id":     prop("integer", "Scrollable node from the latest tree. Default: the largest one."),
 			"until_text":  prop("string", "Stop as soon as this text (or description) is visible."),
+			"exact":       prop("boolean", "With until_text: require an exact match (case-insensitive) instead of a substring match. Default false."),
 			"max_scrolls": prop("integer", "With until_text: default 8, max 25."),
 			"x1":          prop("integer", "Coordinate swipe start x; use with y1, x2, y2 instead of direction."),
 			"y1":          prop("integer", ""),
@@ -237,10 +238,11 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_wait",
-		"description": "Wait up to timeout_ms until every given condition holds, then return the screen: text is visible, text_gone is no longer visible, package is the foreground app. matched:false with budget_exhausted:true means it timed out. Use this instead of polling phone_get_tree. Text inside input fields does not count.",
+		"description": "Wait up to timeout_ms until every given condition holds, then return the screen: text is visible, text_gone is no longer visible, package is the foreground app. Set exact:true to require exact (case-insensitive) text matching instead of substring matching. matched:false with budget_exhausted:true means it timed out. Use this instead of polling phone_get_tree. Text inside input fields does not count.",
 		"inputSchema": schema(nil, map[string]any{
 			"text":        prop("string", "Text or description that must be visible."),
 			"text_gone":   prop("string", "Text or description that must have disappeared."),
+			"exact":       prop("boolean", "Require an exact match (case-insensitive) for text / text_gone instead of a substring match. Default false."),
 			"package":     prop("string", "Package that must be in the foreground."),
 			"timeout_ms":  prop("integer", "Default 5000, max 10000."),
 			"return_tree": prop("boolean", "Default true. false returns only matched / waited_ms."),

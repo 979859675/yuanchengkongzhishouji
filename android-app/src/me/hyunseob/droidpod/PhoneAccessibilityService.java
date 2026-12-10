@@ -53,6 +53,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private static final int SETTLE_QUIET_MS = 280;
     private static final int SETTLE_MAX_MS = 1400;
+    private static final int LAYOUT_SAMPLE_NODES = 80;
+    private static final int FINISH_TOTAL_BUDGET_MS = 2200;
     /** A performAction() that fails only after this long may still have been delivered. */
     private static final int SLOW_ACTION_MS = 2000;
     private static final int MAX_VISIT = 2000;
@@ -203,9 +205,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     /**
-     * Window ids and bounds, or null while the active window is still sliding
-     * in: mid-transition it reports bounds partly off screen, and every node
-     * under it inherits the offset.
+     * Window ids and bounds, or null while an active/focused window is still
+     * sliding onto the screen: mid-transition it reports bounds partly off
+     * screen, and every node under it inherits the offset.
      */
     private String windowsSignature() {
         int[] size = screenSize();
@@ -213,7 +215,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Rect b = new Rect();
         for (AccessibilityWindowInfo w : windowsSafe()) {
             w.getBoundsInScreen(b);
-            if (w.isActive() && (b.left < 0 || b.top < 0 || b.right > size[0] || b.bottom > size[1])) {
+            if ((w.isActive() || w.isFocused())
+                    && (b.left < 0 || b.top < 0 || b.right > size[0] || b.bottom > size[1])) {
                 return null;
             }
             sb.append(w.getId()).append(':').append(b.flattenToString()).append(';');
@@ -221,16 +224,56 @@ public class PhoneAccessibilityService extends AccessibilityService {
         return sb.toString();
     }
 
-    /** Waits until two consecutive looks at the windows agree, i.e. transitions have finished. */
-    private void waitWindowsStable(long maxMs) {
+    /**
+     * Window bounds plus a BFS sample of visible node bounds in the active
+     * window. Bottom sheets and modal dialogs often keep a full-screen Window
+     * while animating an inner container's translationY; sampling the active
+     * tree detects those slides even when no accessibility events fire during
+     * the property animation.
+     */
+    private String layoutSignature() {
+        String winSig = windowsSignature();
+        if (winSig == null) return null;
+        StringBuilder sb = new StringBuilder(winSig);
+        AccessibilityNodeInfo root = getActiveRoot();
+        if (root != null) {
+            Rect b = new Rect();
+            int hash = 17;
+            int visited = 0;
+            ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+            q.add(root);
+            while (!q.isEmpty() && visited < LAYOUT_SAMPLE_NODES) {
+                AccessibilityNodeInfo n = q.poll();
+                visited++;
+                n.getBoundsInScreen(b);
+                hash = 31 * hash + b.left;
+                hash = 31 * hash + b.top;
+                hash = 31 * hash + b.right;
+                hash = 31 * hash + b.bottom;
+                int cc = n.getChildCount();
+                hash = 31 * hash + cc;
+                for (int i = 0; i < cc && visited + q.size() < LAYOUT_SAMPLE_NODES; i++) {
+                    AccessibilityNodeInfo c = n.getChild(i);
+                    if (c != null && c.isVisibleToUser()) q.add(c);
+                }
+            }
+            sb.append("r:").append(root.getWindowId()).append(':').append(visited).append(':').append(hash);
+        }
+        sb.append(":e").append(lastUiEventAt);
+        return sb.toString();
+    }
+
+    /** Waits until two consecutive looks at windows and active layout agree, i.e. transitions have finished. */
+    private void waitLayoutStable(long maxMs) {
         long end = now() + maxMs;
         String prev = null;
         while (true) {
-            String sig = windowsSignature();
+            refreshCache();
+            String sig = layoutSignature();
             if (sig != null && sig.equals(prev)) return;
             if (now() >= end) return;
             prev = sig;
-            sleep(90);
+            sleep(100);
         }
     }
 
@@ -1083,7 +1126,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (busy) settle(t, 150, 700);
         String sig = windowsSignature();
         if (busy || sig == null) {
-            waitWindowsStable(900);
+            waitLayoutStable(900);
             refreshCache();
         }
     }
@@ -1100,7 +1143,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
     public void finishAction(JSONObject out, Snapshot before, long actionAt, JSONObject p) throws Exception {
         if (!p.optBoolean("return_tree", true)) return;
         settle(actionAt, SETTLE_QUIET_MS, SETTLE_MAX_MS);
-        waitWindowsStable(1200);
+        long stableBudget = Math.min(1200, Math.max(400, (actionAt + FINISH_TOTAL_BUDGET_MS) - now()));
+        waitLayoutStable(stableBudget);
         refreshCache();
         Capture cap = capture(p);
         if (before != null) {
@@ -1113,7 +1157,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     /** The screen attached to a failed input, after whatever it set off has settled. */
     public JSONObject captureAfterFailure(JSONObject p) throws Exception {
         settle(now(), 150, 600);
-        waitWindowsStable(800);
+        waitLayoutStable(800);
         refreshCache();
         return captureScreen(p);
     }
@@ -1442,9 +1486,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
         // Promote to a clickable ancestor only when the target itself is not
         // clickable, and deliver exactly one action.
+        // Web DOM nodes (Chrome Custom Tabs, Android WebView, GeckoView) often
+        // report ACTION_CLICK=true while only moving focus instead of firing
+        // touch/pointer handlers on SPA tabs and custom controls. Deliver a
+        // single real touch gesture up front so the click is never sent twice.
+        boolean preferGesture = isWebContentNode(target);
         AccessibilityNodeInfo actionable = actionableAncestor(target, longClick);
         long at = now();
-        if (actionable != null) {
+        if (!preferGesture && actionable != null) {
             boolean ok = actionable.performAction(longClick
                     ? AccessibilityNodeInfo.ACTION_LONG_CLICK
                     : AccessibilityNodeInfo.ACTION_CLICK);
@@ -1468,20 +1517,67 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Rect r = new Rect();
         target.getBoundsInScreen(r);
         int[] size = screenSize();
-        if (!r.intersect(0, 0, size[0], size[1])) {
-            throw BridgeException.notSent("not_visible", "The target is off screen.").withScreen();
+        boolean onScreen = r.intersect(0, 0, size[0], size[1]) && r.width() >= 4 && r.height() >= 4;
+        if (onScreen) {
+            int cx = r.centerX();
+            int cy = r.centerY();
+            rejectIfCovered(cx, cy, target.getWindowId(), false);
+            at = now();
+            requireCompleted(tap(cx, cy, longClick));
+            out.put("outcome", BridgeException.SENT);
+            out.put("method", preferGesture ? "gesture_web" : "gesture_bounds_fallback");
+            out.put("x", cx);
+            out.put("y", cy);
+            finishAction(out, before, at, p);
+            return out;
         }
-        int cx = r.centerX();
-        int cy = r.centerY();
-        rejectIfCovered(cx, cy, target.getWindowId(), false);
-        at = now();
-        requireCompleted(tap(cx, cy, longClick));
-        out.put("outcome", BridgeException.SENT);
-        out.put("method", "gesture_bounds_fallback");
-        out.put("x", cx);
-        out.put("y", cy);
-        finishAction(out, before, at, p);
-        return out;
+        if (preferGesture && actionable != null) {
+            at = now();
+            boolean ok = actionable.performAction(longClick
+                    ? AccessibilityNodeInfo.ACTION_LONG_CLICK
+                    : AccessibilityNodeInfo.ACTION_CLICK);
+            long took = now() - at;
+            if (ok) {
+                out.put("outcome", BridgeException.SENT);
+                out.put("method", "accessibility_action");
+                if (!actionable.equals(target)) out.put("promoted_to_parent", true);
+                finishAction(out, before, at, p);
+                return out;
+            }
+            if (took > SLOW_ACTION_MS) {
+                throw BridgeException.unknown("action_timeout",
+                        "The app took " + took + "ms to refuse the click; it may still have registered.")
+                        .withScreen();
+            }
+        }
+        throw BridgeException.notSent("not_visible", "The target is off screen.").withScreen();
+    }
+
+    /**
+     * Whether node is a DOM node inside a WebView / Chrome Custom Tab / browser
+     * engine (as opposed to the browser's own native toolbar or an Android view).
+     */
+    private static boolean isWebContentNode(AccessibilityNodeInfo node) {
+        if (node == null) return false;
+        try {
+            Bundle extras = node.getExtras();
+            if (extras != null && extras.containsKey("AccessibilityNodeInfo.chromeRole")) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        AccessibilityNodeInfo cur = node;
+        for (int up = 0; up < 48 && cur != null; up++) {
+            CharSequence cls = cur.getClassName();
+            if (cls != null) {
+                String c = cls.toString();
+                if ("android.webkit.WebView".equals(c) || c.endsWith(".WebView") || c.endsWith(".GeckoView")) {
+                    return up > 0;
+                }
+            }
+            cur = cur.getParent();
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------- type
@@ -1895,11 +1991,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
     /**
      * One pass that both looks for text and fingerprints what is visible.
      * Editable nodes never match: a search box holding the query is not a result.
+     * When exact is false, an exact match still wins over an earlier substring match.
      */
-    private static Scan scan(AccessibilityNodeInfo root, String needle) {
+    private static Scan scan(AccessibilityNodeInfo root, String needle, boolean exact) {
         final Scan s = new Scan();
         final String q = needle == null ? null : needle.trim().toLowerCase(Locale.ROOT);
         final Rect r = new Rect();
+        final boolean[] exactHit = {false};
         walk(root, n -> {
             CharSequence t = n.getText();
             CharSequence d = n.getContentDescription();
@@ -1912,14 +2010,26 @@ public class PhoneAccessibilityService extends AccessibilityService {
             h = 31 * h + r.right;
             h = 31 * h + r.bottom;
             s.fingerprint = h;
-            if (q != null && s.match == null && !n.isEditable()) {
+            if (q != null && !exactHit[0] && !n.isEditable()) {
                 String[] td = shownText(n);
-                if (td[0].toLowerCase(Locale.ROOT).contains(q)) {
+                String tl = td[0].toLowerCase(Locale.ROOT);
+                String dl = td[1].toLowerCase(Locale.ROOT);
+                if (tl.equals(q)) {
                     s.match = n;
                     s.matched = td[0];
-                } else if (td[1].toLowerCase(Locale.ROOT).contains(q)) {
+                    exactHit[0] = true;
+                } else if (dl.equals(q)) {
                     s.match = n;
                     s.matched = td[1];
+                    exactHit[0] = true;
+                } else if (!exact && s.match == null) {
+                    if (tl.contains(q)) {
+                        s.match = n;
+                        s.matched = td[0];
+                    } else if (dl.contains(q)) {
+                        s.match = n;
+                        s.matched = td[1];
+                    }
                 }
             }
             return true;
@@ -2026,6 +2136,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             throw BridgeException.notSent("invalid_args", "direction must be down, up, left or right.");
         }
         String untilText = optStr(p, "until_text");
+        boolean exact = p.optBoolean("exact", false);
         int maxScrolls = Math.max(1, Math.min(p.optInt("max_scrolls", 8), 25));
         Integer nodeId = optInt(p, "node_id");
         guardInput(false);
@@ -2052,7 +2163,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         String method = null;
         String stoppedBy = null;
 
-        Scan seen = scan(root, untilText);
+        Scan seen = scan(root, untilText, exact);
         boolean found = untilText != null && seen.match != null;
         int rounds = untilText != null ? maxScrolls : 1;
 
@@ -2085,7 +2196,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             settle(at, 200, 900);
             refreshCache();
             root = getActiveRoot();
-            Scan after = scan(root, untilText);
+            Scan after = scan(root, untilText, exact);
             if (untilText != null && after.match != null) {
                 seen = after;
                 found = true;
@@ -2165,6 +2276,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         String text = optStr(p, "text");
         String textGone = optStr(p, "text_gone");
         String pkg = optStr(p, "package");
+        boolean exact = p.optBoolean("exact", false);
         if (text == null && textGone == null && pkg == null) {
             throw BridgeException.failed("invalid_args", "Provide text, text_gone or package.");
         }
@@ -2184,10 +2296,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
             Scan s = null;
             if (pkg != null && !pkg.equals(foregroundPackage())) ok = false;
             if (ok && text != null) {
-                s = scan(root, text);
+                s = scan(root, text, exact);
                 if (s.match == null) ok = false;
             }
-            if (ok && textGone != null && scan(root, textGone).match != null) ok = false;
+            if (ok && textGone != null && scan(root, textGone, exact).match != null) ok = false;
             if (ok) {
                 matched = true;
                 hit = s;

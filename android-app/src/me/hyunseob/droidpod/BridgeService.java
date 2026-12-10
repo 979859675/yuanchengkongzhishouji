@@ -1,5 +1,6 @@
 package me.hyunseob.droidpod;
 
+import android.Manifest;
 import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -1027,13 +1028,20 @@ public class BridgeService extends Service {
         if ("status".equals(action)) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            boolean accessibilityEnabled = ax != null;
+            boolean notifListenerEnabled = NotificationBridgeService.instance != null;
+            boolean batteryOptIgnored = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+            boolean postNotifsGranted = postNotificationsGranted();
+
             JSONObject out = new JSONObject();
             out.put("standalone_on_phone", true);
             out.put("funnel_ready", funnelReady);
             out.put("network_mode", networkMode(this));
             out.put("mcp_url", mcpUrl);
-            out.put("accessibility_enabled", ax != null);
-            out.put("notification_listener_enabled", NotificationBridgeService.instance != null);
+            out.put("accessibility_enabled", accessibilityEnabled);
+            out.put("notification_listener_enabled", notifListenerEnabled);
+            out.put("battery_optimization_ignored", batteryOptIgnored);
+            out.put("post_notifications_granted", postNotifsGranted);
             out.put("screen_on", pm != null && pm.isInteractive());
             out.put("is_locked", km != null && km.isKeyguardLocked());
             if (ax != null) {
@@ -1048,6 +1056,11 @@ public class BridgeService extends Service {
                     ? ax.sensitiveOnScreen() != null
                     : guard && SensitiveApps.isSensitive(PhoneAccessibilityService.lastPackage));
             if (inputLock.isLocked()) out.put("busy_with", "phone_" + busyWith);
+
+            JSONArray issues = collectStatusIssues(
+                    accessibilityEnabled, notifListenerEnabled, batteryOptIgnored, postNotifsGranted);
+            if (issues.length() > 0) out.put("issues", issues);
+
             out.put("last_actions", journalJson());
             out.put("model", Build.MODEL);
             out.put("android", Build.VERSION.RELEASE);
@@ -1321,6 +1334,48 @@ public class BridgeService extends Service {
         if (nm != null) {
             nm.notify(1, buildNotification(isPaused(this) ? PAUSED_STATUS : lastStatus));
         }
+    }
+
+    private boolean postNotificationsGranted() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        return nm == null || nm.areNotificationsEnabled();
+    }
+
+    private static JSONArray collectStatusIssues(
+            boolean accessibilityEnabled,
+            boolean notifListenerEnabled,
+            boolean batteryOptIgnored,
+            boolean postNotifsGranted) throws Exception {
+        JSONArray issues = new JSONArray();
+        if (!accessibilityEnabled) {
+            issues.put(issueJson("accessibility_disabled",
+                    "Enable DroidPod under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."));
+        }
+        if (!notifListenerEnabled) {
+            issues.put(issueJson("notification_listener_disabled",
+                    "Enable Notification access for DroidPod under Settings > Notifications > Notification access."));
+        }
+        if (!batteryOptIgnored) {
+            issues.put(issueJson("battery_optimization_active",
+                    "Set DroidPod battery usage to Unrestricted under Settings > Apps > DroidPod > Battery so Android does not stop it in the background."));
+        }
+        if (!postNotifsGranted) {
+            issues.put(issueJson("post_notifications_denied",
+                    "Allow notifications for DroidPod under Settings > Apps > DroidPod > Notifications so the foreground service status stays visible."));
+        }
+        if (!setupError.isEmpty()) {
+            issues.put(issueJson("tailscale_setup_incomplete",
+                    "Finish Tailscale setup in the DroidPod app: " + setupError));
+        }
+        return issues;
+    }
+
+    private static JSONObject issueJson(String code, String userAction) throws Exception {
+        return new JSONObject().put("code", code).put("user_action", userAction);
     }
 
     private static String randomHex(int bytes) {

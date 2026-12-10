@@ -310,13 +310,13 @@ line per node.
 
 | Tool | What it does |
 | --- | --- |
-| `phone_status` | Screen / lock / keyboard state, `screen_size`, `foreground_package`, top windows, service health, `network_mode`, `sensitive_app_active`, and `last_actions` (the 5 most recent inputs with their outcome) |
+| `phone_status` | Screen / lock / keyboard state, `screen_size`, `foreground_package`, top windows, service health (`battery_optimization_ignored`, `post_notifications_granted`, `issues[]` when setup needs attention), `network_mode`, `sensitive_app_active`, and `last_actions` (the 5 most recent inputs with their outcome) |
 | `phone_get_tree` | The current screen as a compact tree (`format: "json"` for one object per node). `only_interactive`, `max_nodes` |
 | `phone_screenshot` | Visual fallback for canvases, WebViews and images: a JPEG plus the real screen dimensions. Android 11+ |
-| `phone_wait` | Wait up to 10 s for `text`, `text_gone` and/or `package`, then return the screen. Use instead of polling |
+| `phone_wait` | Wait up to 10 s for `text`, `text_gone` (optional `exact: true`) and/or `package`, then return the screen. Use instead of polling |
 | `phone_click` | Click by `node_id`, `text`, `res_id`, or `x`/`y` (`coord_space: "screenshot"` for image pixels); `long_click`. Never delivered twice |
 | `phone_type` | Set the text of the focused field or of `node_id` (any Unicode); `append`, `submit` (the field's IME action) |
-| `phone_scroll` | Scroll by `direction`, keep going `until_text` is visible, or swipe between coordinates |
+| `phone_scroll` | Scroll by `direction`, keep going `until_text` is visible (optional `exact: true`), or swipe between coordinates |
 | `phone_global_action` | `back`, `home`, `recents`, `notifications`, `wake` |
 | `phone_list_apps` | Installed launchable apps, optionally filtered by `query` |
 | `phone_open_app` | Launch by package or display name; `launched` reports whether it reached the foreground |

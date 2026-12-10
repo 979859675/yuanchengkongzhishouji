@@ -97,15 +97,63 @@ func TestToolsListCoversAllThirteenTools(t *testing.T) {
 }
 
 func TestNewToolsReachTheirBridgeActions(t *testing.T) {
-	var got []string
+	var got []bridgeRequest
 	app := newBridgeApp(t, func(req bridgeRequest) any {
-		got = append(got, req.Action)
+		got = append(got, req)
 		return map[string]any{"matched": true}
 	})
-	callTool(t, app, context.Background(), "phone_wait", map[string]any{"text": "Wi-Fi"})
+	callTool(t, app, context.Background(), "phone_wait", map[string]any{"text": "Open", "exact": true})
 	callTool(t, app, context.Background(), "phone_open_url", map[string]any{"url": "https://example.com"})
-	if strings.Join(got, ",") != "wait,open_url" {
-		t.Fatalf("bridge actions = %v, want [wait open_url]", got)
+	if len(got) != 2 || got[0].Action != "wait" || got[1].Action != "open_url" {
+		t.Fatalf("bridge requests = %+v, want [wait open_url]", got)
+	}
+	if got[0].Params["exact"] != true {
+		t.Errorf("phone_wait exact was not forwarded: %v", got[0].Params)
+	}
+}
+
+func TestExactSchemaExposedOnWaitAndScroll(t *testing.T) {
+	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
+	resp := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
+	found := map[string]bool{}
+	for _, tool := range tools {
+		name, _ := tool["name"].(string)
+		if name == "phone_wait" || name == "phone_scroll" {
+			props := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)
+			p, ok := props["exact"].(map[string]any)
+			if !ok || p["type"] != "boolean" {
+				t.Errorf("%s missing boolean exact property: %v", name, props["exact"])
+			}
+			found[name] = true
+		}
+	}
+	if len(found) != 2 {
+		t.Fatalf("checked %v, want phone_wait and phone_scroll", found)
+	}
+}
+
+func TestStatusIssuesPassThroughCompact(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		return map[string]any{
+			"battery_optimization_ignored": false,
+			"post_notifications_granted":   true,
+			"issues": []any{
+				map[string]any{"code": "battery_optimization_active", "user_action": "Set battery to Unrestricted."},
+			},
+		}
+	})
+	text, isError := callTool(t, app, context.Background(), "phone_status", nil)
+	if isError {
+		t.Fatalf("phone_status with issues should not be a tool error: %s", text)
+	}
+	m := decode(t, text)
+	if m["battery_optimization_ignored"] != false || m["post_notifications_granted"] != true {
+		t.Errorf("diagnostic booleans missing: %s", text)
+	}
+	issues, _ := m["issues"].([]any)
+	if len(issues) != 1 || issues[0].(map[string]any)["code"] != "battery_optimization_active" {
+		t.Errorf("issues not preserved: %s", text)
 	}
 }
 
