@@ -45,6 +45,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
@@ -1620,6 +1622,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private volatile int shotScreenW, shotScreenH, shotImageW, shotImageH;
 
+    /** One screenshot is encoded at a time, off the main thread. */
+    private static final Executor SHOT_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "droidpod-screenshot");
+        t.setDaemon(true);
+        return t;
+    });
+
     public JSONObject takeScreenshotBase64(int maxWidth, int quality) throws Exception {
         if (Build.VERSION.SDK_INT < 30) {
             throw BridgeException.failed("unsupported", "takeScreenshot requires Android 11+ (API 30)");
@@ -1634,7 +1643,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AgentOverlay ov = overlay;
         if (ov != null) ov.suppressForScreenshot(true);
         try {
-            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+            // Copying, scaling and compressing a full-screen bitmap takes long
+            // enough to stall the main thread, which also delivers this
+            // service's accessibility events; the callback runs elsewhere.
+            takeScreenshot(Display.DEFAULT_DISPLAY, SHOT_EXECUTOR, new TakeScreenshotCallback() {
                 @Override
                 public void onSuccess(ScreenshotResult screenshot) {
                     HardwareBuffer hb = screenshot.getHardwareBuffer();

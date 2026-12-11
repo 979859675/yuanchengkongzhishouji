@@ -19,6 +19,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
@@ -647,5 +648,22 @@ func TestClearFunnel(t *testing.T) {
 	}
 	if clearFunnel(sc) {
 		t.Error("a second call has nothing left to clear")
+	}
+}
+
+func TestClipTextKeepsCharactersWhole(t *testing.T) {
+	if got := clipText("short", 160); got != "short" {
+		t.Errorf("a short text must come back as it is, got %q", got)
+	}
+	long := strings.Repeat("가", 100) // 3 bytes each
+	got := clipText(long, 160)
+	if !utf8.ValidString(got) {
+		t.Fatalf("the cut split a character: %q", got)
+	}
+	if want := strings.Repeat("가", 53) + "…"; got != want {
+		t.Errorf("got %d bytes, want the 53 whole characters that fit in 160 bytes", len(got))
+	}
+	if got := clipText(strings.Repeat("a", 161), 160); got != strings.Repeat("a", 160)+"…" {
+		t.Errorf("ASCII is cut at the limit, got %d bytes", len(got))
 	}
 }

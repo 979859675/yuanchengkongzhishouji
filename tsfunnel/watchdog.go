@@ -362,30 +362,50 @@ func (w *tsWatchdog) pollOnce(ctx context.Context, lc *local.Client) {
 	w.observeStatus(ctx, st, err)
 }
 
+const (
+	busRetryMin = time.Second
+	busRetryMax = 30 * time.Second
+)
+
+// nextBusRetry is how long to wait before watching the bus again: short
+// after a watch that delivered something, doubling while watches keep
+// failing, so a bus that drops every connection at once is not hammered.
+func nextBusRetry(prev time.Duration, delivered bool) time.Duration {
+	if delivered || prev <= 0 {
+		return busRetryMin
+	}
+	if prev >= busRetryMax/2 {
+		return busRetryMax
+	}
+	return prev * 2
+}
+
 func (w *tsWatchdog) watchBus(ctx context.Context, lc *local.Client) {
+	var wait time.Duration
 	for {
 		if ctx.Err() != nil {
 			return
 		}
+		delivered := false
 		watcher, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState)
-		if err != nil {
-			if ctx.Err() != nil {
-				return
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(5 * time.Second):
-				continue
+		if err == nil {
+			for {
+				n, err := watcher.Next()
+				if err != nil {
+					_ = watcher.Close()
+					break
+				}
+				delivered = true
+				w.observeNotify(n)
 			}
 		}
-		for {
-			n, err := watcher.Next()
-			if err != nil {
-				_ = watcher.Close()
-				break
-			}
-			w.observeNotify(n)
+		// Every way out of a watch waits before the next one. A watch that
+		// opens and fails at once would otherwise spin without a pause.
+		wait = nextBusRetry(wait, delivered)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
 		}
 	}
 }

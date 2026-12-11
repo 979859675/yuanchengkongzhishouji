@@ -246,3 +246,21 @@ func TestWatchdogRecheckSoonNeverBlocks(t *testing.T) {
 		t.Fatalf("pending rechecks = %d, want 1 (coalesced)", got)
 	}
 }
+
+func TestBusRetryBacksOffUntilAWatchDelivers(t *testing.T) {
+	var wait time.Duration
+	var got []time.Duration
+	for i := 0; i < 7; i++ {
+		wait = nextBusRetry(wait, false)
+		got = append(got, wait)
+	}
+	want := []time.Duration{1, 2, 4, 8, 16, 30, 30}
+	for i := range want {
+		if got[i] != want[i]*time.Second {
+			t.Fatalf("waits while the bus keeps failing = %v, want %v seconds", got, want)
+		}
+	}
+	if wait = nextBusRetry(wait, true); wait != busRetryMin {
+		t.Errorf("after a watch that delivered, the wait is %v, want %v", wait, busRetryMin)
+	}
+}
