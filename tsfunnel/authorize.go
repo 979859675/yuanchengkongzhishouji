@@ -244,7 +244,7 @@ func renderConsent(w http.ResponseWriter, status int, d consentData) {
 	} else {
 		name := esc(d.ClientName)
 		b.WriteString(consentBrandMark + "<h1>Connect to DroidPod</h1></div>\n")
-		b.WriteString("<p><strong>" + name + "</strong> wants to connect to this Android phone. If you approve, it can read and control the screen, and read and reply to notifications.</p>\n")
+		b.WriteString("<p><strong>" + name + "</strong> wants to connect to this Android phone. If you approve, " + scopeSummary(d.Scope) + ".</p>\n")
 		b.WriteString("<dl>\n<dt>Client</dt><dd>" + name + "</dd>\n")
 		b.WriteString("<dt>Returns to</dt><dd>" + esc(d.RedirectURI) + "</dd>\n")
 		b.WriteString("<dt>Permissions</dt><dd>" + esc(d.Scope) + "</dd>\n</dl>\n")
@@ -321,9 +321,9 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallengeMethod: r.Form.Get("code_challenge_method"),
 		Scope:               r.Form.Get("scope"),
 	}
-	if d.Scope == "" {
-		d.Scope = "phone:read phone:control"
-	}
+	// What is shown, approved and stored is the scope DroidPod enforces, not
+	// the raw request.
+	d.Scope = normalizeScope(d.Scope)
 
 	// The client and its redirect target are checked before anything else:
 	// until they are known-good, errors must not be sent to redirect_uri.

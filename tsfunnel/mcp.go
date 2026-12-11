@@ -159,6 +159,18 @@ var toolActions = map[string]toolSpec{
 	"phone_reply_notification": {"reply_notification", true, screenNone},
 }
 
+// readOnlyTools is the tool list for a token without the control scope.
+func readOnlyTools() []map[string]any {
+	var out []map[string]any
+	for _, tool := range mcpTools {
+		name, _ := tool["name"].(string)
+		if spec, ok := toolActions[name]; ok && !spec.mutating {
+			out = append(out, tool)
+		}
+	}
+	return out
+}
+
 func schema(required []string, props map[string]any) map[string]any {
 	s := map[string]any{"type": "object", "properties": props}
 	if len(required) > 0 {
@@ -338,6 +350,7 @@ var errorHints = map[string]string{
 	"accessibility_disabled":         "Ask the user to enable DroidPod under Settings > Accessibility.",
 	"notification_listener_disabled": "Ask the user to enable notification access for DroidPod.",
 	"bridge_unreachable":             "Nothing was sent. The phone app is restarting; retry in a few seconds.",
+	"insufficient_scope":             "Nothing was sent. This connection can only read. To control the phone, the user has to remove the DroidPod server from this client, add it again and approve it with the phone:control scope.",
 	"bridge_unverified":              "Nothing was sent. The phone app is restarting; retry in a few seconds. If it keeps failing, ask the user to open the DroidPod app.",
 	"blocked_app":                    "This app is protected by Sensitive App Guard in the DroidPod settings on the phone, so its screen is neither read nor touched. Leave it with phone_global_action home or phone_open_app; only the user can change the setting.",
 	"protected_ui":                   "Leave this screen with phone_global_action home or phone_open_app. Its tree can still be read with phone_get_tree; the pairing code is never included.",
@@ -603,10 +616,14 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 			},
 		}
 	case "tools/list":
+		tools := mcpTools
+		if caller, ok := callerFromContext(ctx); ok && !scopeAllowsControl(caller.Scope) {
+			tools = readOnlyTools()
+		}
 		return map[string]any{
 			"jsonrpc": "2.0",
 			"id":      id,
-			"result":  map[string]any{"tools": mcpTools},
+			"result":  map[string]any{"tools": tools},
 		}
 	case "tools/call":
 		name, _ := params["name"].(string)
@@ -624,6 +641,13 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 			log.Printf("[MCP] tools/call %s (client=%s)", name, caller.ClientID)
 		} else {
 			log.Printf("[MCP] tools/call %s", name)
+		}
+		// A token approved for reading only never reaches a tool that changes
+		// something, whatever the client lists or calls.
+		if hasCaller && spec.mutating && !scopeAllowsControl(caller.Scope) {
+			log.Printf("[MCP] tools/call %s rejected: read-only scope (client=%s)", name, caller.ClientID)
+			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope",
+				"this connection was approved for " + scopeRead + " only, so it cannot use " + name})
 		}
 		var leaseTTLMs int64
 		var callerName string

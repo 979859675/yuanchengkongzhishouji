@@ -32,6 +32,8 @@ const (
 type rpcCaller struct {
 	ClientID   string
 	ClientName string
+	// Scope is the scope of the token the request came with.
+	Scope string
 }
 
 func (c rpcCaller) displayName() string {

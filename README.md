@@ -257,6 +257,11 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   time. After 5 wrong attempts pairing locks for 30 seconds, doubling on each further failure up to
   15 minutes. The limit is global, so spreading guesses across addresses does not help. Regenerating the
   code takes effect immediately and does not disconnect approved clients.
+- **Scopes are enforced.** A client asks for `phone:read`, `phone:control` or both, and the consent page says
+  in words what it will be able to do. A token approved for `phone:read` alone can read the screen, apps and
+  notifications; the tools that tap, type, scroll, open apps or links, or reply are left out of its tool list
+  and answer `insufficient_scope` without anything being sent to the phone. `phone:control` includes reading.
+  A client that asks for no scope, as most MCP clients do, gets both.
 - **The code never reaches an agent.** It is redacted from every screen tree, DroidPod's own screen cannot be
   screenshotted, tapped or typed into through MCP, and on Android 13+ it is left out of the recents
   thumbnail. A connected agent therefore cannot read the code and hand it to someone else.
