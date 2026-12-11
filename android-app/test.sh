@@ -14,6 +14,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 # Only the sources that import nothing from android.* can be listed here.
 javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
+  "$PKG/BridgeState.java" \
   "$PKG/GuardText.java" \
   "$PKG/LocalLink.java" \
   "$PKG/OperationLog.java" \

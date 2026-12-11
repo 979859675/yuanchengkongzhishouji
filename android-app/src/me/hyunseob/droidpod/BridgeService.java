@@ -100,64 +100,11 @@ public class BridgeService extends Service {
     private static final int LOCAL_CONTROL_PORT = 18788;
     private static final String PAUSED_STATUS = "Paused. Remote access is off until you resume.";
 
-    public static volatile boolean funnelReady = false;
-    public static volatile String mcpUrl = "";
-    public static volatile String authUrl = "";
-    public static volatile String lastStatus = "Starting…";
-    /** Non-empty while tsnet reports that Funnel, MagicDNS or HTTPS is not enabled for this tailnet. */
-    public static volatile String setupError = "";
-    /** Tailscale admin link that enables Funnel for this node, when control offers one. */
-    public static volatile String funnelHelpUrl = "";
-    public static volatile boolean certProvisioning = false;
-    /** SystemClock.elapsedRealtime() when the current ACME certificate request started, or 0. */
-    public static volatile long certProvisioningSince = 0L;
-    /** True while a BridgeService instance is alive in this process. */
-    public static volatile boolean serviceRunning = false;
-    /** Live Tailscale health reported by tsfunnel's watchdog. */
-    public static volatile boolean tsOnline = true;
-    public static volatile String tsBackendState = "";
-    public static volatile boolean tsKeyExpired = false;
-    /** Unix seconds when the Tailscale node key expires, or 0 if expiry is disabled. */
-    public static volatile long tsKeyExpiryAt = 0L;
-    public static volatile boolean tsKeyExpiringSoon = false;
-    /** Host power / background data restrictions that can break always-on connectivity. */
-    public static volatile boolean powerSaveMode = false;
-    public static volatile boolean backgroundDataRestricted = false;
-    /** Non-empty when Android's exit history shows an unexpected background kill since last check. */
-    public static volatile String recentBackgroundKillNotice = "";
+    // What the activity and the accessibility service read about this service
+    // lives in BridgeState, as one value that is replaced as a whole.
+
     /** Tracks the last posted alert key so we don't re-buzz the user for the same condition. */
     private static volatile String lastAlertKey = "";
-    /** One paired OAuth client reported by tsfunnel's control status. */
-    public static final class ConnectedClient {
-        public final String clientId;
-        public final String clientName;
-        public final long createdAt;
-
-        public ConnectedClient(String clientId, String clientName, long createdAt) {
-            this.clientId = clientId;
-            this.clientName = clientName;
-            this.createdAt = createdAt;
-        }
-    }
-
-    /** Clients holding a token, as last reported by tsfunnel; -1 while it cannot be asked. */
-    public static volatile int clientCount = -1;
-    /** Display names of those clients, comma separated. */
-    public static volatile String clientNames = "";
-    /** Paired clients as last reported by tsfunnel. */
-    public static volatile List<ConnectedClient> connectedClients = Collections.emptyList();
-    /**
-     * When the pairing lockout ends, in {@link SystemClock#elapsedRealtime()}
-     * time, or 0 while pairing is open. Wrong codes on the consent page lock
-     * pairing for everyone, so the app shows it and offers to lift it.
-     */
-    public static volatile long pairingLockedUntilElapsed = 0L;
-    /** Wrong pairing codes tsfunnel is counting at the moment. */
-    public static volatile int pairingFailures = 0;
-    /** The last webhook delivery in words, for the app's status line; empty before the first one. */
-    public static volatile String webhookLast = "";
-    public static volatile boolean webhookLastOk = true;
-
     private static volatile BridgeService instance;
     /**
      * Shared by this process and the tsfunnel child it launches, and new on
@@ -178,7 +125,7 @@ public class BridgeService extends Service {
     private static volatile Pattern pairingCodePattern;
     /** The saved webhook URL and signing secret, blanked out of DroidPod's own screen like the code. */
     private static volatile String[] webhookRedactions = new String[0];
-    /** Which delivery {@link #webhookLast} describes, so a poll does not repeat an old one. */
+    /** Which delivery {@link BridgeState#webhookLast} describes, so a poll does not repeat an old one. */
     private static volatile long webhookLastAt = -1;
 
     private static final int WEBHOOK_MAX_TEXT = 4000;
@@ -340,7 +287,7 @@ public class BridgeService extends Service {
         Log.i(TAG, "network_mode=" + want);
         BridgeService svc = instance;
         if (svc != null) {
-            funnelReady = false;
+            BridgeState.update(bs -> bs.funnelReady = false);
             svc.updateStatus(MODE_TAILNET.equals(want) ? "Switching to Tailnet Only…" : "Switching to Public Funnel…");
             svc.restartTsProcess();
         } else {
@@ -397,8 +344,10 @@ public class BridgeService extends Service {
                 .putString(KEY_WEBHOOK_SECRET, secret)
                 .putString(KEY_WEBHOOK_PACKAGES, filter.toString())
                 .commit();
-        webhookLast = "";
-        webhookLastOk = true;
+        BridgeState.update(bs -> {
+            bs.webhookLast = "";
+            bs.webhookLastOk = true;
+        });
         // Never the URL or the secret: logcat is readable over adb.
         Log.i(TAG, "webhook " + (url.isEmpty() ? "off" : "saved") + " signed=" + !secret.isEmpty()
                 + " filtered=" + (filter.length() > 0));
@@ -468,7 +417,7 @@ public class BridgeService extends Service {
      * Sends a test event to the saved webhook and waits for the receiver's
      * answer. Blocking; call it off the main thread.
      *
-     * @return whether the receiver accepted it; {@link #webhookLast} says what happened
+     * @return whether the receiver accepted it; {@link BridgeState#webhookLast} says what happened
      */
     public static boolean sendTestWebhook(Context ctx) {
         Context app = ctx.getApplicationContext();
@@ -487,8 +436,12 @@ public class BridgeService extends Service {
         } catch (Exception e) {
             line = "Last test failed: the server is starting. Try again in a moment.";
         }
-        webhookLastOk = ok;
-        webhookLast = line;
+        boolean accepted = ok;
+        String result = line;
+        BridgeState.update(bs -> {
+            bs.webhookLastOk = accepted;
+            bs.webhookLast = result;
+        });
         return ok;
     }
 
@@ -553,7 +506,7 @@ public class BridgeService extends Service {
         if (!enabled) PhoneAccessibilityService.hideOverlayNow();
     }
 
-    /** Refreshes {@link #clientCount} in the background; at most one refresh waits at a time. */
+    /** Refreshes {@link BridgeState#clientCount} in the background; at most one refresh waits at a time. */
     public static void pollControl(Context ctx) {
         Context app = ctx.getApplicationContext();
         if (!controlSyncQueued.compareAndSet(false, true)) return;
@@ -572,7 +525,7 @@ public class BridgeService extends Service {
                 control("POST", "/control/pause", new JSONObject().put("paused", want));
             }
             StringBuilder names = new StringBuilder();
-            List<ConnectedClient> list = new ArrayList<>();
+            List<BridgeState.ConnectedClient> list = new ArrayList<>();
             JSONArray clients = st.optJSONArray("clients");
             for (int i = 0; clients != null && i < clients.length(); i++) {
                 JSONObject item = clients.getJSONObject(i);
@@ -581,19 +534,21 @@ public class BridgeService extends Service {
                 long createdAt = item.optLong("created_at", 0L);
                 if (name.isEmpty()) name = id;
                 if (!id.isEmpty()) {
-                    list.add(new ConnectedClient(id, name, createdAt));
+                    list.add(new BridgeState.ConnectedClient(id, name, createdAt));
                 }
                 if (name.isEmpty()) continue;
                 if (names.length() > 0) names.append(", ");
                 names.append(name);
             }
-            connectedClients = Collections.unmodifiableList(list);
-            clientNames = names.toString();
-            clientCount = st.optInt("client_count", list.size());
             JSONObject pairing = st.optJSONObject("pairing");
             long lockedForMs = pairing == null ? 0L : pairing.optLong("locked_for_ms", 0L);
-            pairingFailures = pairing == null ? 0 : pairing.optInt("failures", 0);
-            pairingLockedUntilElapsed = lockedForMs > 0 ? SystemClock.elapsedRealtime() + lockedForMs : 0L;
+            BridgeState.update(bs -> {
+                bs.connectedClients = Collections.unmodifiableList(list);
+                bs.clientNames = names.toString();
+                bs.clientCount = st.optInt("client_count", list.size());
+                bs.pairingFailures = pairing == null ? 0 : pairing.optInt("failures", 0);
+                bs.pairingLockedUntilElapsed = lockedForMs > 0 ? SystemClock.elapsedRealtime() + lockedForMs : 0L;
+            });
             JSONObject hook = st.optJSONObject("webhook");
             JSONObject last = hook == null ? null : hook.optJSONObject("last");
             // Only notification deliveries are picked up here: a test reports
@@ -601,30 +556,39 @@ public class BridgeService extends Service {
             if (last != null && "notification".equals(last.optString("event"))
                     && last.optLong("at") != webhookLastAt) {
                 webhookLastAt = last.optLong("at");
-                webhookLastOk = last.optBoolean("ok", false);
-                webhookLast = describeDelivery("notification", webhookLastOk, last.optInt("status", 0),
+                boolean ok = last.optBoolean("ok", false);
+                String line = describeDelivery("notification", ok, last.optInt("status", 0),
                         last.optString("error", ""), webhookLastAt);
+                BridgeState.update(bs -> {
+                    bs.webhookLastOk = ok;
+                    bs.webhookLast = line;
+                });
             }
             JSONObject ts = st.optJSONObject("tailscale");
             if (ts != null) {
-                tsBackendState = ts.optString("backend_state", "");
-                tsOnline = ts.optBoolean("online", true);
-                tsKeyExpired = ts.optBoolean("key_expired", false);
-                tsKeyExpiryAt = ts.optLong("key_expiry_at", 0L);
-                tsKeyExpiringSoon = ts.optBoolean("key_expiring_soon", false);
                 String runtimeAuthUrl = SafeUrls.tailscaleOrEmpty(ts.optString("auth_url", "").trim());
-                if (!runtimeAuthUrl.isEmpty()) {
-                    authUrl = runtimeAuthUrl;
-                    funnelReady = false;
-                } else if (tsOnline && !tsKeyExpired && "Running".equals(tsBackendState) && !mcpUrl.isEmpty()) {
-                    authUrl = "";
-                }
+                BridgeState.update(bs -> {
+                    bs.tsBackendState = ts.optString("backend_state", "");
+                    bs.tsOnline = ts.optBoolean("online", true);
+                    bs.tsKeyExpired = ts.optBoolean("key_expired", false);
+                    bs.tsKeyExpiryAt = ts.optLong("key_expiry_at", 0L);
+                    bs.tsKeyExpiringSoon = ts.optBoolean("key_expiring_soon", false);
+                    if (!runtimeAuthUrl.isEmpty()) {
+                        bs.authUrl = runtimeAuthUrl;
+                        bs.funnelReady = false;
+                    } else if (bs.tsOnline && !bs.tsKeyExpired && "Running".equals(bs.tsBackendState)
+                            && !bs.mcpUrl.isEmpty()) {
+                        bs.authUrl = "";
+                    }
+                });
             }
         } catch (Exception e) {
             // tsfunnel is starting or restarting; the next poll asks again.
-            clientCount = -1;
-            clientNames = "";
-            connectedClients = Collections.emptyList();
+            BridgeState.update(bs -> {
+                bs.clientCount = -1;
+                bs.clientNames = "";
+                bs.connectedClients = Collections.emptyList();
+            });
         }
         refreshPowerAndDataState(ctx);
         refreshAlertNotification(ctx);
@@ -632,7 +596,7 @@ public class BridgeService extends Service {
 
     /** Whole days remaining before the Tailscale node key expires, or -1 if expiry is disabled. */
     public static int daysUntilKeyExpiry() {
-        long exp = tsKeyExpiryAt;
+        long exp = BridgeState.get().tsKeyExpiryAt;
         if (exp <= 0L) return -1;
         long remainSec = exp - (System.currentTimeMillis() / 1000L);
         if (remainSec <= 0L) return 0;
@@ -641,7 +605,7 @@ public class BridgeService extends Service {
 
     /** Clears the background-kill notice after the user acknowledges it in the UI. */
     public static void dismissBackgroundKillNotice(Context ctx) {
-        recentBackgroundKillNotice = "";
+        BridgeState.update(bs -> bs.recentBackgroundKillNotice = "");
         refreshAlertNotification(ctx);
     }
 
@@ -656,13 +620,15 @@ public class BridgeService extends Service {
         if (ctx == null) return;
         try {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-            powerSaveMode = pm != null && pm.isPowerSaveMode();
+            boolean saving = pm != null && pm.isPowerSaveMode();
+            BridgeState.update(bs -> bs.powerSaveMode = saving);
         } catch (Exception ignored) {
         }
         try {
             ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
-            backgroundDataRestricted = cm != null
+            boolean restricted = cm != null
                     && cm.getRestrictBackgroundStatus() == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED;
+            BridgeState.update(bs -> bs.backgroundDataRestricted = restricted);
         } catch (Exception ignored) {
         }
     }
@@ -689,25 +655,26 @@ public class BridgeService extends Service {
     }
 
     private static void dropCachedClient(String clientId) {
-        List<ConnectedClient> prev = connectedClients;
-        List<ConnectedClient> next = new ArrayList<>(prev.size());
-        StringBuilder names = new StringBuilder();
-        for (ConnectedClient c : prev) {
-            if (c.clientId.equals(clientId)) continue;
-            next.add(c);
-            if (!c.clientName.isEmpty()) {
-                if (names.length() > 0) names.append(", ");
-                names.append(c.clientName);
+        BridgeState.update(bs -> {
+            List<BridgeState.ConnectedClient> next = new ArrayList<>(bs.connectedClients.size());
+            StringBuilder names = new StringBuilder();
+            for (BridgeState.ConnectedClient c : bs.connectedClients) {
+                if (c.clientId.equals(clientId)) continue;
+                next.add(c);
+                if (!c.clientName.isEmpty()) {
+                    if (names.length() > 0) names.append(", ");
+                    names.append(c.clientName);
+                }
             }
-        }
-        connectedClients = Collections.unmodifiableList(next);
-        clientNames = names.toString();
-        clientCount = next.size();
+            bs.connectedClients = Collections.unmodifiableList(next);
+            bs.clientNames = names.toString();
+            bs.clientCount = next.size();
+        });
     }
 
     /** Milliseconds until pairing opens again, or 0 if it is not locked. */
     public static long pairingLockRemainingMs() {
-        long until = pairingLockedUntilElapsed;
+        long until = BridgeState.get().pairingLockedUntilElapsed;
         if (until <= 0L) return 0L;
         return Math.max(0L, until - SystemClock.elapsedRealtime());
     }
@@ -721,8 +688,10 @@ public class BridgeService extends Service {
         if (!res.optBoolean("ok", false)) {
             throw new IOException("pairing_unlock failed: " + res.optString("error", "unknown"));
         }
-        pairingLockedUntilElapsed = 0L;
-        pairingFailures = 0;
+        BridgeState.update(bs -> {
+            bs.pairingLockedUntilElapsed = 0L;
+            bs.pairingFailures = 0;
+        });
     }
 
     /**
@@ -736,9 +705,11 @@ public class BridgeService extends Service {
         if (!res.optBoolean("ok", false)) {
             throw new IOException("revoke_all failed: " + res.optString("error", "unknown"));
         }
-        clientCount = 0;
-        clientNames = "";
-        connectedClients = Collections.emptyList();
+        BridgeState.update(bs -> {
+            bs.clientCount = 0;
+            bs.clientNames = "";
+            bs.connectedClients = Collections.emptyList();
+        });
         PhoneAccessibilityService.hideOverlayNow();
         return res.optInt("revoked_clients", 0);
     }
@@ -780,7 +751,7 @@ public class BridgeService extends Service {
             startForeground(1, notif);
         }
         running = true;
-        serviceRunning = true;
+        BridgeState.update(bs -> bs.serviceRunning = true);
         instance = this;
         getPairingCode(this);
         webhookUrl(this);
@@ -963,11 +934,11 @@ public class BridgeService extends Service {
 
             int reason = latest.getReason();
             if (reason == ApplicationExitInfo.REASON_LOW_MEMORY) {
-                recentBackgroundKillNotice = "Android stopped DroidPod due to low memory. Keep battery usage Unrestricted.";
+                BridgeState.update(bs -> bs.recentBackgroundKillNotice = "Android stopped DroidPod due to low memory. Keep battery usage Unrestricted.");
             } else if (reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE
                     || reason == ApplicationExitInfo.REASON_FREEZER
                     || reason == ApplicationExitInfo.REASON_OTHER) {
-                recentBackgroundKillNotice = "Android stopped DroidPod in the background earlier. Check battery and autostart settings.";
+                BridgeState.update(bs -> bs.recentBackgroundKillNotice = "Android stopped DroidPod in the background earlier. Check battery and autostart settings.");
             }
         } catch (Exception e) {
             Log.w(TAG, "checkRecentBackgroundKill failed: " + e.getClass().getSimpleName());
@@ -994,7 +965,7 @@ public class BridgeService extends Service {
                 }
             }
             if (changed) {
-                mcpUrl = "";
+                BridgeState.update(bs -> bs.mcpUrl = "");
                 restartTsProcess();
             }
         }
@@ -1092,7 +1063,7 @@ public class BridgeService extends Service {
     private void startTsFunnelSupervisor() {
         Thread t = new Thread(() -> {
             while (running) {
-                funnelReady = false;
+                BridgeState.update(bs -> bs.funnelReady = false);
                 try {
                     File bin = new File(getApplicationInfo().nativeLibraryDir, "libtsfunnel.so");
                     if (!bin.exists()) {
@@ -1134,11 +1105,13 @@ public class BridgeService extends Service {
                         env.put("TS_AUTHKEY", authKey);
                     }
 
-                    authUrl = "";
-                    setupError = "";
-                    funnelHelpUrl = "";
-                    certProvisioning = false;
-                    certProvisioningSince = 0L;
+                    BridgeState.update(bs -> {
+                        bs.authUrl = "";
+                        bs.setupError = "";
+                        bs.funnelHelpUrl = "";
+                        bs.certProvisioning = false;
+                        bs.certProvisioningSince = 0L;
+                    });
                     updateStatus("Starting Tailscale as \"" + hostname + "\"…");
                     Log.i(TAG, "Launching " + bin.getAbsolutePath() + " hostname=" + hostname + " mode=" + mode);
                     Process proc = pb.start();
@@ -1159,12 +1132,14 @@ public class BridgeService extends Service {
                         }
                     }
                     int code = proc.waitFor();
-                    funnelReady = false;
-                    certProvisioning = false;
-                    certProvisioningSince = 0L;
+                    BridgeState.update(bs -> {
+                        bs.funnelReady = false;
+                        bs.certProvisioning = false;
+                        bs.certProvisioningSince = 0L;
+                    });
                     updateStatus("Tailscale process stopped (" + code + "). Restarting…");
                 } catch (Exception e) {
-                    funnelReady = false;
+                    BridgeState.update(bs -> bs.funnelReady = false);
                     Log.e(TAG, "tsfunnel supervisor error", e);
                     updateStatus("Error: " + e.getMessage());
                 }
@@ -1183,70 +1158,94 @@ public class BridgeService extends Service {
     private void handleTsEvent(String event) {
         String v;
         if ((v = marker(event, "FUNNEL_HELP_URL=")) != null) {
-            funnelHelpUrl = SafeUrls.tailscaleOrEmpty(v);
+            String link = SafeUrls.tailscaleOrEmpty(v);
+            BridgeState.update(bs -> bs.funnelHelpUrl = link);
         } else if ((v = marker(event, "FUNNEL_ERROR=")) != null) {
-            setupError = v;
+            String error = v;
+            BridgeState.update(bs -> bs.setupError = error);
             updateStatus("Funnel is not enabled for this tailnet yet.");
         } else if ((v = marker(event, "TAILNET_ERROR=")) != null) {
-            setupError = v;
+            String error = v;
+            BridgeState.update(bs -> bs.setupError = error);
             updateStatus("MagicDNS and HTTPS certificates are not enabled for this tailnet yet.");
         } else if (event.equals("FUNNEL_LISTENING") || event.equals("TAILNET_LISTENING")) {
-            setupError = "";
-            funnelHelpUrl = "";
+            BridgeState.update(bs -> {
+                bs.setupError = "";
+                bs.funnelHelpUrl = "";
+            });
         } else if ((v = marker(event, "MCP_URL=")) != null) {
-            mcpUrl = v;
-            authUrl = "";
+            String url = v;
+            BridgeState.update(bs -> {
+                bs.mcpUrl = url;
+                bs.authUrl = "";
+            });
             updateStatus(MODE_TAILNET.equals(networkMode(this))
                     ? "Joined the tailnet. Starting the Tailnet-only listener…"
                     : "Joined the tailnet. Opening Funnel…");
         } else if (marker(event, "CERT_PROVISIONING=") != null) {
-            certProvisioning = true;
-            if (certProvisioningSince == 0L) certProvisioningSince = SystemClock.elapsedRealtime();
+            BridgeState.update(bs -> {
+                bs.certProvisioning = true;
+                if (bs.certProvisioningSince == 0L) bs.certProvisioningSince = SystemClock.elapsedRealtime();
+            });
             updateStatus("Getting a Let's Encrypt certificate… The first time can take a minute.");
         } else if ((v = marker(event, "CERT_ERROR=")) != null) {
             updateStatus("Certificate request failed, retrying: " + v);
         } else if (marker(event, "CERT_READY=") != null) {
-            certProvisioning = false;
-            certProvisioningSince = 0L;
+            BridgeState.update(bs -> {
+                bs.certProvisioning = false;
+                bs.certProvisioningSince = 0L;
+            });
         } else if (event.startsWith("READY Funnel listening")) {
-            funnelReady = true;
-            tsOnline = true;
-            tsKeyExpired = false;
-            authUrl = "";
+            BridgeState.update(bs -> {
+                bs.funnelReady = true;
+                bs.tsOnline = true;
+                bs.tsKeyExpired = false;
+                bs.authUrl = "";
+            });
             updateStatus("Serving MCP over Tailscale Funnel.");
             refreshAlertNotification(this);
         } else if (event.startsWith("READY Tailnet-only listening")) {
-            funnelReady = true;
-            tsOnline = true;
-            tsKeyExpired = false;
-            authUrl = "";
+            BridgeState.update(bs -> {
+                bs.funnelReady = true;
+                bs.tsOnline = true;
+                bs.tsKeyExpired = false;
+                bs.authUrl = "";
+            });
             updateStatus("Serving MCP on your Tailnet only.");
             refreshAlertNotification(this);
         } else if ((v = marker(event, "TS_NEEDS_LOGIN=")) != null) {
-            funnelReady = false;
-            tsOnline = false;
-            authUrl = SafeUrls.tailscaleOrEmpty(v);
+            String link = SafeUrls.tailscaleOrEmpty(v);
+            BridgeState.update(bs -> {
+                bs.funnelReady = false;
+                bs.tsOnline = false;
+                bs.authUrl = link;
+            });
             updateStatus("Tailscale sign-in required. Open DroidPod to reconnect.");
             refreshAlertNotification(this);
         } else if ((v = marker(event, "TS_OFFLINE=")) != null) {
-            tsOnline = false;
-            if ("key_expired".equals(v)) {
-                tsKeyExpired = true;
-                funnelReady = false;
+            boolean keyExpired = "key_expired".equals(v);
+            boolean needsLogin = "needs_login".equals(v);
+            BridgeState now = BridgeState.update(bs -> {
+                bs.tsOnline = false;
+                if (keyExpired) bs.tsKeyExpired = true;
+                if (keyExpired || needsLogin) bs.funnelReady = false;
+            });
+            if (keyExpired) {
                 updateStatus("Tailscale key expired. Sign in again to reconnect.");
-            } else if ("needs_login".equals(v)) {
-                funnelReady = false;
+            } else if (needsLogin) {
                 updateStatus("Tailscale sign-in required.");
-            } else if (funnelReady) {
+            } else if (now.funnelReady) {
                 updateStatus("Tailscale connection interrupted. Reconnecting…");
             }
             refreshAlertNotification(this);
         } else if (event.equals("TS_ONLINE")) {
-            tsOnline = true;
-            tsKeyExpired = false;
-            authUrl = "";
-            if (!mcpUrl.isEmpty()) {
-                funnelReady = true;
+            BridgeState now = BridgeState.update(bs -> {
+                bs.tsOnline = true;
+                bs.tsKeyExpired = false;
+                bs.authUrl = "";
+                if (!bs.mcpUrl.isEmpty()) bs.funnelReady = true;
+            });
+            if (!now.mcpUrl.isEmpty()) {
                 updateStatus(MODE_TAILNET.equals(networkMode(this))
                         ? "Serving MCP on your Tailnet only."
                         : "Serving MCP over Tailscale Funnel.");
@@ -1254,9 +1253,9 @@ public class BridgeService extends Service {
             refreshAlertNotification(this);
         } else if ((v = marker(event, "TS_LOGIN_URL=")) != null) {
             // The sign-in link tsnet prints while the node is logged out.
-            v = SafeUrls.tailscaleOrEmpty(v);
-            if (!v.isEmpty() && !funnelReady) {
-                authUrl = v;
+            String link = SafeUrls.tailscaleOrEmpty(v);
+            if (!link.isEmpty() && !BridgeState.get().funnelReady) {
+                BridgeState.update(bs -> bs.authUrl = link);
                 updateStatus("Sign in to Tailscale to bring this phone online.");
                 refreshAlertNotification(this);
             }
@@ -1470,20 +1469,21 @@ public class BridgeService extends Service {
             boolean batteryOptIgnored = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
             boolean postNotifsGranted = postNotificationsGranted();
 
+            BridgeState st = BridgeState.get();
             JSONObject out = new JSONObject();
             out.put("standalone_on_phone", true);
-            out.put("funnel_ready", funnelReady);
-            out.put("tailscale_online", tsOnline);
-            out.put("tailscale_key_expired", tsKeyExpired);
-            if (tsKeyExpiryAt > 0L) out.put("tailscale_key_expiry_at", tsKeyExpiryAt);
-            if (tsKeyExpiringSoon) out.put("tailscale_key_expiring_soon", true);
+            out.put("funnel_ready", st.funnelReady);
+            out.put("tailscale_online", st.tsOnline);
+            out.put("tailscale_key_expired", st.tsKeyExpired);
+            if (st.tsKeyExpiryAt > 0L) out.put("tailscale_key_expiry_at", st.tsKeyExpiryAt);
+            if (st.tsKeyExpiringSoon) out.put("tailscale_key_expiring_soon", true);
             out.put("network_mode", networkMode(this));
-            out.put("mcp_url", mcpUrl);
+            out.put("mcp_url", st.mcpUrl);
             out.put("accessibility_enabled", accessibilityEnabled);
             out.put("notification_listener_enabled", notifListenerEnabled);
             out.put("battery_optimization_ignored", batteryOptIgnored);
-            out.put("power_save_mode", powerSaveMode);
-            out.put("background_data_restricted", backgroundDataRestricted);
+            out.put("power_save_mode", st.powerSaveMode);
+            out.put("background_data_restricted", st.backgroundDataRestricted);
             out.put("post_notifications_granted", postNotifsGranted);
             out.put("screen_on", pm != null && pm.isInteractive());
             out.put("is_locked", km != null && km.isKeyguardLocked());
@@ -1794,32 +1794,33 @@ public class BridgeService extends Service {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             boolean batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
 
+            BridgeState st = BridgeState.get();
             String key = "";
             String title = "";
             String body = "";
 
-            if (tsKeyExpired) {
+            if (st.tsKeyExpired) {
                 key = "key_expired";
                 title = "Tailscale key expired";
                 body = "Sign in again and disable key expiry in the Tailscale admin console.";
-            } else if (setupDone && !funnelReady && !authUrl.isEmpty()) {
-                key = "needs_login:" + authUrl;
+            } else if (setupDone && !st.funnelReady && !st.authUrl.isEmpty()) {
+                key = "needs_login:" + st.authUrl;
                 title = "Tailscale sign-in required";
                 body = "Open DroidPod to reconnect this phone to your tailnet.";
             } else if (setupDone && !batteryOk) {
                 key = "battery_opt";
                 title = "Battery optimization is on";
                 body = "Set DroidPod battery usage to Unrestricted so Android does not stop it.";
-            } else if (tsKeyExpiringSoon && tsKeyExpiryAt > 0L) {
+            } else if (st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
                 int days = daysUntilKeyExpiry();
                 key = "key_expiring:" + days;
                 title = "Tailscale key expires soon";
                 body = (days <= 1 ? "Expires within 24 hours." : "Expires in " + days + " days.")
                         + " Disable key expiry in the Tailscale admin console.";
-            } else if (!recentBackgroundKillNotice.isEmpty()) {
-                key = "bg_kill:" + recentBackgroundKillNotice;
+            } else if (!st.recentBackgroundKillNotice.isEmpty()) {
+                key = "bg_kill:" + st.recentBackgroundKillNotice;
                 title = "DroidPod was stopped by Android";
-                body = recentBackgroundKillNotice;
+                body = st.recentBackgroundKillNotice;
             }
 
             if (key.isEmpty()) {
@@ -1849,8 +1850,8 @@ public class BridgeService extends Service {
     }
 
     private void updateStatus(String status) {
-        if (status.equals(lastStatus)) return;
-        lastStatus = status;
+        if (status.equals(BridgeState.get().lastStatus)) return;
+        BridgeState.update(bs -> bs.lastStatus = status);
         postStatus();
     }
 
@@ -1858,7 +1859,7 @@ public class BridgeService extends Service {
     private void postStatus() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) {
-            nm.notify(1, buildNotification(isPaused(this) ? PAUSED_STATUS : lastStatus));
+            nm.notify(1, buildNotification(isPaused(this) ? PAUSED_STATUS : BridgeState.get().lastStatus));
         }
     }
 
@@ -1889,24 +1890,25 @@ public class BridgeService extends Service {
             issues.put(issueJson("battery_optimization_active",
                     "Set DroidPod battery usage to Unrestricted under Settings > Apps > DroidPod > Battery so Android does not stop it in the background."));
         }
-        if (tsKeyExpired) {
+        BridgeState st = BridgeState.get();
+        if (st.tsKeyExpired) {
             issues.put(issueJson("tailscale_key_expired",
                     "The Tailscale node key expired. Open DroidPod to sign in again and disable key expiry in the Tailscale admin console."));
-        } else if (tsKeyExpiringSoon && tsKeyExpiryAt > 0L) {
+        } else if (st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
             int days = daysUntilKeyExpiry();
             issues.put(issueJson("tailscale_key_expiring_soon",
                     "Tailscale node key expires in " + days + " day(s). Disable key expiry for this device in the Tailscale admin console."));
         }
-        if (!recentBackgroundKillNotice.isEmpty()) {
-            issues.put(issueJson("background_kill_detected", recentBackgroundKillNotice));
+        if (!st.recentBackgroundKillNotice.isEmpty()) {
+            issues.put(issueJson("background_kill_detected", st.recentBackgroundKillNotice));
         }
         if (!postNotifsGranted) {
             issues.put(issueJson("post_notifications_denied",
                     "Allow notifications for DroidPod under Settings > Apps > DroidPod > Notifications so the foreground service status stays visible."));
         }
-        if (!setupError.isEmpty()) {
+        if (!st.setupError.isEmpty()) {
             issues.put(issueJson("tailscale_setup_incomplete",
-                    "Finish Tailscale setup in the DroidPod app: " + setupError));
+                    "Finish Tailscale setup in the DroidPod app: " + st.setupError));
         }
         return issues;
     }
@@ -1933,10 +1935,12 @@ public class BridgeService extends Service {
     @Override
     public void onDestroy() {
         running = false;
-        serviceRunning = false;
         if (instance == this) instance = null;
-        clientCount = -1;
-        funnelReady = false;
+        BridgeState.update(bs -> {
+            bs.serviceRunning = false;
+            bs.clientCount = -1;
+            bs.funnelReady = false;
+        });
         if (networkCallback != null) {
             try {
                 ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);

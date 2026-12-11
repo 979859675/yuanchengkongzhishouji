@@ -8,6 +8,7 @@ public final class Tests {
         SetupExtrasTest.run();
         GuardTextTest.run();
         OperationLogTest.run();
+        BridgeStateTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }

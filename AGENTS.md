@@ -23,6 +23,9 @@
 9. **No backups:** keep `android:allowBackup="false"` and `res/xml/data_extraction_rules.xml` (every domain excluded from cloud backup and device transfer). The app's data is credentials, and a restored node key would bring up a second device under the same identity.
 10. **English only:** UI strings, tool descriptions, error messages and docs are English.
 
+## App State
+- What the service knows about its server (link, Tailscale health, paired clients, pairing lockout, webhook result) lives in `BridgeState`: one immutable value, replaced as a whole. Read it with one `BridgeState.get()` per pass and change it with `BridgeState.update(bs -> ...)`, which groups related fields and cannot interleave with another writer. Do not add a mutable static field to `BridgeService` for state another class reads.
+
 ## Build Commands
 - Tests: `cd tsfunnel && go vet ./... && go test -race ./...`, then `./android-app/test.sh` (app code that needs no Android SDK, on a plain JVM, plus the Go ↔ Java local link check; needs a JDK only).
 - Go binary: `cd tsfunnel && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags="-s -w" -o libtsfunnel.so .`

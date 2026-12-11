@@ -101,7 +101,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         BridgeService.getPairingCode(this);
         // The system rebinds this service after boot, app updates and process
         // death, which makes it the most dependable place to bring the bridge back.
-        if (!BridgeService.serviceRunning) {
+        if (!BridgeState.get().serviceRunning) {
             BridgeService.ensureStarted(this);
         }
     }
