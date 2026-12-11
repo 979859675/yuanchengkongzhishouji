@@ -469,233 +469,29 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-
-	base := a.baseURL(r)
-	mcpURL := base + "/mcp"
 	log.Printf("[HTTP] %s %s", methodLabel(r.Method), routeLabel(r.URL.Path))
 
 	switch r.URL.Path {
 	case "/", "/health":
-		if !a.checkBearer(r) {
-			writeJSON(w, http.StatusOK, map[string]any{
-				"ok":      true,
-				"service": "droidpod",
-			})
-			return
-		}
-		if a.isPaused() {
-			writeJSON(w, http.StatusOK, map[string]any{
-				"ok":      true,
-				"service": "droidpod",
-				"paused":  true,
-			})
-			return
-		}
-		st, err := a.callPhoneRPC(r.Context(), "status", nil)
-		out := map[string]any{
-			"ok":         true,
-			"standalone": true,
-			"mcpUrl":     mcpURL,
-		}
-		if err != nil {
-			out["bridgeReady"] = false
-			out["bridgeError"] = err.Error()
-		} else {
-			out["bridgeReady"] = true
-			var parsed any
-			_ = json.Unmarshal(st, &parsed)
-			out["phone"] = parsed
-		}
-		writeJSON(w, http.StatusOK, out)
+		a.handleHealth(w, r)
 		return
-
 	case "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp":
-		writeJSON(w, http.StatusOK, map[string]any{
-			"resource":                 mcpURL,
-			"authorization_servers":    []string{base},
-			"bearer_methods_supported": []string{"header"},
-			"scopes_supported":         []string{"phone:read", "phone:control"},
-		})
+		a.handleResourceMetadata(w, r)
 		return
-
 	case "/.well-known/oauth-authorization-server", "/.well-known/openid-configuration":
-		writeJSON(w, http.StatusOK, map[string]any{
-			"issuer":                                base,
-			"authorization_endpoint":                base + "/oauth/authorize",
-			"token_endpoint":                        base + "/oauth/token",
-			"registration_endpoint":                 base + "/oauth/register",
-			"response_types_supported":              []string{"code"},
-			"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-			"token_endpoint_auth_methods_supported": []string{"none", "client_secret_post", "client_secret_basic"},
-			"code_challenge_methods_supported":      []string{"S256"},
-			"scopes_supported":                      []string{"phone:read", "phone:control"},
-		})
+		a.handleServerMetadata(w, r)
 		return
-
 	case "/oauth/register":
-		if r.Method != http.MethodPost {
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method_not_allowed"})
-			return
-		}
-		var body map[string]any
-		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRegisterBody)).Decode(&body)
-		if body == nil {
-			body = map[string]any{}
-		}
-		clientID := "client_" + randomB64(12)
-		authMethod, _ := body["token_endpoint_auth_method"].(string)
-		if authMethod == "" {
-			authMethod = "none"
-		}
-		clientSecret := ""
-		if authMethod != "none" {
-			clientSecret = randomB64(24)
-		}
-		clientName, _ := body["client_name"].(string)
-		if clientName == "" {
-			clientName = "MCP Client"
-		}
-		var redirects []string
-		if rawRedirects, ok := body["redirect_uris"].([]any); ok {
-			for _, v := range rawRedirects {
-				if s, ok := v.(string); ok {
-					redirects = append(redirects, s)
-				}
-			}
-		}
-		if len(redirects) == 0 {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_redirect_uri", "error_description": "redirect_uris is required"})
-			return
-		}
-		for _, ru := range redirects {
-			if !validRedirectURI(ru) {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_redirect_uri", "error_description": "unsupported redirect_uri: " + ru})
-				return
-			}
-		}
-		rec := OAuthClient{
-			ClientID:                clientID,
-			SecretRequired:          clientSecret != "",
-			ClientName:              clientName,
-			RedirectURIs:            redirects,
-			GrantTypes:              []string{"authorization_code", "refresh_token"},
-			ResponseTypes:           []string{"code"},
-			TokenEndpointAuthMethod: authMethod,
-			CreatedAt:               a.now().Unix(),
-		}
-		if clientSecret != "" {
-			rec.ClientSecretHash = tokenHash(clientSecret)
-		}
-		a.mu.Lock()
-		a.state.Clients[clientID] = rec
-		pruned := a.pruneUnlinkedLocked(clientID)
-		_ = a.saveStateLocked()
-		a.mu.Unlock()
-		// The answer is the only place the secret itself appears.
-		rec.ClientSecret, rec.ClientSecretHash, rec.SecretRequired = clientSecret, "", false
-		log.Printf("[OAuth] Registered client %s (%q)", clientID, clientName)
-		if pruned > 0 {
-			log.Printf("[OAuth] Dropped %d unpaired registration(s) over the limit of %d", pruned, maxUnlinkedClients)
-		}
-		writeJSON(w, http.StatusCreated, rec)
+		a.handleRegister(w, r)
 		return
-
 	case "/oauth/authorize":
 		a.handleAuthorize(w, r)
 		return
-
 	case "/oauth/token":
 		a.handleToken(w, r)
 		return
-
 	case "/mcp":
-		caller, ok := a.authenticateBearer(r)
-		if !ok {
-			setCORS(w)
-			w.Header().Set("WWW-Authenticate", fmt.Sprintf(`Bearer resource_metadata="%s/.well-known/oauth-protected-resource"`, base))
-			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
-			return
-		}
-		if a.isPaused() {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-				"error":   "server_paused",
-				"message": pausedMessage,
-			})
-			return
-		}
-		if r.Method == http.MethodDelete {
-			setCORS(w)
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-		if r.Method == http.MethodGet {
-			setCORS(w)
-			w.Header().Set("Content-Type", "text/event-stream")
-			w.Header().Set("Cache-Control", "no-cache")
-			w.Header().Set("Connection", "keep-alive")
-			flusher, _ := w.(http.Flusher)
-			_, _ = w.Write([]byte(": connected\n\n"))
-			if flusher != nil {
-				flusher.Flush()
-			}
-			ticker := time.NewTicker(25 * time.Second)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-r.Context().Done():
-					return
-				case <-ticker.C:
-					_, _ = w.Write([]byte(": ping\n\n"))
-					if flusher != nil {
-						flusher.Flush()
-					}
-				}
-			}
-		}
-		if r.Method == http.MethodPost {
-			raw, err := readBody(w, r, maxMCPBody, a.bodyTimeout)
-			if err != nil {
-				code := -32700
-				if errors.Is(err, errBodyTooLarge) || errors.Is(err, errBodyTimeout) {
-					code = -32600
-				}
-				writeJSON(w, bodyErrorStatus(err), map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": code, "message": err.Error()}})
-				return
-			}
-			ctx := withCaller(r.Context(), caller)
-			trimmed := bytes.TrimSpace(raw)
-			if len(trimmed) > 0 && trimmed[0] == '[' {
-				var batch []map[string]any
-				if err := json.Unmarshal(trimmed, &batch); err != nil {
-					writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
-					return
-				}
-				var resps []map[string]any
-				for _, item := range batch {
-					if resp := a.handleRPC(ctx, item); resp != nil {
-						resps = append(resps, resp)
-					}
-				}
-				if len(resps) == 0 {
-					setCORS(w)
-					w.WriteHeader(http.StatusAccepted)
-				} else {
-					writeJSON(w, http.StatusOK, resps)
-				}
-				return
-			}
-			var single map[string]any
-			if err := json.Unmarshal(trimmed, &single); err != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
-				return
-			}
-			resp := a.handleRPC(ctx, single)
-			if resp == nil {
-				setCORS(w)
-				w.WriteHeader(http.StatusAccepted)
-			} else {
-				writeJSON(w, http.StatusOK, resp)
-			}
+		if a.handleMCP(w, r) {
 			return
 		}
 	}
