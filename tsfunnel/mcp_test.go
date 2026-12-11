@@ -20,16 +20,36 @@ type bridgeRequest struct {
 	LeaseTTLMs int64          `json:"lease_ttl_ms,omitempty"`
 }
 
+// linkedBridge serves h as the phone bridge behind the local link, the way
+// the Android app does: h sees the request tsfunnel meant and its answer is
+// sealed on the way back.
+func linkedBridge(secret string, h http.HandlerFunc) *httptest.Server {
+	return httptest.NewServer(newLocalLink(secret).handler(h))
+}
+
+// rawBridge is a bridge that proves it holds the link secret and then
+// answers the sealed request with h, unsealed, however h likes.
+func rawBridge(secret string, h http.HandlerFunc) *httptest.Server {
+	link := newLocalLink(secret)
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == linkHelloPath {
+			link.accept(w, r)
+			return
+		}
+		h(w, r)
+	}))
+}
+
 // newBridgeApp returns an App whose phone bridge is the given handler. The
 // handler's return value becomes the RPC result.
 func newBridgeApp(t *testing.T, handle func(req bridgeRequest) any) *App {
 	t.Helper()
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 		var req bridgeRequest
 		body, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(body, &req)
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": handle(req)})
-	}))
+	})
 	t.Cleanup(bridge.Close)
 	return newApp(t.TempDir(), bridge.URL, "secret")
 }
@@ -197,31 +217,50 @@ func TestTransportErrorsMapToOutcomes(t *testing.T) {
 	}
 	hanging := func(t *testing.T) *App {
 		release := make(chan struct{})
-		bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 			select {
 			case <-release:
 			case <-r.Context().Done():
 			}
-		}))
+		})
 		t.Cleanup(func() { close(release); bridge.Close() })
 		app := newApp(t.TempDir(), bridge.URL, "secret")
 		app.httpClient = &http.Client{Timeout: 150 * time.Millisecond}
 		return app
 	}
 	dropping := func(t *testing.T) *App {
-		bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bridge := rawBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.ReadAll(r.Body)
 			conn, _, err := w.(http.Hijacker).Hijack()
 			if err == nil {
 				conn.Close() // read the request, then hang up without answering
 			}
-		}))
+		})
 		t.Cleanup(bridge.Close)
 		return newApp(t.TempDir(), bridge.URL, "secret")
 	}
 	garbled := func(t *testing.T) *App {
-		bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bridge := rawBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte("<html>not json"))
+		})
+		t.Cleanup(bridge.Close)
+		return newApp(t.TempDir(), bridge.URL, "secret")
+	}
+	notJSON := func(t *testing.T) *App {
+		bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("<html>not json"))
+		})
+		t.Cleanup(bridge.Close)
+		return newApp(t.TempDir(), bridge.URL, "secret")
+	}
+	// Another app that took the bridge's port answers everything with 200.
+	impostor := func(t *testing.T) *App {
+		bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			if r.URL.Path != linkHelloPath || len(body) != 0 {
+				t.Errorf("an unverified listener was sent %s with a %d-byte body", r.URL.Path, len(body))
+			}
+			_, _ = w.Write([]byte(`{"ok":true,"result":{"code":"000000"}}`))
 		}))
 		t.Cleanup(bridge.Close)
 		return newApp(t.TempDir(), bridge.URL, "secret")
@@ -236,7 +275,9 @@ func TestTransportErrorsMapToOutcomes(t *testing.T) {
 		{"connection refused", refused, outcomeNotSent, "bridge_unreachable"},
 		{"timeout", hanging, outcomeUnknown, "bridge_timeout"},
 		{"connection dropped", dropping, outcomeUnknown, "bridge_interrupted"},
-		{"unreadable answer", garbled, outcomeUnknown, "bridge_bad_response"},
+		{"unsealed answer", garbled, outcomeUnknown, "bridge_bad_response"},
+		{"sealed answer that is not JSON", notJSON, outcomeUnknown, "bridge_bad_response"},
+		{"listener without the link secret", impostor, outcomeNotSent, "bridge_unverified"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -278,13 +319,30 @@ func TestTransportErrorsMapToOutcomes(t *testing.T) {
 	})
 }
 
-func TestBridgeRefusalIsNotSent(t *testing.T) {
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(`{"ok":false,"error":"unauthorized"}`))
-	}))
+// A bridge that holds a different secret cannot prove itself, so the request
+// is never sent to it.
+func TestBridgeWithAnotherSecretIsNotSent(t *testing.T) {
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
+		t.Error("the request reached a bridge that did not prove the secret")
+	})
 	defer bridge.Close()
 	app := newApp(t.TempDir(), bridge.URL, "wrong-secret")
+
+	text, isError := callTool(t, app, context.Background(), "phone_scroll", nil)
+	m := decode(t, text)
+	if !isError || m["outcome"] != outcomeNotSent || m["error_code"] != "bridge_unverified" {
+		t.Fatalf("got isError=%v %s", isError, text)
+	}
+}
+
+// The bridge answers ok:false only for requests it refused to run.
+func TestBridgeRefusalIsNotSent(t *testing.T) {
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"ok":false,"error":"unknown action"}`))
+	})
+	defer bridge.Close()
+	app := newApp(t.TempDir(), bridge.URL, "secret")
 
 	text, isError := callTool(t, app, context.Background(), "phone_scroll", nil)
 	m := decode(t, text)

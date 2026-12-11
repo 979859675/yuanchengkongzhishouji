@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -64,6 +63,26 @@ func (a *App) callPhoneRPC(ctx context.Context, action string, params map[string
 	return a.callPhoneRPCWithMeta(ctx, action, params, "", 0)
 }
 
+// linkPhoneError classifies a failed call over the local link. Whatever
+// failed before the bridge proved that it holds the link secret never
+// carried the request, so it is not_sent whatever the cause.
+func linkPhoneError(le *linkError) *phoneError {
+	switch {
+	case errors.Is(le, errLinkNotConfigured), errors.Is(le, errLinkUnverified), errors.Is(le, errLinkRefused):
+		return &phoneError{outcomeNotSent, "bridge_unverified", "the phone bridge did not prove it is the DroidPod app; nothing was sent"}
+	case errors.Is(le, errLinkBadAnswer):
+		return &phoneError{outcomeUnknown, "bridge_bad_response", "phone bridge sent an unreadable answer"}
+	}
+	pe := transportError(le.err)
+	if !le.sent {
+		pe.Outcome = outcomeNotSent
+		if pe.Code != "request_cancelled" {
+			pe.Code = "bridge_unreachable"
+		}
+	}
+	return pe
+}
+
 func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params map[string]any, callerName string, leaseTTLMs int64) (json.RawMessage, error) {
 	if params == nil {
 		params = map[string]any{}
@@ -80,28 +99,9 @@ func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params ma
 		reqBody["lease_ttl_ms"] = leaseTTLMs
 	}
 	payload, _ := json.Marshal(reqBody)
-	req, err := http.NewRequestWithContext(ctx, "POST", a.localRPCURL, bytes.NewReader(payload))
-	if err != nil {
-		return nil, &phoneError{outcomeNotSent, "bridge_unreachable", err.Error()}
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if a.localSecret != "" {
-		req.Header.Set("X-Local-Secret", a.localSecret)
-	}
-	resp, err := a.httpClient.Do(req)
-	if err != nil {
-		return nil, transportError(err)
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		// Connected and sent; only the answer was lost.
-		pe := transportError(err)
-		pe.Outcome = outcomeUnknown
-		if pe.Code == "bridge_unreachable" {
-			pe.Code = "bridge_interrupted"
-		}
-		return nil, pe
+	_, body, lerr := a.link.call(ctx, a.httpClient, a.localRPCURL, http.MethodPost, payload)
+	if lerr != nil {
+		return nil, linkPhoneError(lerr)
 	}
 	var rpcResp struct {
 		OK        bool            `json:"ok"`
@@ -338,6 +338,7 @@ var errorHints = map[string]string{
 	"accessibility_disabled":         "Ask the user to enable DroidPod under Settings > Accessibility.",
 	"notification_listener_disabled": "Ask the user to enable notification access for DroidPod.",
 	"bridge_unreachable":             "Nothing was sent. The phone app is restarting; retry in a few seconds.",
+	"bridge_unverified":              "Nothing was sent. The phone app is restarting; retry in a few seconds. If it keeps failing, ask the user to open the DroidPod app.",
 	"blocked_app":                    "This app is protected by Sensitive App Guard in the DroidPod settings on the phone, so its screen is neither read nor touched. Leave it with phone_global_action home or phone_open_app; only the user can change the setting.",
 	"protected_ui":                   "Leave this screen with phone_global_action home or phone_open_app. Its tree can still be read with phone_get_tree; the pairing code is never included.",
 	"paused":                         "DroidPod is paused on the phone. Ask the user to tap Resume in the DroidPod app.",

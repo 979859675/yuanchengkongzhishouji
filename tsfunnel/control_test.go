@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -20,35 +21,51 @@ func newControlServer(t *testing.T, app *App) *httptest.Server {
 	return srv
 }
 
+// control calls the control API the way the Android app does, over the local
+// link keyed with secret. A caller the server does not accept gets 401.
 func control(t *testing.T, srv *httptest.Server, secret, method, path, body string) (int, map[string]any) {
 	t.Helper()
-	req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
-	if secret != "" {
-		req.Header.Set("X-Local-Secret", secret)
+	status, raw, lerr := newLocalLink(secret).call(context.Background(), http.DefaultClient, srv.URL+path, method, []byte(body))
+	if lerr != nil {
+		if lerr.sent {
+			t.Fatalf("%s %s: %v", method, path, lerr)
+		}
+		return http.StatusUnauthorized, map[string]any{"ok": false}
 	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
 	var out map[string]any
-	_ = json.NewDecoder(resp.Body).Decode(&out)
-	return resp.StatusCode, out
+	_ = json.Unmarshal(raw, &out)
+	return status, out
 }
 
 func TestControlRequiresLocalSecret(t *testing.T) {
 	app, _, _ := newTestApp(t)
 	ctl := newControlServer(t, app)
+	calls := [][2]string{
+		{"GET", "/control/status"}, {"POST", "/control/revoke"}, {"POST", "/control/revoke_all"},
+		{"POST", "/control/pause"}, {"POST", "/control/webhook"}, {"POST", "/control/network"},
+	}
+	const body = `{"paused":true,"url":"http://hooks.example/","event":"test"}`
 
 	for _, secret := range []string{"", "wrong", "secre", "secretx"} {
-		for _, call := range [][2]string{
-			{"GET", "/control/status"}, {"POST", "/control/revoke"}, {"POST", "/control/revoke_all"},
-			{"POST", "/control/pause"}, {"POST", "/control/webhook"}, {"POST", "/control/network"},
-		} {
-			status, out := control(t, ctl, secret, call[0], call[1], `{"paused":true,"url":"http://hooks.example/","event":"test"}`)
+		for _, call := range calls {
+			status, out := control(t, ctl, secret, call[0], call[1], body)
 			if status != http.StatusUnauthorized || out["ok"] != false {
 				t.Errorf("%s %s with secret %q: status %d body %v, want 401", call[0], call[1], secret, status, out)
 			}
+		}
+	}
+	// A plain request is refused whatever it carries, the secret included:
+	// the secret itself is never a credential on the wire.
+	for _, call := range calls {
+		req, _ := http.NewRequest(call[0], ctl.URL+call[1], strings.NewReader(body))
+		req.Header.Set("X-Local-Secret", "secret")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("plain %s %s: status %d, want 401", call[0], call[1], resp.StatusCode)
 		}
 	}
 	if app.isPaused() {
@@ -56,6 +73,9 @@ func TestControlRequiresLocalSecret(t *testing.T) {
 	}
 	if st := app.webhooks.snapshot(); st.Last != nil || st.Dropped != 0 {
 		t.Errorf("an unauthenticated request reached the webhook sender: %+v", st)
+	}
+	if status, out := control(t, ctl, "secret", "GET", "/control/status", ""); status != http.StatusOK || out["paused"] != false {
+		t.Errorf("the right secret: status %d body %v", status, out)
 	}
 
 	// An app started without a secret has no control API at all.
@@ -324,10 +344,10 @@ func TestLegacyAdminTokenIsNotAccepted(t *testing.T) {
 
 func TestPauseBlocksAccessUntilResumed(t *testing.T) {
 	bridgeCalls := 0
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 		bridgeCalls++
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{"model": "M2102J20SG"}})
-	}))
+	})
 	defer bridge.Close()
 	app := newApp(t.TempDir(), bridge.URL, "secret")
 	app.pairingCode = func() (string, error) { return testCode, nil }

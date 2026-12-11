@@ -280,7 +280,7 @@ func TestRevokeAllClearsScreenLease(t *testing.T) {
 }
 
 func TestHTTPMultiBotScreenLeaseEndToEnd(t *testing.T) {
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 		var req bridgeRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		if req.Action == "get_notifications" {
@@ -288,7 +288,7 @@ func TestHTTPMultiBotScreenLeaseEndToEnd(t *testing.T) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{"outcome": "sent"}})
-	}))
+	})
 	t.Cleanup(bridge.Close)
 
 	app := newApp(t.TempDir(), bridge.URL, "secret")

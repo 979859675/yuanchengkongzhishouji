@@ -29,20 +29,13 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
-import java.io.BufferedInputStream;
 import java.io.BufferedReader;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.net.InetAddress;
-import java.net.Proxy;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.text.SimpleDateFormat;
@@ -51,7 +44,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -162,9 +154,12 @@ public class BridgeService extends Service {
     private static volatile BridgeService instance;
     /**
      * Shared by this process and the tsfunnel child it launches, and new on
-     * every app start. It authenticates both directions of the loopback link.
+     * every app start. It keys both directions of the loopback link and is
+     * never sent over it: see {@link LocalLink}.
      */
     private static final String localSecret = randomHex(24);
+    private static final LocalLink localLink = new LocalLink(localSecret);
+    private static final String LOCAL_CONTROL_BASE = "http://127.0.0.1:" + LOCAL_CONTROL_PORT;
     private static final ExecutorService controlPool = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "droidpod-control");
         t.setDaemon(true);
@@ -724,41 +719,18 @@ public class BridgeService extends Service {
         return res;
     }
 
-    /** Calls tsfunnel's control API and returns its JSON answer, with the HTTP status as http_status. */
+    /**
+     * Calls tsfunnel's control API over the sealed local link and returns its
+     * JSON answer, with the status as http_status. Nothing is sent unless the
+     * process on the control port proves it holds this launch's secret.
+     */
     private static JSONObject controlCall(String method, String path, JSONObject body, int readTimeoutMs)
             throws Exception {
-        URL url = new URL("http://127.0.0.1:" + LOCAL_CONTROL_PORT + path);
-        HttpURLConnection c = (HttpURLConnection) url.openConnection(Proxy.NO_PROXY);
-        try {
-            c.setConnectTimeout(1500);
-            c.setReadTimeout(readTimeoutMs);
-            c.setRequestMethod(method);
-            c.setRequestProperty("X-Local-Secret", localSecret);
-            if (body != null) {
-                byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
-                c.setDoOutput(true);
-                c.setRequestProperty("Content-Type", "application/json");
-                c.setFixedLengthStreamingMode(payload.length);
-                try (OutputStream os = c.getOutputStream()) {
-                    os.write(payload);
-                }
-            }
-            int status = c.getResponseCode();
-            InputStream in = status < 400 ? c.getInputStream() : c.getErrorStream();
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            if (in != null) {
-                try (InputStream is = in) {
-                    byte[] chunk = new byte[4096];
-                    int n;
-                    while ((n = is.read(chunk)) != -1) buf.write(chunk, 0, n);
-                }
-            }
-            String text = buf.toString(StandardCharsets.UTF_8.name());
-            JSONObject res = text.trim().isEmpty() ? new JSONObject() : new JSONObject(text);
-            return res.put("http_status", status);
-        } finally {
-            c.disconnect();
-        }
+        byte[] payload = body == null ? new byte[0] : body.toString().getBytes(StandardCharsets.UTF_8);
+        LocalLink.Answer answer = localLink.call(LOCAL_CONTROL_BASE, method, path, payload, 1500, readTimeoutMs);
+        String text = new String(answer.body, StandardCharsets.UTF_8);
+        JSONObject res = text.trim().isEmpty() ? new JSONObject() : new JSONObject(text);
+        return res.put("http_status", answer.status);
     }
 
     private static String newPairingCode() {
@@ -1007,113 +979,80 @@ public class BridgeService extends Service {
         }
     }
 
+    /**
+     * Keeps the RPC server up for the life of the service. Another app can
+     * hold the port, by accident or to pose as this server, so a failed bind
+     * is retried until the port is free again; tsfunnel sends nothing to a
+     * listener that cannot prove it holds this launch's secret.
+     */
     private void startLocalRpcServer() {
         Thread t = new Thread(() -> {
-            try {
-                rpcServer = new ServerSocket(LOCAL_RPC_PORT, 16, InetAddress.getByName("127.0.0.1"));
-                Log.i(TAG, "Local RPC server listening on 127.0.0.1:" + LOCAL_RPC_PORT);
-                while (running) {
-                    Socket sock = rpcServer.accept();
-                    rpcPool.execute(() -> handleLocalHttp(sock));
+            boolean reported = false;
+            while (running) {
+                try (ServerSocket server = new ServerSocket(LOCAL_RPC_PORT, 16, InetAddress.getByName("127.0.0.1"))) {
+                    rpcServer = server;
+                    reported = false;
+                    Log.i(TAG, "Local RPC server listening on 127.0.0.1:" + LOCAL_RPC_PORT);
+                    while (running) {
+                        Socket sock = server.accept();
+                        try {
+                            rpcPool.execute(() -> handleLocalHttp(sock));
+                        } catch (RuntimeException e) {
+                            try {
+                                sock.close();
+                            } catch (IOException ignored) {
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    if (!running) break;
+                    if (!reported) {
+                        reported = true;
+                        Log.e(TAG, "Local RPC server cannot listen on 127.0.0.1:" + LOCAL_RPC_PORT
+                                + " (is another app using the port?); retrying", e);
+                    }
+                    sleepMs(2000);
                 }
-            } catch (Exception e) {
-                if (running) Log.e(TAG, "Local RPC server error", e);
             }
-        });
+        }, "droidpod-rpc");
         t.setDaemon(true);
         t.start();
     }
 
     private void handleLocalHttp(Socket sock) {
-        try (Socket s = sock) {
-            s.setSoTimeout(15000);
-            InputStream in = new BufferedInputStream(s.getInputStream());
-            OutputStream out = s.getOutputStream();
-
-            String headerBlock = readHeaderBlock(in);
-            if (headerBlock == null || headerBlock.isEmpty()) return;
-
-            String[] lines = headerBlock.split("\r\n");
-            Map<String, String> headers = new HashMap<>();
-            for (int i = 1; i < lines.length; i++) {
-                int idx = lines[i].indexOf(':');
-                if (idx > 0) {
-                    headers.put(lines[i].substring(0, idx).trim().toLowerCase(), lines[i].substring(idx + 1).trim());
+        try {
+            sock.setSoTimeout(15000);
+            localLink.serve(sock, (method, path, body) -> {
+                if (!"POST".equals(method) || !"/rpc".equals(path)) {
+                    return new LocalLink.Answer(404, "{\"ok\":false,\"error\":\"not_found\"}".getBytes(StandardCharsets.UTF_8));
                 }
-            }
-
-            if (!localSecret.equals(headers.get("x-local-secret"))) {
-                writeHttpJson(out, 401, "{\"ok\":false,\"error\":\"unauthorized\"}");
-                return;
-            }
-
-            int contentLen = 0;
-            try {
-                contentLen = Integer.parseInt(headers.getOrDefault("content-length", "0"));
-            } catch (Exception ignored) {
-            }
-            byte[] bodyBytes = readExact(in, contentLen);
-            String bodyStr = new String(bodyBytes, StandardCharsets.UTF_8);
-
-            JSONObject resp = new JSONObject();
-            try {
-                JSONObject req = new JSONObject(bodyStr);
-                String action = req.optString("action", "");
-                JSONObject params = req.optJSONObject("params");
-                if (params == null) params = new JSONObject();
-                long budget = Math.max(1000, Math.min(req.optLong("deadline_ms", MAX_BUDGET_MS), MAX_BUDGET_MS));
-                String callerName = req.optString("caller_name", "");
-                long leaseTtlMs = Math.max(0L, req.optLong("lease_ttl_ms", 0L));
-                JSONObject result = dispatch(action, params, SystemClock.uptimeMillis() + budget, callerName, leaseTtlMs);
-                resp.put("ok", true);
-                resp.put("result", result);
-            } catch (Exception e) {
-                resp.put("ok", false);
-                resp.put("error_code", "bad_request");
-                resp.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
-            }
-            writeHttpJson(out, 200, resp.toString());
+                JSONObject resp = new JSONObject();
+                try {
+                    JSONObject req = new JSONObject(new String(body, StandardCharsets.UTF_8));
+                    String action = req.optString("action", "");
+                    JSONObject params = req.optJSONObject("params");
+                    if (params == null) params = new JSONObject();
+                    long budget = Math.max(1000, Math.min(req.optLong("deadline_ms", MAX_BUDGET_MS), MAX_BUDGET_MS));
+                    String callerName = req.optString("caller_name", "");
+                    long leaseTtlMs = Math.max(0L, req.optLong("lease_ttl_ms", 0L));
+                    JSONObject result = dispatch(action, params, SystemClock.uptimeMillis() + budget, callerName, leaseTtlMs);
+                    resp.put("ok", true);
+                    resp.put("result", result);
+                } catch (Exception e) {
+                    resp.put("ok", false);
+                    resp.put("error_code", "bad_request");
+                    resp.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
+                }
+                return new LocalLink.Answer(200, resp.toString().getBytes(StandardCharsets.UTF_8));
+            });
         } catch (Exception e) {
-            Log.e(TAG, "handleLocalHttp error", e);
+            // The class name only: the message could quote the request.
+            Log.e(TAG, "handleLocalHttp error: " + e.getClass().getSimpleName());
+            try {
+                sock.close();
+            } catch (IOException ignored) {
+            }
         }
-    }
-
-    private String readHeaderBlock(InputStream in) throws IOException {
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        int state = 0;
-        int b;
-        while ((b = in.read()) != -1) {
-            buf.write(b);
-            if (state == 0 && b == '\r') state = 1;
-            else if (state == 1 && b == '\n') state = 2;
-            else if (state == 2 && b == '\r') state = 3;
-            else if (state == 3 && b == '\n') break;
-            else state = 0;
-            if (buf.size() > 32768) throw new IOException("Header too large");
-        }
-        return buf.toString(StandardCharsets.UTF_8.name());
-    }
-
-    private byte[] readExact(InputStream in, int len) throws IOException {
-        byte[] buf = new byte[Math.max(0, len)];
-        int off = 0;
-        while (off < len) {
-            int n = in.read(buf, off, len - off);
-            if (n == -1) break;
-            off += n;
-        }
-        return buf;
-    }
-
-    private void writeHttpJson(OutputStream out, int status, String json) throws IOException {
-        byte[] b = json.getBytes(StandardCharsets.UTF_8);
-        String hdr = "HTTP/1.1 " + status + " OK\r\n"
-                + "Content-Type: application/json; charset=utf-8\r\n"
-                + "Content-Length: " + b.length + "\r\n"
-                + "Connection: close\r\n\r\n";
-        out.write(hdr.getBytes(StandardCharsets.US_ASCII));
-        out.write(b);
-        out.flush();
     }
 
     private void startTsFunnelSupervisor() {

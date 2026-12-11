@@ -101,9 +101,10 @@ type App struct {
 	state       PersistedState
 	authCodes   map[string]AuthCodeRecord
 	localRPCURL string
-	localSecret string
-	publicBase  string
-	httpClient  *http.Client
+	// link seals everything exchanged with the Android app over loopback.
+	link       *localLink
+	publicBase string
+	httpClient *http.Client
 
 	// pairingCode returns the 6-digit code currently shown in the Android app.
 	// It is looked up on every approval so rotating it in the app takes effect
@@ -232,7 +233,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		statePath:   filepath.Join(stateDir, "mcp-state.json"),
 		authCodes:   make(map[string]AuthCodeRecord),
 		localRPCURL: localRPCURL,
-		localSecret: localSecret,
+		link:        newLocalLink(localSecret),
 		httpClient:  &http.Client{Timeout: phoneRPCTimeout},
 		now:         time.Now,
 	}

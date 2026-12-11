@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log"
@@ -15,9 +14,10 @@ import (
 
 // The control API is how the Android app manages this process: it lists the
 // connected clients, revokes them, pauses the server and hands over webhook
-// deliveries. It listens on loopback only and every request must carry the
-// per-launch LOCAL_SECRET, so nothing reachable through the Funnel or the
-// tailnet can call it.
+// deliveries. It listens on loopback only and accepts nothing but requests
+// sealed with the per-launch LOCAL_SECRET (see locallink.go), so nothing
+// reachable through the Funnel or the tailnet can call it, and neither can
+// another app on the phone.
 
 const defaultControlAddr = "127.0.0.1:18788"
 
@@ -272,15 +272,9 @@ func (a *App) controlHandler() http.Handler {
 		writeControlJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
 	})
 
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Fail closed: without a configured secret nothing is allowed.
-		got := r.Header.Get("X-Local-Secret")
-		if a.localSecret == "" || subtle.ConstantTimeCompare([]byte(got), []byte(a.localSecret)) != 1 {
-			writeControlJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "unauthorized"})
-			return
-		}
-		mux.ServeHTTP(w, r)
-	})
+	// Fail closed: only a request sealed with the link secret reaches the mux,
+	// and without a configured secret nothing does.
+	return a.link.handler(mux)
 }
 
 // loopbackAddr rejects a control address that would be reachable from
