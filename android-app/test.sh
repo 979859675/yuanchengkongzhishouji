@@ -16,6 +16,7 @@ mkdir -p "$OUT"
 javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/LocalLink.java" \
   "$PKG/SafeUrls.java" \
+  "$PKG/SetupExtras.java" \
   $(find "$DIR/test" -name "*.java")
 java -ea -cp "$OUT" me.hyunseob.droidpod.Tests
 

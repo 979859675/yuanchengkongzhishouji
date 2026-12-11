@@ -155,6 +155,8 @@ public class MainActivity extends Activity {
     private TextView modeFunnelSeg;
     private TextView modeTailnetSeg;
     private EditText hostInput;
+    /** The confirmation for settings that arrived by intent, while it is showing. */
+    private AlertDialog pendingSetupDialog;
     private TextView webhookBadge;
     private EditText webhookUrlInput;
     private EditText webhookSecretInput;
@@ -242,6 +244,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (pendingSetupDialog != null) pendingSetupDialog.dismiss();
         super.onDestroy();
         syncBackCallback(false);
     }
@@ -1289,8 +1292,7 @@ public class MainActivity extends Activity {
     }
 
     private void saveHostname() {
-        String host = hostInput.getText().toString().trim().toLowerCase(Locale.US)
-                .replaceAll("[^a-z0-9-]", "").replaceAll("^-+|-+$", "");
+        String host = SetupExtras.cleanHostname(hostInput.getText().toString());
         if (host.isEmpty()) {
             Toast.makeText(this, "Use letters, digits and hyphens.", Toast.LENGTH_SHORT).show();
             return;
@@ -1400,14 +1402,62 @@ public class MainActivity extends Activity {
         handleIncomingIntent(intent);
     }
 
+    /**
+     * Tailscale settings can arrive as extras on the intent that opens the
+     * app, which is how adb provisions a device. This is the launcher
+     * activity, so any other app on the phone can send the same intent: the
+     * settings are only offered here, and applied when the user confirms.
+     */
     private void handleIncomingIntent(Intent intent) {
         if (intent == null) return;
-        String host = intent.getStringExtra(BridgeService.KEY_HOSTNAME);
-        String key = intent.getStringExtra(BridgeService.KEY_AUTHKEY);
-        if (host != null || key != null) {
-            if (host != null && hostInput != null) hostInput.setText(host);
-            BridgeService.start(this, host, key);
+        String rawHost = intent.getStringExtra(BridgeService.KEY_HOSTNAME);
+        String rawKey = intent.getStringExtra(BridgeService.KEY_AUTHKEY);
+        if (rawHost == null && rawKey == null) return;
+        // Offer them once: not again when the activity is rebuilt.
+        intent.removeExtra(BridgeService.KEY_HOSTNAME);
+        intent.removeExtra(BridgeService.KEY_AUTHKEY);
+
+        String host = SetupExtras.cleanHostname(rawHost);
+        String key = rawKey == null ? "" : rawKey.trim();
+        if (!key.isEmpty() && !SetupExtras.isAuthKey(key)) {
+            Toast.makeText(this, "Ignored setup data that is not a Tailscale auth key.", Toast.LENGTH_LONG).show();
+            key = "";
         }
+        SharedPreferences sp = getSharedPreferences(BridgeService.PREFS, MODE_PRIVATE);
+        boolean newHost = !host.isEmpty()
+                && !host.equals(sp.getString(BridgeService.KEY_HOSTNAME, BridgeService.DEFAULT_HOSTNAME));
+        if (!newHost && key.isEmpty()) return;
+        if (pendingSetupDialog != null) pendingSetupDialog.dismiss();
+
+        StringBuilder message = new StringBuilder("Something outside the app (adb, or another app on this phone) asked to change DroidPod's Tailscale settings:\n");
+        if (newHost) message.append("\n• Hostname: ").append(host);
+        if (!key.isEmpty()) {
+            message.append("\n• A Tailscale auth key. This phone will join the tailnet the key belongs to.");
+        }
+        message.append("\n\nApply only if you started this yourself. The server restarts.");
+        final String applyHost = newHost ? host : null;
+        final String applyKey = key.isEmpty() ? null : key;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Apply Tailscale settings?")
+                .setMessage(message.toString())
+                .setCancelable(false)
+                .setNegativeButton("Ignore", null)
+                .setPositiveButton("Apply", (d, which) -> {
+                    if (applyHost != null && hostInput != null) hostInput.setText(applyHost);
+                    BridgeService.start(this, applyHost, applyKey);
+                })
+                .create();
+        dialog.setOnDismissListener(d -> {
+            if (pendingSetupDialog == d) pendingSetupDialog = null;
+        });
+        dialog.show();
+        // A window drawn over the dialog must not be able to pass a tap on to it.
+        if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setFilterTouchesWhenObscured(true);
+        for (int which : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
+            Button b = dialog.getButton(which);
+            if (b != null) b.setFilterTouchesWhenObscured(true);
+        }
+        pendingSetupDialog = dialog;
     }
 
     @Override
