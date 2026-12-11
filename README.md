@@ -310,7 +310,9 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   certificate key. No DroidPod server exists; nothing is sent to the author.
 - **A webhook sends notification content off the phone,** to the URL you configured and nowhere else. It is
   off until you enter a URL. See [Notification webhook](#notification-webhook) for exactly what is sent.
-- **Tokens** live in the app's private storage. Access tokens expire after 30 days and are renewed with a
+- **Tokens** live in the app's private storage, as SHA-256 hashes: the state file holds nothing that can be
+  presented to the server, for tokens and client secrets alike. The file is written atomically and synced,
+  and a file that cannot be read is kept under another name instead of being overwritten. Access tokens expire after 30 days and are renewed with a
   refresh token. Every refresh hands out a new refresh token and retires the one that was used (it keeps
   working for 60 seconds, in case the answer was lost). A refresh token that is not used for 90 days expires,
   so a client that has been away that long has to be paired again. Expired tokens are deleted. A client

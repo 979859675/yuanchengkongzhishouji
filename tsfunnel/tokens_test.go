@@ -162,7 +162,7 @@ func TestLegacyTokensKeepWorkingAfterUpgrade(t *testing.T) {
 	}
 	app.mu.Lock()
 	for _, tok := range []string{"at_first", "at_second"} {
-		if app.state.Tokens[tok].RefreshRetiredAt == 0 {
+		if app.state.Tokens[tokenHash(tok)].RefreshRetiredAt == 0 {
 			t.Errorf("%s still carries a live copy of the exchanged refresh token", tok)
 		}
 	}

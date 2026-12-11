@@ -31,8 +31,12 @@ import (
 )
 
 type OAuthClient struct {
-	ClientID     string `json:"client_id"`
-	ClientSecret string `json:"client_secret,omitempty"`
+	ClientID string `json:"client_id"`
+	// ClientSecret is sent to the client once, in the registration answer.
+	// What is stored is ClientSecretHash; a state file written by an earlier
+	// version still has the secret here until it is loaded.
+	ClientSecret     string `json:"client_secret,omitempty"`
+	ClientSecretHash string `json:"client_secret_hash,omitempty"`
 	// SecretRequired is set for clients registered since the token endpoint
 	// started checking client_secret. Older confidential clients were never
 	// asked for theirs, so for them it is checked only when it is sent.
@@ -46,11 +50,16 @@ type OAuthClient struct {
 }
 
 // TokenRecord is one access token and the refresh token issued with it.
-// Times are Unix milliseconds.
+// Neither token is stored: the record is filed under the hash of the access
+// token and holds the hash of the refresh token (see tokenHash). Times are
+// Unix milliseconds.
 type TokenRecord struct {
-	ClientID     string `json:"client_id"`
-	Scope        string `json:"scope"`
-	RefreshToken string `json:"refresh_token"`
+	ClientID string `json:"client_id"`
+	Scope    string `json:"scope"`
+	// RefreshToken is only read from state files written before tokens were
+	// hashed. Loading moves it to RefreshHash.
+	RefreshToken string `json:"refresh_token,omitempty"`
+	RefreshHash  string `json:"refresh_hash,omitempty"`
 	// ExpiresAt is when the access token stops working.
 	ExpiresAt int64 `json:"expires_at"`
 	// RefreshExpiresAt is when the refresh token stops working if it is
@@ -111,11 +120,14 @@ type PersistedState struct {
 }
 
 type App struct {
-	mu          sync.Mutex
-	statePath   string
-	state       PersistedState
-	authCodes   map[string]AuthCodeRecord
-	localRPCURL string
+	mu        sync.Mutex
+	statePath string
+	state     PersistedState
+	// stateReadOnly is set when the state file exists but could neither be
+	// read nor moved aside. Nothing is written over it.
+	stateReadOnly bool
+	authCodes     map[string]AuthCodeRecord
+	localRPCURL   string
 	// link seals everything exchanged with the Android app over loopback.
 	link       *localLink
 	publicBase string
@@ -267,22 +279,53 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 func (a *App) loadState() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	raw, err := os.ReadFile(a.statePath)
-	if err == nil {
-		_ = json.Unmarshal(raw, &a.state)
-	}
+	a.readStateLocked()
 	if a.state.Clients == nil {
 		a.state.Clients = make(map[string]OAuthClient)
 	}
 	if a.state.Tokens == nil {
 		a.state.Tokens = make(map[string]TokenRecord)
 	}
+	a.hashStoredSecretsLocked()
 	a.restorePairingLocked()
 	a.adoptLegacyTokensLocked(a.now())
 	a.purgeTokensLocked(a.now())
 	a.pruneUnlinkedLocked("")
-	// Rewriting on load also drops fields older versions stored.
-	_ = a.saveStateLocked()
+	// Rewriting on load also drops fields older versions stored, and replaces
+	// tokens an older version stored in the clear with their hashes.
+	if err := a.saveStateLocked(); err != nil {
+		log.Printf("[State] Could not write the state file: %v", err)
+	}
+}
+
+// readStateLocked reads the state file into a.state. A file that is there
+// but cannot be used is never overwritten: it is moved aside, so whatever
+// can be recovered from it still can, and the server starts with no clients.
+// If it cannot even be moved, nothing is written for this run. The caller
+// holds a.mu.
+func (a *App) readStateLocked() {
+	raw, err := os.ReadFile(a.statePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	if err == nil {
+		if len(bytes.TrimSpace(raw)) == 0 {
+			// Nothing was ever written to it; there is nothing to keep.
+			return
+		}
+		var st PersistedState
+		if err = json.Unmarshal(raw, &st); err == nil {
+			a.state = st
+			return
+		}
+	}
+	aside := fmt.Sprintf("%s.unreadable-%d", a.statePath, a.now().UnixMilli())
+	if mvErr := os.Rename(a.statePath, aside); mvErr != nil {
+		a.stateReadOnly = true
+		log.Printf("[State] The state file cannot be read (%v) or moved aside (%v). Paired clients are not loaded and nothing will be saved until this is fixed.", err, mvErr)
+		return
+	}
+	log.Printf("[State] The state file could not be read (%v). It was kept as %s; clients have to be paired again.", err, filepath.Base(aside))
 }
 
 // pruneUnlinkedLocked keeps at most maxUnlinkedClients registrations that
@@ -320,18 +363,49 @@ func (a *App) pruneUnlinkedLocked(keep string) int {
 	return excess
 }
 
+// errStateReadOnly is returned while an unusable state file is still in
+// place (see readStateLocked).
+var errStateReadOnly = errors.New("state file is unreadable and was left untouched")
+
 // saveStateLocked writes the state through a temporary file, so a process
-// killed mid-write cannot leave a truncated state behind.
+// killed mid-write cannot leave a truncated state behind. The file is synced
+// before it replaces the old one and the directory after, so a power loss
+// right after a pairing cannot bring back the state from before it, or an
+// empty file under the right name.
 func (a *App) saveStateLocked() error {
+	if a.stateReadOnly {
+		return errStateReadOnly
+	}
 	b, err := json.MarshalIndent(a.state, "", "  ")
 	if err != nil {
 		return err
 	}
 	tmp := a.statePath + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, a.statePath)
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, a.statePath); err != nil {
+		return err
+	}
+	// Not every filesystem lets a directory be synced; the rename has
+	// happened either way.
+	if dir, err := os.Open(filepath.Dir(a.statePath)); err == nil {
+		_ = dir.Sync()
+		_ = dir.Close()
+	}
+	return nil
 }
 
 func (a *App) baseURL(r *http.Request) string {
@@ -370,7 +444,7 @@ func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	rec, ok := a.state.Tokens[tok]
+	rec, ok := a.state.Tokens[tokenHash(tok)]
 	if !ok {
 		return rpcCaller{}, false
 	}
@@ -501,7 +575,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		rec := OAuthClient{
 			ClientID:                clientID,
-			ClientSecret:            clientSecret,
 			SecretRequired:          clientSecret != "",
 			ClientName:              clientName,
 			RedirectURIs:            redirects,
@@ -510,11 +583,16 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			TokenEndpointAuthMethod: authMethod,
 			CreatedAt:               a.now().Unix(),
 		}
+		if clientSecret != "" {
+			rec.ClientSecretHash = tokenHash(clientSecret)
+		}
 		a.mu.Lock()
 		a.state.Clients[clientID] = rec
 		pruned := a.pruneUnlinkedLocked(clientID)
 		_ = a.saveStateLocked()
 		a.mu.Unlock()
+		// The answer is the only place the secret itself appears.
+		rec.ClientSecret, rec.ClientSecretHash, rec.SecretRequired = clientSecret, "", false
 		log.Printf("[OAuth] Registered client %s (%q)", clientID, clientName)
 		if pruned > 0 {
 			log.Printf("[OAuth] Dropped %d unpaired registration(s) over the limit of %d", pruned, maxUnlinkedClients)

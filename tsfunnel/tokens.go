@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -28,6 +30,50 @@ const (
 	// time. The oldest are dropped first.
 	maxTokensPerClient = 16
 )
+
+// tokenHash is the form in which access tokens, refresh tokens and client
+// secrets are stored. They are long random values, so a plain SHA-256 is
+// enough: there is nothing to guess, and a copy of the state file no longer
+// contains anything that can be presented to the server.
+func tokenHash(secret string) string {
+	sum := sha256.Sum256([]byte(secret))
+	return hashPrefix + hex.EncodeToString(sum[:])
+}
+
+const hashPrefix = "sha256:"
+
+// hashStoredSecretsLocked replaces what an earlier version stored in the
+// clear (access tokens as map keys, refresh tokens, client secrets) with
+// hashes. The tokens themselves keep working. The caller holds a.mu.
+func (a *App) hashStoredSecretsLocked() {
+	for key, t := range a.state.Tokens {
+		changed := false
+		if t.RefreshToken != "" {
+			if t.RefreshHash == "" {
+				t.RefreshHash = tokenHash(t.RefreshToken)
+			}
+			t.RefreshToken = ""
+			changed = true
+		}
+		if !strings.HasPrefix(key, hashPrefix) {
+			delete(a.state.Tokens, key)
+			key = tokenHash(key)
+			changed = true
+		}
+		if changed {
+			a.state.Tokens[key] = t
+		}
+	}
+	for id, c := range a.state.Clients {
+		if c.ClientSecret != "" {
+			if c.ClientSecretHash == "" {
+				c.ClientSecretHash = tokenHash(c.ClientSecret)
+			}
+			c.ClientSecret = ""
+			a.state.Clients[id] = c
+		}
+	}
+}
 
 func oauthError(w http.ResponseWriter, status int, code, desc string) {
 	body := map[string]any{"error": code}
@@ -82,7 +128,7 @@ func (a *App) clientAuthProblemLocked(owner, sentID, sentSecret string, secretSe
 	if !ok {
 		return "unknown client"
 	}
-	if client.ClientSecret == "" {
+	if client.ClientSecretHash == "" {
 		return ""
 	}
 	if !secretSent {
@@ -91,7 +137,7 @@ func (a *App) clientAuthProblemLocked(owner, sentID, sentSecret string, secretSe
 		}
 		return ""
 	}
-	if subtle.ConstantTimeCompare([]byte(sentSecret), []byte(client.ClientSecret)) != 1 {
+	if subtle.ConstantTimeCompare([]byte(tokenHash(sentSecret)), []byte(client.ClientSecretHash)) != 1 {
 		return "client_secret does not match"
 	}
 	return ""
@@ -101,7 +147,7 @@ func (a *App) clientAuthProblemLocked(owner, sentID, sentSecret string, secretSe
 // exchanged at now.
 func refreshUsable(t TokenRecord, now time.Time) bool {
 	ms := now.UnixMilli()
-	if t.RefreshToken == "" {
+	if t.RefreshHash == "" {
 		return false
 	}
 	if t.RefreshRetiredAt > 0 && ms > t.RefreshRetiredAt {
@@ -114,7 +160,7 @@ func refreshUsable(t TokenRecord, now time.Time) bool {
 // the same lifetime a new one gets, counted from now. The caller holds a.mu.
 func (a *App) adoptLegacyTokensLocked(now time.Time) {
 	for tok, t := range a.state.Tokens {
-		if t.RefreshToken != "" && t.RefreshExpiresAt == 0 {
+		if t.RefreshHash != "" && t.RefreshExpiresAt == 0 {
 			t.RefreshExpiresAt = now.Add(refreshTokenTTL).UnixMilli()
 			a.state.Tokens[tok] = t
 		}
@@ -142,10 +188,11 @@ func (a *App) purgeTokensLocked(now time.Time) int {
 func (a *App) issueTokensLocked(clientID, scope string, now time.Time) (access, refresh string) {
 	access = "at_" + randomB64(32)
 	refresh = "rt_" + randomB64(32)
-	a.state.Tokens[access] = TokenRecord{
+	key := tokenHash(access)
+	a.state.Tokens[key] = TokenRecord{
 		ClientID:         clientID,
 		Scope:            scope,
-		RefreshToken:     refresh,
+		RefreshHash:      tokenHash(refresh),
 		ExpiresAt:        now.Add(accessTokenTTL).UnixMilli(),
 		RefreshExpiresAt: now.Add(refreshTokenTTL).UnixMilli(),
 	}
@@ -153,7 +200,7 @@ func (a *App) issueTokensLocked(clientID, scope string, now time.Time) (access, 
 
 	var own []string
 	for tok, t := range a.state.Tokens {
-		if t.ClientID == clientID && tok != access {
+		if t.ClientID == clientID && tok != key {
 			own = append(own, tok)
 		}
 	}
@@ -268,9 +315,10 @@ func (a *App) exchangeRefresh(w http.ResponseWriter, r *http.Request, form url.V
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	var matched *TokenRecord
+	rtHash := tokenHash(rt)
 	if rt != "" {
 		for _, t := range a.state.Tokens {
-			if t.RefreshToken == rt && refreshUsable(t, now) {
+			if t.RefreshHash == rtHash && refreshUsable(t, now) {
 				cp := t
 				matched = &cp
 				break
@@ -294,7 +342,7 @@ func (a *App) exchangeRefresh(w http.ResponseWriter, r *http.Request, form url.V
 	// set once, so using it again inside the grace does not extend it.
 	retireAt := now.Add(refreshReuseGrace).UnixMilli()
 	for tok, t := range a.state.Tokens {
-		if t.RefreshToken == rt && t.RefreshRetiredAt == 0 {
+		if t.RefreshHash == rtHash && t.RefreshRetiredAt == 0 {
 			t.RefreshRetiredAt = retireAt
 			a.state.Tokens[tok] = t
 		}
