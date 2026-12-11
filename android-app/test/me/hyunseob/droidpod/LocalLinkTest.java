@@ -107,6 +107,7 @@ final class LocalLinkTest {
             refused = true;
         }
         Check.that(refused, "the vector must not open under another secret");
+        Check.eq(LinkVector.EVENT_TAG, LocalLink.eventTag("test-secret"), "event tag vector");
 
         try (Receiver recv = new Receiver("secret")) {
             LocalLink sender = new LocalLink("secret");

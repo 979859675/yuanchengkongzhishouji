@@ -376,7 +376,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	base := a.baseURL(r)
 	mcpURL := base + "/mcp"
-	log.Printf("[HTTP] %s %s", r.Method, r.URL.Path)
+	log.Printf("[HTTP] %s %s", methodLabel(r.Method), routeLabel(r.URL.Path))
 
 	switch r.URL.Path {
 	case "/", "/health":
@@ -723,12 +723,14 @@ func main() {
 	}
 	localSecret := os.Getenv("LOCAL_SECRET")
 
+	setEventTag(localSecret)
+
 	// Checked before anything is brought up: see parseMode.
 	mode, err := parseMode(os.Getenv("TS_MODE"))
 	if err != nil {
 		log.Fatalf("MODE_ERROR=%v", err)
 	}
-	log.Printf("MODE=%s", mode)
+	emit("MODE=%s", mode)
 
 	app := newApp(stateDir, localRPC, localSecret)
 	// The app passes the persisted kill-switch state, so a restart of this
@@ -747,9 +749,7 @@ func main() {
 		Hostname: hostname,
 		Dir:      stateDir,
 		AuthKey:  os.Getenv("TS_AUTHKEY"),
-		UserLogf: func(format string, args ...any) {
-			log.Printf("[tsnet] "+format, args...)
-		},
+		UserLogf: userLogf,
 	}
 	defer srv.Close()
 
@@ -765,8 +765,8 @@ func main() {
 	}
 	dnsName := strings.TrimSuffix(st.Self.DNSName, ".")
 	app.publicBase = "https://" + dnsName
-	log.Printf("PUBLIC_BASE=%s", app.publicBase)
-	log.Printf("MCP_URL=%s/mcp", app.publicBase)
+	emit("PUBLIC_BASE=%s", app.publicBase)
+	emit("MCP_URL=%s/mcp", app.publicBase)
 
 	lc, err := srv.LocalClient()
 	if err != nil {
@@ -823,9 +823,9 @@ func main() {
 	go func() {
 		warmCert(lc, dnsName)
 		if mode == modeTailnet {
-			log.Printf("READY Tailnet-only listening on %s/mcp", app.publicBase)
+			emit("READY Tailnet-only listening on %s/mcp", app.publicBase)
 		} else {
-			log.Printf("READY Funnel listening on %s/mcp", app.publicBase)
+			emit("READY Funnel listening on %s/mcp", app.publicBase)
 		}
 	}()
 
@@ -843,15 +843,15 @@ func listenFunnel(srv *tsnet.Server, lc *local.Client) net.Listener {
 	for {
 		ln, err := srv.ListenFunnel("tcp", ":443")
 		if err == nil {
-			log.Printf("FUNNEL_LISTENING")
+			emit("FUNNEL_LISTENING")
 			return ln
 		}
 		if msg := err.Error(); msg != lastMsg {
 			lastMsg = msg
-			log.Printf("FUNNEL_ERROR=%s", msg)
+			emit("FUNNEL_ERROR=%s", msg)
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			if resp, qerr := lc.QueryFeature(ctx, "funnel"); qerr == nil && resp != nil && resp.URL != "" {
-				log.Printf("FUNNEL_HELP_URL=%s", resp.URL)
+				emit("FUNNEL_HELP_URL=%s", resp.URL)
 			}
 			cancel()
 		}
@@ -875,13 +875,13 @@ func listenTailnet(srv *tsnet.Server, lc *local.Client) net.Listener {
 		} else {
 			var ln net.Listener
 			if ln, err = srv.ListenTLS("tcp", ":443"); err == nil {
-				log.Printf("TAILNET_LISTENING")
+				emit("TAILNET_LISTENING")
 				return ln
 			}
 		}
 		if msg := err.Error(); msg != lastMsg {
 			lastMsg = msg
-			log.Printf("TAILNET_ERROR=%s", msg)
+			emit("TAILNET_ERROR=%s", msg)
 		}
 		time.Sleep(5 * time.Second)
 	}
@@ -901,7 +901,7 @@ func disableFunnel(lc *local.Client) error {
 	if err := lc.SetServeConfig(ctx, sc); err != nil {
 		return err
 	}
-	log.Printf("FUNNEL_DISABLED")
+	emit("FUNNEL_DISABLED")
 	return nil
 }
 
@@ -918,15 +918,15 @@ func clearFunnel(sc *ipn.ServeConfig) bool {
 func warmCert(lc *local.Client, domain string) {
 	backoff := 15 * time.Second
 	for {
-		log.Printf("CERT_PROVISIONING=%s", domain)
+		emit("CERT_PROVISIONING=%s", domain)
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		_, _, err := lc.CertPair(ctx, domain)
 		cancel()
 		if err == nil {
-			log.Printf("CERT_READY=%s", domain)
+			emit("CERT_READY=%s", domain)
 			return
 		}
-		log.Printf("CERT_ERROR=%v", err)
+		emit("CERT_ERROR=%v", err)
 		time.Sleep(backoff)
 		// Stay well under Let's Encrypt's failed-validation limits.
 		if backoff *= 2; backoff > 10*time.Minute {

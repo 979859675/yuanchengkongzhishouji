@@ -310,7 +310,7 @@ func (a *App) serveControl(addr string) {
 			time.Sleep(2 * time.Second)
 			continue
 		}
-		log.Printf("CONTROL_LISTENING=%s", addr)
+		emit("CONTROL_LISTENING=%s", addr)
 		err = srv.Serve(ln)
 		log.Printf("[Control] stopped: %v", err)
 		lastErr = ""

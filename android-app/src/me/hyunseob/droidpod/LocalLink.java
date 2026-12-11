@@ -116,6 +116,26 @@ final class LocalLink {
         return instance;
     }
 
+    /**
+     * The tag that marks a line of tsfunnel's output as an event from
+     * tsfunnel itself rather than log text: the Java half of eventTagFor in
+     * tsfunnel/events.go. Only the two processes that hold the secret can
+     * compute it.
+     */
+    static String eventTag(String secret) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] sum = md.digest(("droidpod-event-tag-v1\n" + secret).getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(32);
+            for (int i = 0; i < 16; i++) {
+                sb.append(Character.forDigit((sum[i] >> 4) & 0xf, 16)).append(Character.forDigit(sum[i] & 0xf, 16));
+            }
+            return sb.toString();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     static String randomHex(int bytes) {
         byte[] b = new byte[bytes];
         RANDOM.nextBytes(b);

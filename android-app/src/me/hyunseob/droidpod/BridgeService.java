@@ -59,7 +59,6 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -159,6 +158,8 @@ public class BridgeService extends Service {
      */
     private static final String localSecret = randomHex(24);
     private static final LocalLink localLink = new LocalLink(localSecret);
+    /** What a line of tsfunnel's output starts with when it is an event and not log text. */
+    private static final String EVENT_PREFIX = "@" + LocalLink.eventTag(localSecret) + " ";
     private static final String LOCAL_CONTROL_BASE = "http://127.0.0.1:" + LOCAL_CONTROL_PORT;
     private static final ExecutorService controlPool = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "droidpod-control");
@@ -229,7 +230,6 @@ public class BridgeService extends Service {
     /** The last few inputs, so a client that got "unknown" can see what really happened. */
     private static final ArrayDeque<JournalEntry> journal = new ArrayDeque<>();
 
-    private static final Pattern LOGIN_URL_PATTERN = Pattern.compile("(https://login\\.tailscale\\.com/a/\\S+)");
 
     /** Starts the service if needed. Safe to call repeatedly; a running bridge is left untouched. */
     public static void ensureStarted(Context ctx) {
@@ -600,7 +600,7 @@ public class BridgeService extends Service {
                 tsKeyExpired = ts.optBoolean("key_expired", false);
                 tsKeyExpiryAt = ts.optLong("key_expiry_at", 0L);
                 tsKeyExpiringSoon = ts.optBoolean("key_expiring_soon", false);
-                String runtimeAuthUrl = ts.optString("auth_url", "").trim();
+                String runtimeAuthUrl = SafeUrls.tailscaleOrEmpty(ts.optString("auth_url", "").trim());
                 if (!runtimeAuthUrl.isEmpty()) {
                     authUrl = runtimeAuthUrl;
                     funnelReady = false;
@@ -1113,8 +1113,15 @@ public class BridgeService extends Service {
                     try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
                         String line;
                         while ((line = br.readLine()) != null) {
-                            Log.i(TAG, "[tsfunnel] " + line);
-                            handleTsLine(line);
+                            // The log repeats text that remote callers choose,
+                            // so only tagged lines can change any state.
+                            if (line.startsWith(EVENT_PREFIX)) {
+                                String event = line.substring(EVENT_PREFIX.length());
+                                Log.i(TAG, "[tsfunnel] " + event);
+                                handleTsEvent(event);
+                            } else {
+                                Log.i(TAG, "[tsfunnel] " + line);
+                            }
                         }
                     }
                     int code = proc.waitFor();
@@ -1134,56 +1141,60 @@ public class BridgeService extends Service {
         t.start();
     }
 
-    /** Turns tsfunnel's marker log lines into the state the UI shows. */
-    private void handleTsLine(String line) {
+    /**
+     * Turns one of tsfunnel's events into the state the UI shows. An event is
+     * a line tsfunnel marked with this launch's event tag (events.go); the
+     * marker has to open the line.
+     */
+    private void handleTsEvent(String event) {
         String v;
-        if ((v = marker(line, "FUNNEL_HELP_URL=")) != null) {
-            funnelHelpUrl = v;
-        } else if ((v = marker(line, "FUNNEL_ERROR=")) != null) {
+        if ((v = marker(event, "FUNNEL_HELP_URL=")) != null) {
+            funnelHelpUrl = SafeUrls.tailscaleOrEmpty(v);
+        } else if ((v = marker(event, "FUNNEL_ERROR=")) != null) {
             setupError = v;
             updateStatus("Funnel is not enabled for this tailnet yet.");
-        } else if ((v = marker(line, "TAILNET_ERROR=")) != null) {
+        } else if ((v = marker(event, "TAILNET_ERROR=")) != null) {
             setupError = v;
             updateStatus("MagicDNS and HTTPS certificates are not enabled for this tailnet yet.");
-        } else if (line.contains("FUNNEL_LISTENING") || line.contains("TAILNET_LISTENING")) {
+        } else if (event.equals("FUNNEL_LISTENING") || event.equals("TAILNET_LISTENING")) {
             setupError = "";
             funnelHelpUrl = "";
-        } else if ((v = marker(line, "MCP_URL=")) != null) {
+        } else if ((v = marker(event, "MCP_URL=")) != null) {
             mcpUrl = v;
             authUrl = "";
             updateStatus(MODE_TAILNET.equals(networkMode(this))
                     ? "Joined the tailnet. Starting the Tailnet-only listener…"
                     : "Joined the tailnet. Opening Funnel…");
-        } else if (marker(line, "CERT_PROVISIONING=") != null) {
+        } else if (marker(event, "CERT_PROVISIONING=") != null) {
             certProvisioning = true;
             if (certProvisioningSince == 0L) certProvisioningSince = SystemClock.elapsedRealtime();
             updateStatus("Getting a Let's Encrypt certificate… The first time can take a minute.");
-        } else if ((v = marker(line, "CERT_ERROR=")) != null) {
+        } else if ((v = marker(event, "CERT_ERROR=")) != null) {
             updateStatus("Certificate request failed, retrying: " + v);
-        } else if (marker(line, "CERT_READY=") != null) {
+        } else if (marker(event, "CERT_READY=") != null) {
             certProvisioning = false;
             certProvisioningSince = 0L;
-        } else if (line.contains("READY Funnel listening")) {
+        } else if (event.startsWith("READY Funnel listening")) {
             funnelReady = true;
             tsOnline = true;
             tsKeyExpired = false;
             authUrl = "";
             updateStatus("Serving MCP over Tailscale Funnel.");
             refreshAlertNotification(this);
-        } else if (line.contains("READY Tailnet-only listening")) {
+        } else if (event.startsWith("READY Tailnet-only listening")) {
             funnelReady = true;
             tsOnline = true;
             tsKeyExpired = false;
             authUrl = "";
             updateStatus("Serving MCP on your Tailnet only.");
             refreshAlertNotification(this);
-        } else if ((v = marker(line, "TS_NEEDS_LOGIN=")) != null) {
+        } else if ((v = marker(event, "TS_NEEDS_LOGIN=")) != null) {
             funnelReady = false;
             tsOnline = false;
-            authUrl = v;
+            authUrl = SafeUrls.tailscaleOrEmpty(v);
             updateStatus("Tailscale sign-in required. Open DroidPod to reconnect.");
             refreshAlertNotification(this);
-        } else if ((v = marker(line, "TS_OFFLINE=")) != null) {
+        } else if ((v = marker(event, "TS_OFFLINE=")) != null) {
             tsOnline = false;
             if ("key_expired".equals(v)) {
                 tsKeyExpired = true;
@@ -1196,7 +1207,7 @@ public class BridgeService extends Service {
                 updateStatus("Tailscale connection interrupted. Reconnecting…");
             }
             refreshAlertNotification(this);
-        } else if (line.contains("TS_ONLINE")) {
+        } else if (event.equals("TS_ONLINE")) {
             tsOnline = true;
             tsKeyExpired = false;
             authUrl = "";
@@ -1207,19 +1218,20 @@ public class BridgeService extends Service {
                         : "Serving MCP over Tailscale Funnel.");
             }
             refreshAlertNotification(this);
-        } else {
-            Matcher m = LOGIN_URL_PATTERN.matcher(line);
-            if (m.find() && !funnelReady) {
-                authUrl = m.group(1);
+        } else if ((v = marker(event, "TS_LOGIN_URL=")) != null) {
+            // The sign-in link tsnet prints while the node is logged out.
+            v = SafeUrls.tailscaleOrEmpty(v);
+            if (!v.isEmpty() && !funnelReady) {
+                authUrl = v;
                 updateStatus("Sign in to Tailscale to bring this phone online.");
                 refreshAlertNotification(this);
             }
         }
     }
 
-    private static String marker(String line, String key) {
-        int i = line.indexOf(key);
-        return i < 0 ? null : line.substring(i + key.length()).trim();
+    /** The value of an event that opens with key, or null for any other event. */
+    private static String marker(String event, String key) {
+        return event.startsWith(key) ? event.substring(key.length()).trim() : null;
     }
 
     /**

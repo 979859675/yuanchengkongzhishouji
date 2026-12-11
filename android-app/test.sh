@@ -15,6 +15,7 @@ mkdir -p "$OUT"
 # Only the sources that import nothing from android.* can be listed here.
 javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/LocalLink.java" \
+  "$PKG/SafeUrls.java" \
   $(find "$DIR/test" -name "*.java")
 java -ea -cp "$OUT" me.hyunseob.droidpod.Tests
 

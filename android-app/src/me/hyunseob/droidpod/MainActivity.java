@@ -819,7 +819,7 @@ public class MainActivity extends Activity {
             tsDesc = "Sign in to add this device to your Tailscale tailnet.";
             tsAction = "Open Tailscale Login";
             tsPrimary = true;
-            tsRun = () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)), null);
+            tsRun = () -> openTailscale(authUrl);
         } else if (needsFunnel && tailnetOnly) {
             tsState = TODO;
             tsDesc = "Enable MagicDNS and HTTPS certificates in the Tailscale admin console.";
@@ -835,7 +835,7 @@ public class MainActivity extends Activity {
                     : "Funnel is not enabled for this node yet. Allow it in the Tailscale admin console.";
             tsAction = "Open Funnel Settings";
             tsPrimary = true;
-            tsRun = () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(target)), null);
+            tsRun = () -> openTailscale(target);
         } else {
             tsState = WAITING;
             tsDesc = null;
@@ -926,7 +926,7 @@ public class MainActivity extends Activity {
                     : "Sign in to connect this device to your tailnet.");
             setText(statusActionBtn, "Sign In");
             styleButton(statusActionBtn, true);
-            statusActionBtn.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)), null));
+            statusActionBtn.setOnClickListener(v -> openTailscale(authUrl));
         } else if (needsFunnel) {
             String helpUrl = BridgeService.funnelHelpUrl;
             String target = helpUrl.isEmpty() ? DNS_SETTINGS_URL : helpUrl;
@@ -937,7 +937,7 @@ public class MainActivity extends Activity {
             setText(statusDetail, BridgeService.lastStatus);
             setText(statusActionBtn, "Configure");
             styleButton(statusActionBtn, true);
-            statusActionBtn.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(target)), null));
+            statusActionBtn.setOnClickListener(v -> openTailscale(target));
         } else if (BridgeService.certProvisioning) {
             styleBanner(SURFACE, STROKE);
             showStatusIndicator(true, GREEN_TEXT);
@@ -1367,6 +1367,15 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT < 33) {
             Toast.makeText(this, what + " copied", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /** Opens a sign-in or help link, and only one that is on tailscale.com over https. */
+    private void openTailscale(String url) {
+        if (!SafeUrls.isTailscale(url)) {
+            Toast.makeText(this, "That link is not a Tailscale link, so it was not opened.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)), null);
     }
 
     private void open(Intent intent, Intent fallback) {
