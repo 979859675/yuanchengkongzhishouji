@@ -5,17 +5,15 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -33,8 +31,16 @@ import (
 )
 
 type OAuthClient struct {
-	ClientID                string   `json:"client_id"`
-	ClientSecret            string   `json:"client_secret,omitempty"`
+	ClientID string `json:"client_id"`
+	// ClientSecret is sent to the client once, in the registration answer.
+	// What is stored is ClientSecretHash; a state file written by an earlier
+	// version still has the secret here until it is loaded.
+	ClientSecret     string `json:"client_secret,omitempty"`
+	ClientSecretHash string `json:"client_secret_hash,omitempty"`
+	// SecretRequired is set for clients registered since the token endpoint
+	// started checking client_secret. Older confidential clients were never
+	// asked for theirs, so for them it is checked only when it is sent.
+	SecretRequired          bool     `json:"secret_required,omitempty"`
 	ClientName              string   `json:"client_name"`
 	RedirectURIs            []string `json:"redirect_uris"`
 	GrantTypes              []string `json:"grant_types"`
@@ -43,11 +49,26 @@ type OAuthClient struct {
 	CreatedAt               int64    `json:"created_at"`
 }
 
+// TokenRecord is one access token and the refresh token issued with it.
+// Neither token is stored: the record is filed under the hash of the access
+// token and holds the hash of the refresh token (see tokenHash). Times are
+// Unix milliseconds.
 type TokenRecord struct {
-	ClientID     string `json:"client_id"`
-	Scope        string `json:"scope"`
-	RefreshToken string `json:"refresh_token"`
-	ExpiresAt    int64  `json:"expires_at"`
+	ClientID string `json:"client_id"`
+	Scope    string `json:"scope"`
+	// RefreshToken is only read from state files written before tokens were
+	// hashed. Loading moves it to RefreshHash.
+	RefreshToken string `json:"refresh_token,omitempty"`
+	RefreshHash  string `json:"refresh_hash,omitempty"`
+	// ExpiresAt is when the access token stops working.
+	ExpiresAt int64 `json:"expires_at"`
+	// RefreshExpiresAt is when the refresh token stops working if it is
+	// never used. Records written before refresh tokens expired have none
+	// and are given one when they are loaded.
+	RefreshExpiresAt int64 `json:"refresh_expires_at,omitempty"`
+	// RefreshRetiredAt is set once the refresh token has been exchanged for
+	// a new pair: it keeps working until this time, then no longer.
+	RefreshRetiredAt int64 `json:"refresh_retired_at,omitempty"`
 }
 
 // AuthCodeRecord has no challenge method: S256 is the only one accepted.
@@ -93,17 +114,24 @@ func parseMode(raw string) (string, error) {
 type PersistedState struct {
 	Clients map[string]OAuthClient `json:"clients"`
 	Tokens  map[string]TokenRecord `json:"tokens"`
+	// Pairing is the wrong-code count and lockout, kept so that a restart
+	// does not hand a guesser a fresh set of attempts.
+	Pairing *pairingState `json:"pairing,omitempty"`
 }
 
 type App struct {
-	mu          sync.Mutex
-	statePath   string
-	state       PersistedState
-	authCodes   map[string]AuthCodeRecord
-	localRPCURL string
-	localSecret string
-	publicBase  string
-	httpClient  *http.Client
+	mu        sync.Mutex
+	statePath string
+	state     PersistedState
+	// stateReadOnly is set when the state file exists but could neither be
+	// read nor moved aside. Nothing is written over it.
+	stateReadOnly bool
+	authCodes     map[string]AuthCodeRecord
+	localRPCURL   string
+	// link seals everything exchanged with the Android app over loopback.
+	link       *localLink
+	publicBase string
+	httpClient *http.Client
 
 	// pairingCode returns the 6-digit code currently shown in the Android app.
 	// It is looked up on every approval so rotating it in the app takes effect
@@ -117,6 +145,9 @@ type App struct {
 	pairFailures    int
 	pairLastFailure time.Time
 	pairLockedUntil time.Time
+
+	// bodyTimeout is how long a request body may take to arrive.
+	bodyTimeout time.Duration
 
 	// paused is the kill switch set from the Android app: while it is on,
 	// /mcp, new authorizations and token requests are all refused.
@@ -232,9 +263,10 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		statePath:   filepath.Join(stateDir, "mcp-state.json"),
 		authCodes:   make(map[string]AuthCodeRecord),
 		localRPCURL: localRPCURL,
-		localSecret: localSecret,
+		link:        newLocalLink(localSecret),
 		httpClient:  &http.Client{Timeout: phoneRPCTimeout},
 		now:         time.Now,
+		bodyTimeout: publicBodyTimeout,
 	}
 	a.pairingCode = a.fetchPairingCode
 	a.webhooks = newWebhookSender(a.isPaused)
@@ -247,19 +279,53 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 func (a *App) loadState() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	raw, err := os.ReadFile(a.statePath)
-	if err == nil {
-		_ = json.Unmarshal(raw, &a.state)
-	}
+	a.readStateLocked()
 	if a.state.Clients == nil {
 		a.state.Clients = make(map[string]OAuthClient)
 	}
 	if a.state.Tokens == nil {
 		a.state.Tokens = make(map[string]TokenRecord)
 	}
+	a.hashStoredSecretsLocked()
+	a.restorePairingLocked()
+	a.adoptLegacyTokensLocked(a.now())
+	a.purgeTokensLocked(a.now())
 	a.pruneUnlinkedLocked("")
-	// Rewriting on load also drops fields older versions stored.
-	_ = a.saveStateLocked()
+	// Rewriting on load also drops fields older versions stored, and replaces
+	// tokens an older version stored in the clear with their hashes.
+	if err := a.saveStateLocked(); err != nil {
+		log.Printf("[State] Could not write the state file: %v", err)
+	}
+}
+
+// readStateLocked reads the state file into a.state. A file that is there
+// but cannot be used is never overwritten: it is moved aside, so whatever
+// can be recovered from it still can, and the server starts with no clients.
+// If it cannot even be moved, nothing is written for this run. The caller
+// holds a.mu.
+func (a *App) readStateLocked() {
+	raw, err := os.ReadFile(a.statePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	if err == nil {
+		if len(bytes.TrimSpace(raw)) == 0 {
+			// Nothing was ever written to it; there is nothing to keep.
+			return
+		}
+		var st PersistedState
+		if err = json.Unmarshal(raw, &st); err == nil {
+			a.state = st
+			return
+		}
+	}
+	aside := fmt.Sprintf("%s.unreadable-%d", a.statePath, a.now().UnixMilli())
+	if mvErr := os.Rename(a.statePath, aside); mvErr != nil {
+		a.stateReadOnly = true
+		log.Printf("[State] The state file cannot be read (%v) or moved aside (%v). Paired clients are not loaded and nothing will be saved until this is fixed.", err, mvErr)
+		return
+	}
+	log.Printf("[State] The state file could not be read (%v). It was kept as %s; clients have to be paired again.", err, filepath.Base(aside))
 }
 
 // pruneUnlinkedLocked keeps at most maxUnlinkedClients registrations that
@@ -297,18 +363,49 @@ func (a *App) pruneUnlinkedLocked(keep string) int {
 	return excess
 }
 
+// errStateReadOnly is returned while an unusable state file is still in
+// place (see readStateLocked).
+var errStateReadOnly = errors.New("state file is unreadable and was left untouched")
+
 // saveStateLocked writes the state through a temporary file, so a process
-// killed mid-write cannot leave a truncated state behind.
+// killed mid-write cannot leave a truncated state behind. The file is synced
+// before it replaces the old one and the directory after, so a power loss
+// right after a pairing cannot bring back the state from before it, or an
+// empty file under the right name.
 func (a *App) saveStateLocked() error {
+	if a.stateReadOnly {
+		return errStateReadOnly
+	}
 	b, err := json.MarshalIndent(a.state, "", "  ")
 	if err != nil {
 		return err
 	}
 	tmp := a.statePath + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, a.statePath)
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, a.statePath); err != nil {
+		return err
+	}
+	// Not every filesystem lets a directory be synced; the rename has
+	// happened either way.
+	if dir, err := os.Open(filepath.Dir(a.statePath)); err == nil {
+		_ = dir.Sync()
+		_ = dir.Close()
+	}
+	return nil
 }
 
 func (a *App) baseURL(r *http.Request) string {
@@ -347,14 +444,14 @@ func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	rec, ok := a.state.Tokens[tok]
+	rec, ok := a.state.Tokens[tokenHash(tok)]
 	if !ok {
 		return rpcCaller{}, false
 	}
-	if rec.ExpiresAt > 0 && time.Now().UnixMilli() > rec.ExpiresAt {
+	if rec.ExpiresAt > 0 && a.now().UnixMilli() > rec.ExpiresAt {
 		return rpcCaller{}, false
 	}
-	caller := rpcCaller{ClientID: rec.ClientID}
+	caller := rpcCaller{ClientID: rec.ClientID, Scope: rec.Scope}
 	if c, ok := a.state.Clients[rec.ClientID]; ok {
 		caller.ClientName = c.ClientName
 	}
@@ -372,330 +469,29 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-
-	base := a.baseURL(r)
-	mcpURL := base + "/mcp"
-	log.Printf("[HTTP] %s %s", r.Method, r.URL.Path)
+	log.Printf("[HTTP] %s %s", methodLabel(r.Method), routeLabel(r.URL.Path))
 
 	switch r.URL.Path {
 	case "/", "/health":
-		if !a.checkBearer(r) {
-			writeJSON(w, http.StatusOK, map[string]any{
-				"ok":      true,
-				"service": "droidpod",
-			})
-			return
-		}
-		if a.isPaused() {
-			writeJSON(w, http.StatusOK, map[string]any{
-				"ok":      true,
-				"service": "droidpod",
-				"paused":  true,
-			})
-			return
-		}
-		st, err := a.callPhoneRPC(r.Context(), "status", nil)
-		out := map[string]any{
-			"ok":         true,
-			"standalone": true,
-			"mcpUrl":     mcpURL,
-		}
-		if err != nil {
-			out["bridgeReady"] = false
-			out["bridgeError"] = err.Error()
-		} else {
-			out["bridgeReady"] = true
-			var parsed any
-			_ = json.Unmarshal(st, &parsed)
-			out["phone"] = parsed
-		}
-		writeJSON(w, http.StatusOK, out)
+		a.handleHealth(w, r)
 		return
-
 	case "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp":
-		writeJSON(w, http.StatusOK, map[string]any{
-			"resource":                 mcpURL,
-			"authorization_servers":    []string{base},
-			"bearer_methods_supported": []string{"header"},
-			"scopes_supported":         []string{"phone:read", "phone:control"},
-		})
+		a.handleResourceMetadata(w, r)
 		return
-
 	case "/.well-known/oauth-authorization-server", "/.well-known/openid-configuration":
-		writeJSON(w, http.StatusOK, map[string]any{
-			"issuer":                                base,
-			"authorization_endpoint":                base + "/oauth/authorize",
-			"token_endpoint":                        base + "/oauth/token",
-			"registration_endpoint":                 base + "/oauth/register",
-			"response_types_supported":              []string{"code"},
-			"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-			"token_endpoint_auth_methods_supported": []string{"none", "client_secret_post", "client_secret_basic"},
-			"code_challenge_methods_supported":      []string{"S256"},
-			"scopes_supported":                      []string{"phone:read", "phone:control"},
-		})
+		a.handleServerMetadata(w, r)
 		return
-
 	case "/oauth/register":
-		if r.Method != http.MethodPost {
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method_not_allowed"})
-			return
-		}
-		var body map[string]any
-		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRegisterBody)).Decode(&body)
-		if body == nil {
-			body = map[string]any{}
-		}
-		clientID := "client_" + randomB64(12)
-		authMethod, _ := body["token_endpoint_auth_method"].(string)
-		if authMethod == "" {
-			authMethod = "none"
-		}
-		clientSecret := ""
-		if authMethod != "none" {
-			clientSecret = randomB64(24)
-		}
-		clientName, _ := body["client_name"].(string)
-		if clientName == "" {
-			clientName = "MCP Client"
-		}
-		var redirects []string
-		if rawRedirects, ok := body["redirect_uris"].([]any); ok {
-			for _, v := range rawRedirects {
-				if s, ok := v.(string); ok {
-					redirects = append(redirects, s)
-				}
-			}
-		}
-		if len(redirects) == 0 {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_redirect_uri", "error_description": "redirect_uris is required"})
-			return
-		}
-		for _, ru := range redirects {
-			if !validRedirectURI(ru) {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_redirect_uri", "error_description": "unsupported redirect_uri: " + ru})
-				return
-			}
-		}
-		rec := OAuthClient{
-			ClientID:                clientID,
-			ClientSecret:            clientSecret,
-			ClientName:              clientName,
-			RedirectURIs:            redirects,
-			GrantTypes:              []string{"authorization_code", "refresh_token"},
-			ResponseTypes:           []string{"code"},
-			TokenEndpointAuthMethod: authMethod,
-			CreatedAt:               a.now().Unix(),
-		}
-		a.mu.Lock()
-		a.state.Clients[clientID] = rec
-		pruned := a.pruneUnlinkedLocked(clientID)
-		_ = a.saveStateLocked()
-		a.mu.Unlock()
-		log.Printf("[OAuth] Registered client %s (%q)", clientID, clientName)
-		if pruned > 0 {
-			log.Printf("[OAuth] Dropped %d unpaired registration(s) over the limit of %d", pruned, maxUnlinkedClients)
-		}
-		writeJSON(w, http.StatusCreated, rec)
+		a.handleRegister(w, r)
 		return
-
 	case "/oauth/authorize":
 		a.handleAuthorize(w, r)
 		return
-
 	case "/oauth/token":
-		if r.Method != http.MethodPost {
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method_not_allowed"})
-			return
-		}
-		if a.isPaused() {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-				"error":             "temporarily_unavailable",
-				"error_description": pausedMessage,
-			})
-			return
-		}
-		raw, _ := io.ReadAll(r.Body)
-		form := url.Values{}
-		if strings.Contains(r.Header.Get("Content-Type"), "application/json") {
-			var m map[string]string
-			_ = json.Unmarshal(raw, &m)
-			for k, v := range m {
-				form.Set(k, v)
-			}
-		} else {
-			form, _ = url.ParseQuery(string(raw))
-		}
-		grantType := form.Get("grant_type")
-		if grantType == "authorization_code" {
-			code := form.Get("code")
-			verifier := form.Get("code_verifier")
-			a.mu.Lock()
-			rec, ok := a.authCodes[code]
-			delete(a.authCodes, code)
-			a.mu.Unlock()
-			if !ok || time.Now().UnixMilli() > rec.ExpiresAt {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant"})
-				return
-			}
-			if cid := form.Get("client_id"); cid != "" && cid != rec.ClientID {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "client mismatch"})
-				return
-			}
-			// PKCE is not optional: every code was issued against an S256
-			// challenge, and only the verifier behind it redeems the code.
-			if verifier == "" {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "code_verifier is required (PKCE S256)"})
-				return
-			}
-			if rec.CodeChallenge == "" ||
-				subtle.ConstantTimeCompare([]byte(sha256B64(verifier)), []byte(rec.CodeChallenge)) != 1 {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "PKCE verification failed"})
-				return
-			}
-			accessToken := "at_" + randomB64(32)
-			refreshToken := "rt_" + randomB64(32)
-			expiresIn := int64(30 * 24 * 3600)
-			a.mu.Lock()
-			a.state.Tokens[accessToken] = TokenRecord{
-				ClientID:     rec.ClientID,
-				Scope:        rec.Scope,
-				RefreshToken: refreshToken,
-				ExpiresAt:    time.Now().UnixMilli() + expiresIn*1000,
-			}
-			_ = a.saveStateLocked()
-			a.mu.Unlock()
-			log.Printf("[OAuth] Issued token for client=%s", rec.ClientID)
-			writeJSON(w, http.StatusOK, map[string]any{
-				"access_token":  accessToken,
-				"token_type":    "Bearer",
-				"expires_in":    expiresIn,
-				"refresh_token": refreshToken,
-				"scope":         rec.Scope,
-			})
-			return
-		}
-		if grantType == "refresh_token" {
-			rt := form.Get("refresh_token")
-			a.mu.Lock()
-			var matched *TokenRecord
-			for _, t := range a.state.Tokens {
-				if t.RefreshToken == rt {
-					cp := t
-					matched = &cp
-					break
-				}
-			}
-			if matched == nil {
-				a.mu.Unlock()
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant"})
-				return
-			}
-			accessToken := "at_" + randomB64(32)
-			expiresIn := int64(30 * 24 * 3600)
-			a.state.Tokens[accessToken] = TokenRecord{
-				ClientID:     matched.ClientID,
-				Scope:        matched.Scope,
-				RefreshToken: rt,
-				ExpiresAt:    time.Now().UnixMilli() + expiresIn*1000,
-			}
-			_ = a.saveStateLocked()
-			a.mu.Unlock()
-			writeJSON(w, http.StatusOK, map[string]any{
-				"access_token":  accessToken,
-				"token_type":    "Bearer",
-				"expires_in":    expiresIn,
-				"refresh_token": rt,
-				"scope":         matched.Scope,
-			})
-			return
-		}
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "unsupported_grant_type"})
+		a.handleToken(w, r)
 		return
-
 	case "/mcp":
-		caller, ok := a.authenticateBearer(r)
-		if !ok {
-			setCORS(w)
-			w.Header().Set("WWW-Authenticate", fmt.Sprintf(`Bearer resource_metadata="%s/.well-known/oauth-protected-resource"`, base))
-			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
-			return
-		}
-		if a.isPaused() {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-				"error":   "server_paused",
-				"message": pausedMessage,
-			})
-			return
-		}
-		if r.Method == http.MethodDelete {
-			setCORS(w)
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-		if r.Method == http.MethodGet {
-			setCORS(w)
-			w.Header().Set("Content-Type", "text/event-stream")
-			w.Header().Set("Cache-Control", "no-cache")
-			w.Header().Set("Connection", "keep-alive")
-			flusher, _ := w.(http.Flusher)
-			_, _ = w.Write([]byte(": connected\n\n"))
-			if flusher != nil {
-				flusher.Flush()
-			}
-			ticker := time.NewTicker(25 * time.Second)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-r.Context().Done():
-					return
-				case <-ticker.C:
-					_, _ = w.Write([]byte(": ping\n\n"))
-					if flusher != nil {
-						flusher.Flush()
-					}
-				}
-			}
-		}
-		if r.Method == http.MethodPost {
-			raw, err := io.ReadAll(r.Body)
-			if err != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
-				return
-			}
-			ctx := withCaller(r.Context(), caller)
-			trimmed := bytes.TrimSpace(raw)
-			if len(trimmed) > 0 && trimmed[0] == '[' {
-				var batch []map[string]any
-				if err := json.Unmarshal(trimmed, &batch); err != nil {
-					writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
-					return
-				}
-				var resps []map[string]any
-				for _, item := range batch {
-					if resp := a.handleRPC(ctx, item); resp != nil {
-						resps = append(resps, resp)
-					}
-				}
-				if len(resps) == 0 {
-					setCORS(w)
-					w.WriteHeader(http.StatusAccepted)
-				} else {
-					writeJSON(w, http.StatusOK, resps)
-				}
-				return
-			}
-			var single map[string]any
-			if err := json.Unmarshal(trimmed, &single); err != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
-				return
-			}
-			resp := a.handleRPC(ctx, single)
-			if resp == nil {
-				setCORS(w)
-				w.WriteHeader(http.StatusAccepted)
-			} else {
-				writeJSON(w, http.StatusOK, resp)
-			}
+		if a.handleMCP(w, r) {
 			return
 		}
 	}
@@ -722,12 +518,14 @@ func main() {
 	}
 	localSecret := os.Getenv("LOCAL_SECRET")
 
+	setEventTag(localSecret)
+
 	// Checked before anything is brought up: see parseMode.
 	mode, err := parseMode(os.Getenv("TS_MODE"))
 	if err != nil {
 		log.Fatalf("MODE_ERROR=%v", err)
 	}
-	log.Printf("MODE=%s", mode)
+	emit("MODE=%s", mode)
 
 	app := newApp(stateDir, localRPC, localSecret)
 	// The app passes the persisted kill-switch state, so a restart of this
@@ -746,9 +544,7 @@ func main() {
 		Hostname: hostname,
 		Dir:      stateDir,
 		AuthKey:  os.Getenv("TS_AUTHKEY"),
-		UserLogf: func(format string, args ...any) {
-			log.Printf("[tsnet] "+format, args...)
-		},
+		UserLogf: userLogf,
 	}
 	defer srv.Close()
 
@@ -764,8 +560,8 @@ func main() {
 	}
 	dnsName := strings.TrimSuffix(st.Self.DNSName, ".")
 	app.publicBase = "https://" + dnsName
-	log.Printf("PUBLIC_BASE=%s", app.publicBase)
-	log.Printf("MCP_URL=%s/mcp", app.publicBase)
+	emit("PUBLIC_BASE=%s", app.publicBase)
+	emit("MCP_URL=%s/mcp", app.publicBase)
 
 	lc, err := srv.LocalClient()
 	if err != nil {
@@ -794,7 +590,8 @@ func main() {
 	defer ln.Close()
 
 	serveErr := make(chan error, 2)
-	go func() { serveErr <- http.Serve(ln, app) }()
+	public := limitListener(ln, maxPublicConns)
+	go func() { serveErr <- newPublicServer(app).Serve(public) }()
 
 	// Monitor runtime Tailscale health: detect key expiry / NeedsLogin,
 	// trigger a rebind if stuck offline, and recycle the process if recovery
@@ -811,7 +608,7 @@ func main() {
 			case serveErr <- fmt.Errorf("watchdog restart: %s", reason):
 			default:
 			}
-			_ = ln.Close()
+			_ = public.Close()
 		},
 	)
 	app.watchdog.Store(wd)
@@ -822,9 +619,9 @@ func main() {
 	go func() {
 		warmCert(lc, dnsName)
 		if mode == modeTailnet {
-			log.Printf("READY Tailnet-only listening on %s/mcp", app.publicBase)
+			emit("READY Tailnet-only listening on %s/mcp", app.publicBase)
 		} else {
-			log.Printf("READY Funnel listening on %s/mcp", app.publicBase)
+			emit("READY Funnel listening on %s/mcp", app.publicBase)
 		}
 	}()
 
@@ -842,15 +639,15 @@ func listenFunnel(srv *tsnet.Server, lc *local.Client) net.Listener {
 	for {
 		ln, err := srv.ListenFunnel("tcp", ":443")
 		if err == nil {
-			log.Printf("FUNNEL_LISTENING")
+			emit("FUNNEL_LISTENING")
 			return ln
 		}
 		if msg := err.Error(); msg != lastMsg {
 			lastMsg = msg
-			log.Printf("FUNNEL_ERROR=%s", msg)
+			emit("FUNNEL_ERROR=%s", msg)
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			if resp, qerr := lc.QueryFeature(ctx, "funnel"); qerr == nil && resp != nil && resp.URL != "" {
-				log.Printf("FUNNEL_HELP_URL=%s", resp.URL)
+				emit("FUNNEL_HELP_URL=%s", resp.URL)
 			}
 			cancel()
 		}
@@ -874,13 +671,13 @@ func listenTailnet(srv *tsnet.Server, lc *local.Client) net.Listener {
 		} else {
 			var ln net.Listener
 			if ln, err = srv.ListenTLS("tcp", ":443"); err == nil {
-				log.Printf("TAILNET_LISTENING")
+				emit("TAILNET_LISTENING")
 				return ln
 			}
 		}
 		if msg := err.Error(); msg != lastMsg {
 			lastMsg = msg
-			log.Printf("TAILNET_ERROR=%s", msg)
+			emit("TAILNET_ERROR=%s", msg)
 		}
 		time.Sleep(5 * time.Second)
 	}
@@ -900,7 +697,7 @@ func disableFunnel(lc *local.Client) error {
 	if err := lc.SetServeConfig(ctx, sc); err != nil {
 		return err
 	}
-	log.Printf("FUNNEL_DISABLED")
+	emit("FUNNEL_DISABLED")
 	return nil
 }
 
@@ -917,15 +714,15 @@ func clearFunnel(sc *ipn.ServeConfig) bool {
 func warmCert(lc *local.Client, domain string) {
 	backoff := 15 * time.Second
 	for {
-		log.Printf("CERT_PROVISIONING=%s", domain)
+		emit("CERT_PROVISIONING=%s", domain)
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		_, _, err := lc.CertPair(ctx, domain)
 		cancel()
 		if err == nil {
-			log.Printf("CERT_READY=%s", domain)
+			emit("CERT_READY=%s", domain)
 			return
 		}
-		log.Printf("CERT_ERROR=%v", err)
+		emit("CERT_ERROR=%v", err)
 		time.Sleep(backoff)
 		// Stay well under Let's Encrypt's failed-validation limits.
 		if backoff *= 2; backoff > 10*time.Minute {

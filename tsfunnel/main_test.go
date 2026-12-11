@@ -249,13 +249,9 @@ func TestAuthorizeFailsClosedWithoutPhoneCode(t *testing.T) {
 
 func TestPairingCodeFetchedFromPhoneBridge(t *testing.T) {
 	code := "111111"
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Local-Secret") != "secret" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{"code": code}})
-	}))
+	})
 	defer bridge.Close()
 
 	app := newApp(t.TempDir(), bridge.URL, "secret")
@@ -512,7 +508,7 @@ func TestTokenRequiresCodeVerifier(t *testing.T) {
 		app.mu.Lock()
 		app.authCodes["code-without-challenge"] = AuthCodeRecord{
 			ClientID: clientID, RedirectURI: testRedirect, Scope: "phone:read",
-			ExpiresAt: time.Now().Add(time.Minute).UnixMilli(),
+			ExpiresAt: app.now().Add(time.Minute).UnixMilli(),
 		}
 		app.mu.Unlock()
 		form := tokenForm("code-without-challenge")
@@ -668,12 +664,12 @@ func TestRegisterRejectsOversizedBody(t *testing.T) {
 }
 
 func TestHealthRequiresAuthForPhoneStatus(t *testing.T) {
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"ok":     true,
 			"result": map[string]any{"model": "M2102J20SG", "foreground_package": "com.example.chat"},
 		})
-	}))
+	})
 	defer bridge.Close()
 
 	app := newApp(t.TempDir(), bridge.URL, "secret")

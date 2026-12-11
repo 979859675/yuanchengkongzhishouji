@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log"
@@ -15,9 +14,10 @@ import (
 
 // The control API is how the Android app manages this process: it lists the
 // connected clients, revokes them, pauses the server and hands over webhook
-// deliveries. It listens on loopback only and every request must carry the
-// per-launch LOCAL_SECRET, so nothing reachable through the Funnel or the
-// tailnet can call it.
+// deliveries. It listens on loopback only and accepts nothing but requests
+// sealed with the per-launch LOCAL_SECRET (see locallink.go), so nothing
+// reachable through the Funnel or the tailnet can call it, and neither can
+// another app on the phone.
 
 const defaultControlAddr = "127.0.0.1:18788"
 
@@ -43,9 +43,20 @@ type controlStatus struct {
 	// Webhook is the outcome of recent webhook deliveries, for the app's
 	// status line. It holds no URL, secret or notification content.
 	Webhook webhookStatus `json:"webhook"`
+	// Pairing is the state of the wrong-code limiter. The limit is global, so
+	// anyone who can reach the consent page can keep it locked; the app shows
+	// the lock and lets the owner lift it.
+	Pairing controlPairing `json:"pairing"`
 	// Tailscale is the live node health (online state, key expiry, runtime
 	// auth URL) once tsnet.Up has finished.
 	Tailscale *tailscaleHealth `json:"tailscale,omitempty"`
+}
+
+type controlPairing struct {
+	// Failures is the number of wrong codes counted at the moment.
+	Failures int `json:"failures"`
+	// LockedForMS is how much longer pairing stays locked; 0 when it is open.
+	LockedForMS int64 `json:"locked_for_ms"`
 }
 
 func (a *App) isPaused() bool { return a.paused.Load() }
@@ -79,6 +90,7 @@ func (a *App) controlStatus() controlStatus {
 	if wd := a.watchdog.Load(); wd != nil {
 		st.Tailscale = wd.snapshot()
 	}
+	st.Pairing = a.pairingStatusLocked()
 	for id := range a.connectedLocked() {
 		c := controlClient{ClientID: id, ClientName: id}
 		if rec, ok := a.state.Clients[id]; ok {
@@ -228,6 +240,15 @@ func (a *App) controlHandler() http.Handler {
 		a.setPaused(*body.Paused)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "paused": a.isPaused()})
 	})
+	mux.HandleFunc("/control/pairing_unlock", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
+			return
+		}
+		failures := a.unlockPairing()
+		log.Printf("[Control] pairing unlocked (wrong codes cleared: %d)", failures)
+		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "cleared_failures": failures})
+	})
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
 	mux.HandleFunc("/control/network", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -272,15 +293,9 @@ func (a *App) controlHandler() http.Handler {
 		writeControlJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
 	})
 
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Fail closed: without a configured secret nothing is allowed.
-		got := r.Header.Get("X-Local-Secret")
-		if a.localSecret == "" || subtle.ConstantTimeCompare([]byte(got), []byte(a.localSecret)) != 1 {
-			writeControlJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "unauthorized"})
-			return
-		}
-		mux.ServeHTTP(w, r)
-	})
+	// Fail closed: only a request sealed with the link secret reaches the mux,
+	// and without a configured secret nothing does.
+	return a.link.handler(mux)
 }
 
 // loopbackAddr rejects a control address that would be reachable from
@@ -316,7 +331,7 @@ func (a *App) serveControl(addr string) {
 			time.Sleep(2 * time.Second)
 			continue
 		}
-		log.Printf("CONTROL_LISTENING=%s", addr)
+		emit("CONTROL_LISTENING=%s", addr)
 		err = srv.Serve(ln)
 		log.Printf("[Control] stopped: %v", err)
 		lastErr = ""

@@ -243,11 +243,13 @@ func (m *networkManager) rebind(ctx context.Context, reason string) (bool, error
 	return true, nil
 }
 
-// applyUpdate records Android's network snapshot and rebinds when the device
-// is online and either interfaces changed or the transition came back online.
+// applyUpdate records Android's network snapshot and, while the device is
+// online, rebinds on every update: Android also reports changes that leave the
+// interface list as it was (a Wi-Fi roam, a NAT table reset). rebind holds
+// the cooldown that keeps a burst of updates from rebinding over and over.
 func (m *networkManager) applyUpdate(ctx context.Context, ifaces, defaultIface string, online bool, reason string) (bool, error) {
 	wasOnline := m.online.Swap(online)
-	changed := updateAndroidIfaces(ifaces, defaultIface)
+	updateAndroidIfaces(ifaces, defaultIface)
 	if reason == "" {
 		reason = "android_network_change"
 	}
@@ -260,10 +262,5 @@ func (m *networkManager) applyUpdate(ctx context.Context, ifaces, defaultIface s
 	if !wasOnline {
 		log.Printf("[Network] Host network back online (%s, default=%s)", reason, defaultIface)
 	}
-	// Rebind on any online update from Android (even if the interface IP looks
-	// identical, e.g. Wi-Fi AP roam or NAT table reset) subject to cooldown.
-	if changed || !wasOnline || reason != "" {
-		return m.rebind(ctx, reason)
-	}
-	return false, nil
+	return m.rebind(ctx, reason)
 }

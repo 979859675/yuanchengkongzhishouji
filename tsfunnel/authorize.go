@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -95,13 +96,17 @@ func (a *App) checkPairingCode(input string) (pairingResult, time.Duration) {
 		a.pairFailures = 0
 	}
 	if subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1 {
-		a.pairFailures = 0
+		if a.pairFailures != 0 {
+			a.pairFailures = 0
+			a.savePairingLocked()
+		}
 		return pairingOK, 0
 	}
 
 	a.pairFailures++
 	a.pairLastFailure = now
 	if a.pairFailures < pairingFreeAttempts {
+		a.savePairingLocked()
 		return pairingMismatch, 0
 	}
 	lock := pairingMaxLockout
@@ -109,7 +114,90 @@ func (a *App) checkPairingCode(input string) (pairingResult, time.Duration) {
 		lock = pairingBaseLockout << shift
 	}
 	a.pairLockedUntil = now.Add(lock)
+	a.savePairingLocked()
 	return pairingLocked, lock
+}
+
+// pairingStatusLocked reports the limiter for the app. The count is shown as
+// zero once it is old enough that the next attempt would reset it. The caller
+// holds a.mu.
+func (a *App) pairingStatusLocked() controlPairing {
+	now := a.now()
+	var p controlPairing
+	if a.pairFailures > 0 && now.Sub(a.pairLastFailure) <= pairingFailureDecay {
+		p.Failures = a.pairFailures
+	}
+	if left := a.pairLockedUntil.Sub(now); left > 0 {
+		p.LockedForMS = left.Milliseconds()
+	}
+	return p
+}
+
+// unlockPairing lifts the lockout and forgets the wrong codes counted so far.
+// Only the app can ask for it, over the local link: the person holding the
+// phone is the one the limiter protects. It returns the count it cleared.
+func (a *App) unlockPairing() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	cleared := a.pairFailures
+	a.pairFailures = 0
+	a.pairLastFailure = time.Time{}
+	a.pairLockedUntil = time.Time{}
+	a.savePairingLocked()
+	return cleared
+}
+
+// pairingState is the part of the attempt limiter that is written to disk.
+type pairingState struct {
+	Failures      int   `json:"failures"`
+	LastFailureMS int64 `json:"last_failure_ms"`
+	LockedUntilMS int64 `json:"locked_until_ms,omitempty"`
+}
+
+// savePairingLocked stores the limiter with the rest of the state. It is
+// written when the count changes, which the limiter itself keeps rare: a wrong
+// code during a lockout changes nothing. The caller holds a.mu.
+func (a *App) savePairingLocked() {
+	if a.pairFailures == 0 {
+		if a.state.Pairing == nil {
+			return
+		}
+		a.state.Pairing = nil
+	} else {
+		p := &pairingState{Failures: a.pairFailures, LastFailureMS: a.pairLastFailure.UnixMilli()}
+		if !a.pairLockedUntil.IsZero() {
+			p.LockedUntilMS = a.pairLockedUntil.UnixMilli()
+		}
+		a.state.Pairing = p
+	}
+	if err := a.saveStateLocked(); err != nil {
+		log.Printf("[OAuth] Could not store the pairing attempt count: %v", err)
+	}
+}
+
+// restorePairingLocked brings the limiter back after a restart. Times that
+// cannot be right, which a changed clock or a damaged file can produce, are
+// pulled back to what the limiter could have set itself, so a bad value can
+// neither lock pairing for longer than the cap nor keep the count forever.
+// The caller holds a.mu.
+func (a *App) restorePairingLocked() {
+	p := a.state.Pairing
+	if p == nil || p.Failures <= 0 {
+		a.state.Pairing = nil
+		return
+	}
+	now := a.now()
+	a.pairFailures = p.Failures
+	a.pairLastFailure = time.UnixMilli(p.LastFailureMS)
+	if a.pairLastFailure.After(now) {
+		a.pairLastFailure = now
+	}
+	if p.LockedUntilMS > 0 {
+		a.pairLockedUntil = time.UnixMilli(p.LockedUntilMS)
+		if limit := now.Add(pairingMaxLockout); a.pairLockedUntil.After(limit) {
+			a.pairLockedUntil = limit
+		}
+	}
 }
 
 // validRedirectURI rejects redirect targets that can never be a legitimate
@@ -244,7 +332,7 @@ func renderConsent(w http.ResponseWriter, status int, d consentData) {
 	} else {
 		name := esc(d.ClientName)
 		b.WriteString(consentBrandMark + "<h1>Connect to DroidPod</h1></div>\n")
-		b.WriteString("<p><strong>" + name + "</strong> wants to connect to this Android phone. If you approve, it can read and control the screen, and read and reply to notifications.</p>\n")
+		b.WriteString("<p><strong>" + name + "</strong> wants to connect to this Android phone. If you approve, " + scopeSummary(d.Scope) + ".</p>\n")
 		b.WriteString("<dl>\n<dt>Client</dt><dd>" + name + "</dd>\n")
 		b.WriteString("<dt>Returns to</dt><dd>" + esc(d.RedirectURI) + "</dd>\n")
 		b.WriteString("<dt>Permissions</dt><dd>" + esc(d.Scope) + "</dd>\n</dl>\n")
@@ -312,6 +400,16 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		renderConsent(w, http.StatusServiceUnavailable, consentData{Fatal: true, Error: pausedPageMessage})
 		return
 	}
+	if r.Method == http.MethodPost {
+		// The consent form is a handful of short fields.
+		raw, err := readBody(w, r, maxAuthorizeBody, a.bodyTimeout)
+		if err != nil {
+			renderConsent(w, bodyErrorStatus(err), consentData{Fatal: true,
+				Error: "This request could not be read. Go back to the app you are connecting and start again."})
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+	}
 	_ = r.ParseForm()
 	d := consentData{
 		ClientID:            r.Form.Get("client_id"),
@@ -321,9 +419,9 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallengeMethod: r.Form.Get("code_challenge_method"),
 		Scope:               r.Form.Get("scope"),
 	}
-	if d.Scope == "" {
-		d.Scope = "phone:read phone:control"
-	}
+	// What is shown, approved and stored is the scope DroidPod enforces, not
+	// the raw request.
+	d.Scope = normalizeScope(d.Scope)
 
 	// The client and its redirect target are checked before anything else:
 	// until they are known-good, errors must not be sent to redirect_uri.
@@ -391,7 +489,7 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		RedirectURI:   d.RedirectURI,
 		CodeChallenge: d.CodeChallenge,
 		Scope:         d.Scope,
-		ExpiresAt:     time.Now().Add(5 * time.Minute).UnixMilli(),
+		ExpiresAt:     a.now().Add(authCodeTTL).UnixMilli(),
 	}
 	a.mu.Unlock()
 	q := u.Query()

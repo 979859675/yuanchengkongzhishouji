@@ -6,7 +6,11 @@ import android.accessibilityservice.GestureDescription;
 import android.accessibilityservice.InputMethod;
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.ColorSpace;
 import android.graphics.Path;
@@ -41,6 +45,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
@@ -95,7 +101,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         BridgeService.getPairingCode(this);
         // The system rebinds this service after boot, app updates and process
         // death, which makes it the most dependable place to bring the bridge back.
-        if (!BridgeService.serviceRunning) {
+        if (!BridgeState.get().serviceRunning) {
             BridgeService.ensureStarted(this);
         }
     }
@@ -623,7 +629,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private String sensitiveOnScreen(List<AccessibilityWindowInfo> ws) {
-        if (!BridgeService.sensitiveGuardEnabled(this)) return null;
+        boolean on = BridgeService.sensitiveGuardEnabled(this);
+        // Every path that reads the screen comes through here first, so this
+        // is where the per-node checks below learn the current setting.
+        guardOn = on;
+        hiddenTexts = on ? NotificationBridgeService.protectedTexts() : Collections.<String>emptySet();
+        if (!on) return null;
         String fg = foregroundPackage(ws);
         if (SensitiveApps.isSensitive(fg)) return fg;
         for (AccessibilityWindowInfo w : ws) {
@@ -660,6 +671,126 @@ public class PhoneAccessibilityService extends AccessibilityService {
         CharSequence pkg = n.getPackageName();
         if (pkg == null || !BridgeService.PACKAGE.contentEquals(pkg)) return s;
         return BridgeService.redactOwnSecrets(s);
+    }
+
+    // A protected app's content also turns up outside its own windows, where
+    // the window check above cannot see it: the system UI draws its
+    // notifications (shade, lock screen, heads-up banner), a window of another
+    // app can embed one of its views, and the recents screen shows a picture
+    // of it. The three checks below cover those.
+
+    private static final String SYSTEM_UI = "com.android.systemui";
+
+    /** Sensitive App Guard as of the last {@link #sensitiveOnScreen}. */
+    private static volatile boolean guardOn;
+    /** What protected apps' notifications say, as of the last {@link #sensitiveOnScreen}; empty while the guard is off. */
+    private static volatile Set<String> hiddenTexts = Collections.emptySet();
+
+    /** A node a protected app put into somebody else's window. It is left out of every tree and search. */
+    private static boolean isProtectedNode(AccessibilityNodeInfo n) {
+        if (!guardOn) return false;
+        CharSequence pkg = n.getPackageName();
+        return pkg != null && SensitiveApps.isSensitive(pkg.toString());
+    }
+
+    /** Whether s, shown by the system UI, is text of a protected app's notification. */
+    private static boolean isProtectedText(AccessibilityNodeInfo n, String s) {
+        Set<String> hidden = hiddenTexts;
+        if (hidden.isEmpty() || s.isEmpty()) return false;
+        CharSequence pkg = n.getPackageName();
+        return pkg != null && SYSTEM_UI.contentEquals(pkg) && GuardText.matches(s, hidden);
+    }
+
+    private static final long APP_NAMES_TTL_MS = 60_000;
+    private volatile Map<String, String> protectedAppNames = Collections.emptyMap();
+    private volatile long protectedAppNamesAt;
+
+    /** Normalized display name -> package, for the installed apps the guard covers. */
+    private Map<String, String> protectedAppNames() {
+        long t = now();
+        if (protectedAppNamesAt != 0 && t - protectedAppNamesAt < APP_NAMES_TTL_MS) return protectedAppNames;
+        Map<String, String> names = new HashMap<>();
+        try {
+            PackageManager pm = getPackageManager();
+            for (ApplicationInfo app : pm.getInstalledApplications(0)) {
+                if (!SensitiveApps.isSensitive(app.packageName)) continue;
+                putName(names, app.loadLabel(pm), app.packageName);
+                // A task is named after its activity, which may carry a label of its own.
+                Intent launch = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        .setPackage(app.packageName);
+                for (ResolveInfo ri : pm.queryIntentActivities(launch, 0)) {
+                    putName(names, ri.loadLabel(pm), app.packageName);
+                }
+            }
+        } catch (Exception ignored) {
+            // Without the list of apps there are no names to look for.
+        }
+        protectedAppNames = names;
+        protectedAppNamesAt = t;
+        return names;
+    }
+
+    private static void putName(Map<String, String> names, CharSequence label, String pkg) {
+        String name = GuardText.normalize(label);
+        if (name.length() >= 2) names.put(name, pkg);
+    }
+
+    /**
+     * Refuses a screenshot that would show a protected app from outside its
+     * own windows. The tree leaves such content out node by node; pixels
+     * cannot be cut out of a picture as reliably, so the picture is not taken.
+     */
+    public void guardPixels() throws BridgeException {
+        List<AccessibilityWindowInfo> ws = windowsSafe();
+        String blocked = sensitiveOnScreen(ws);
+        if (blocked != null) throw BridgeException.blockedApp(blocked);
+        if (!guardOn) return;
+        final long screenArea = (long) screenSize()[0] * screenSize()[1];
+        final Map<String, String> names = protectedAppNames();
+        final boolean texts = !hiddenTexts.isEmpty();
+        if (!texts && names.isEmpty()) return;
+        final Rect r = new Rect();
+        for (AccessibilityWindowInfo w : ws) {
+            final boolean systemUi = SYSTEM_UI.equals(windowPackage(w));
+            final boolean app = w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION;
+            if (!(systemUi && texts) && !(app && !names.isEmpty())) continue;
+            AccessibilityNodeInfo root;
+            try {
+                root = w.getRoot();
+            } catch (Exception e) {
+                continue;
+            }
+            final String[] found = new String[2];
+            walk(root, n -> {
+                String text = isPasswordNode(n) ? "" : str(n.getText());
+                String desc = str(n.getContentDescription());
+                if (systemUi && (isProtectedText(n, text) || isProtectedText(n, desc))) {
+                    found[0] = "blocked_notification";
+                    return false;
+                }
+                if (app) {
+                    // A big element named after a protected app is a picture of
+                    // it: its card on the recents screen, or one of its widgets.
+                    String pkg = names.get(GuardText.normalize(desc));
+                    if (pkg == null) pkg = names.get(GuardText.normalize(text));
+                    if (pkg != null) {
+                        n.getBoundsInScreen(r);
+                        if (GuardText.isPreviewSized((long) r.width() * r.height(), screenArea)) {
+                            found[0] = "blocked_app";
+                            found[1] = pkg;
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            });
+            if ("blocked_notification".equals(found[0])) {
+                throw BridgeException.guarded("blocked_notification",
+                        "A notification from an app protected by Sensitive App Guard is on screen,"
+                                + " so the screen is not captured.");
+            }
+            if (found[0] != null) throw BridgeException.blockedApp(found[1]);
+        }
     }
 
     /** What the user is looking at, reduced to what tells two screens apart. */
@@ -781,6 +912,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean consumed;
         /** Survives into the tree as a line of its own. */
         boolean keep;
+        /** Its text was left out: it belongs to a protected app's notification. */
+        boolean hidden;
         List<String> merged;
         int order;
 
@@ -823,14 +956,21 @@ public class PhoneAccessibilityService extends AccessibilityService {
             n.hasValue = !raw.isEmpty();
             raw = "";
         }
+        String desc = str(node.getContentDescription());
+        if (isProtectedText(node, raw) || isProtectedText(node, desc) || isProtectedText(node, n.hint)) {
+            // One field gives the row away as a protected app's: none of it is read.
+            n.hidden = true;
+            n.hint = "";
+            return n;
+        }
         n.text = ownSafe(node, raw);
         n.hint = ownSafe(node, n.hint);
-        n.desc = ownSafe(node, str(node.getContentDescription()));
+        n.desc = ownSafe(node, desc);
         return n;
     }
 
     /** Breadth-first, so a visit cap thins every subtree instead of dropping the last ones. */
-    private N buildTree(AccessibilityNodeInfo root, boolean[] truncated) {
+    private N buildTree(AccessibilityNodeInfo root, boolean[] truncated, int[] hidden) {
         long deadline = now() + CAPTURE_BUDGET_MS;
         N top = describe(root);
         ArrayDeque<Object[]> queue = new ArrayDeque<>();
@@ -854,7 +994,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 AccessibilityNodeInfo c = n.node.getChild(i);
                 if (c == null || !c.isVisibleToUser()) continue;
                 visited++;
+                if (isProtectedNode(c)) {
+                    hidden[0]++;
+                    continue;
+                }
                 N k = describe(c);
+                if (k.hidden) hidden[0]++;
                 n.kids.add(k);
                 queue.add(new Object[] {k, depth + 1});
             }
@@ -1089,7 +1234,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
 
         boolean[] truncated = {false};
-        N top = buildTree(root, truncated);
+        int[] hidden = {0};
+        N top = buildTree(root, truncated, hidden);
         mergeLabels(top);
         selectLines(top, onlyInteractive);
         List<N> flat = new ArrayList<>();
@@ -1142,6 +1288,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         screen.put("truncated", truncated[0]);
         screen.put("node_count", count);
         if (omitted > 0) screen.put("omitted", omitted);
+        // Says only that something was left out, never what.
+        if (hidden[0] > 0) screen.put("hidden_protected", hidden[0]);
         if (compact) screen.put("tree", lines.toString());
         else screen.put("nodes", nodes);
         return cap;
@@ -1297,7 +1445,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             if (!v.visit(n)) return;
             for (int i = n.getChildCount() - 1; i >= 0; i--) {
                 AccessibilityNodeInfo c = n.getChild(i);
-                if (c != null && c.isVisibleToUser()) stack.push(c);
+                if (c != null && c.isVisibleToUser() && !isProtectedNode(c)) stack.push(c);
             }
         }
     }
@@ -1305,7 +1453,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
     /** Text and description a node shows, minus placeholders and passwords. */
     private static String[] shownText(AccessibilityNodeInfo n) {
         String t = isPasswordNode(n) ? "" : realText(n).trim();
-        return new String[] {ownSafe(n, t), ownSafe(n, str(n.getContentDescription()))};
+        String d = str(n.getContentDescription());
+        if (isProtectedText(n, t) || isProtectedText(n, d)) return new String[] {"", ""};
+        return new String[] {ownSafe(n, t), ownSafe(n, d)};
     }
 
     /**
@@ -1472,6 +1622,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private volatile int shotScreenW, shotScreenH, shotImageW, shotImageH;
 
+    /** One screenshot is encoded at a time, off the main thread. */
+    private static final Executor SHOT_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "droidpod-screenshot");
+        t.setDaemon(true);
+        return t;
+    });
+
     public JSONObject takeScreenshotBase64(int maxWidth, int quality) throws Exception {
         if (Build.VERSION.SDK_INT < 30) {
             throw BridgeException.failed("unsupported", "takeScreenshot requires Android 11+ (API 30)");
@@ -1486,7 +1643,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AgentOverlay ov = overlay;
         if (ov != null) ov.suppressForScreenshot(true);
         try {
-            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+            // Copying, scaling and compressing a full-screen bitmap takes long
+            // enough to stall the main thread, which also delivers this
+            // service's accessibility events; the callback runs elsewhere.
+            takeScreenshot(Display.DEFAULT_DISPLAY, SHOT_EXECUTOR, new TakeScreenshotCallback() {
                 @Override
                 public void onSuccess(ScreenshotResult screenshot) {
                     HardwareBuffer hb = screenshot.getHardwareBuffer();

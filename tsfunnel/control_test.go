@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // newControlServer serves app's control API the way serveControl does.
@@ -20,35 +22,51 @@ func newControlServer(t *testing.T, app *App) *httptest.Server {
 	return srv
 }
 
+// control calls the control API the way the Android app does, over the local
+// link keyed with secret. A caller the server does not accept gets 401.
 func control(t *testing.T, srv *httptest.Server, secret, method, path, body string) (int, map[string]any) {
 	t.Helper()
-	req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
-	if secret != "" {
-		req.Header.Set("X-Local-Secret", secret)
+	status, raw, lerr := newLocalLink(secret).call(context.Background(), http.DefaultClient, srv.URL+path, method, []byte(body))
+	if lerr != nil {
+		if lerr.sent {
+			t.Fatalf("%s %s: %v", method, path, lerr)
+		}
+		return http.StatusUnauthorized, map[string]any{"ok": false}
 	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
 	var out map[string]any
-	_ = json.NewDecoder(resp.Body).Decode(&out)
-	return resp.StatusCode, out
+	_ = json.Unmarshal(raw, &out)
+	return status, out
 }
 
 func TestControlRequiresLocalSecret(t *testing.T) {
 	app, _, _ := newTestApp(t)
 	ctl := newControlServer(t, app)
+	calls := [][2]string{
+		{"GET", "/control/status"}, {"POST", "/control/revoke"}, {"POST", "/control/revoke_all"},
+		{"POST", "/control/pause"}, {"POST", "/control/webhook"}, {"POST", "/control/network"},
+	}
+	const body = `{"paused":true,"url":"http://hooks.example/","event":"test"}`
 
 	for _, secret := range []string{"", "wrong", "secre", "secretx"} {
-		for _, call := range [][2]string{
-			{"GET", "/control/status"}, {"POST", "/control/revoke"}, {"POST", "/control/revoke_all"},
-			{"POST", "/control/pause"}, {"POST", "/control/webhook"}, {"POST", "/control/network"},
-		} {
-			status, out := control(t, ctl, secret, call[0], call[1], `{"paused":true,"url":"http://hooks.example/","event":"test"}`)
+		for _, call := range calls {
+			status, out := control(t, ctl, secret, call[0], call[1], body)
 			if status != http.StatusUnauthorized || out["ok"] != false {
 				t.Errorf("%s %s with secret %q: status %d body %v, want 401", call[0], call[1], secret, status, out)
 			}
+		}
+	}
+	// A plain request is refused whatever it carries, the secret included:
+	// the secret itself is never a credential on the wire.
+	for _, call := range calls {
+		req, _ := http.NewRequest(call[0], ctl.URL+call[1], strings.NewReader(body))
+		req.Header.Set("X-Local-Secret", "secret")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("plain %s %s: status %d, want 401", call[0], call[1], resp.StatusCode)
 		}
 	}
 	if app.isPaused() {
@@ -56,6 +74,9 @@ func TestControlRequiresLocalSecret(t *testing.T) {
 	}
 	if st := app.webhooks.snapshot(); st.Last != nil || st.Dropped != 0 {
 		t.Errorf("an unauthenticated request reached the webhook sender: %+v", st)
+	}
+	if status, out := control(t, ctl, "secret", "GET", "/control/status", ""); status != http.StatusOK || out["paused"] != false {
+		t.Errorf("the right secret: status %d body %v", status, out)
 	}
 
 	// An app started without a secret has no control API at all.
@@ -324,10 +345,10 @@ func TestLegacyAdminTokenIsNotAccepted(t *testing.T) {
 
 func TestPauseBlocksAccessUntilResumed(t *testing.T) {
 	bridgeCalls := 0
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 		bridgeCalls++
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{"model": "M2102J20SG"}})
-	}))
+	})
 	defer bridge.Close()
 	app := newApp(t.TempDir(), bridge.URL, "secret")
 	app.pairingCode = func() (string, error) { return testCode, nil }
@@ -409,5 +430,83 @@ func TestPauseBlocksAccessUntilResumed(t *testing.T) {
 		"grant_type": {"authorization_code"}, "code": {pendingCode}, "code_verifier": {testVerifier}, "client_id": {clientID},
 	}); code != http.StatusOK {
 		t.Errorf("pending code after resume: status %d, want 200", code)
+	}
+}
+
+// The app can see a pairing lockout and lift it; nothing else can.
+func TestPairingLockIsReportedAndCanBeLifted(t *testing.T) {
+	app, clock, srv := newTestApp(t)
+	ctl := newControlServer(t, app)
+	clientID := registerClient(t, srv, testRedirect)
+
+	pairing := func() map[string]any {
+		t.Helper()
+		status, body := control(t, ctl, "secret", "GET", "/control/status", "")
+		if status != http.StatusOK {
+			t.Fatalf("status: %d", status)
+		}
+		p, _ := body["pairing"].(map[string]any)
+		if p == nil {
+			t.Fatalf("no pairing state in %v", body)
+		}
+		return p
+	}
+	if p := pairing(); p["failures"] != float64(0) || p["locked_for_ms"] != float64(0) {
+		t.Fatalf("fresh state: %v", p)
+	}
+	for i := 0; i < pairingFreeAttempts; i++ {
+		postAuthorize(t, srv, authorizeForm(clientID, "000000"))
+	}
+	p := pairing()
+	if p["failures"] != float64(pairingFreeAttempts) || p["locked_for_ms"] != float64(pairingBaseLockout.Milliseconds()) {
+		t.Fatalf("after %d wrong codes: %v", pairingFreeAttempts, p)
+	}
+	if resp, _ := postAuthorize(t, srv, authorizeForm(clientID, testCode)); resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("right code while locked: status %d, want 429", resp.StatusCode)
+	}
+
+	// The unlock is a control call: the public listener has no such route,
+	// and the control listener refuses it without the link secret.
+	if resp, err := http.Post(srv.URL+"/control/pairing_unlock", "application/json", strings.NewReader("{}")); err != nil {
+		t.Fatal(err)
+	} else {
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("unlock on the public listener: status %d, want 404", resp.StatusCode)
+		}
+	}
+	if status, _ := control(t, ctl, "wrong-secret", "POST", "/control/pairing_unlock", "{}"); status != http.StatusUnauthorized {
+		t.Fatalf("unlock with another secret: status %d, want 401", status)
+	}
+	if status, _ := control(t, ctl, "secret", "GET", "/control/pairing_unlock", ""); status != http.StatusMethodNotAllowed {
+		t.Fatalf("unlock by GET: status %d, want 405", status)
+	}
+	if p := pairing(); p["locked_for_ms"] == float64(0) {
+		t.Fatal("a refused unlock lifted the lock")
+	}
+
+	status, body := control(t, ctl, "secret", "POST", "/control/pairing_unlock", "{}")
+	if status != http.StatusOK || body["ok"] != true || body["cleared_failures"] != float64(pairingFreeAttempts) {
+		t.Fatalf("unlock: %d %v", status, body)
+	}
+	if p := pairing(); p["failures"] != float64(0) || p["locked_for_ms"] != float64(0) {
+		t.Fatalf("after unlock: %v", p)
+	}
+	if app.state.Pairing != nil {
+		t.Fatalf("the stored lockout was kept: %+v", app.state.Pairing)
+	}
+	// After the unlock the free attempts are back, and the right code pairs.
+	if resp, _ := postAuthorize(t, srv, authorizeForm(clientID, "000000")); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("wrong code after unlock: status %d, want 401 (not locked)", resp.StatusCode)
+	}
+	if resp, body := postAuthorize(t, srv, authorizeForm(clientID, testCode)); resp.StatusCode != http.StatusFound {
+		t.Fatalf("right code after unlock: status %d %s", resp.StatusCode, body)
+	}
+
+	// A count old enough to be reset on the next attempt is not shown.
+	postAuthorize(t, srv, authorizeForm(clientID, "000000"))
+	clock.t = clock.t.Add(pairingFailureDecay + time.Minute)
+	if p := pairing(); p["failures"] != float64(0) {
+		t.Fatalf("a decayed count is still reported: %v", p)
 	}
 }

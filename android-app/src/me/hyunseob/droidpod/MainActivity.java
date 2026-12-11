@@ -140,6 +140,9 @@ public class MainActivity extends Activity {
     private TextView codeText;
     private TextView copyCodeLink;
     private TextView regenCodeLink;
+    private LinearLayout pairingLockBox;
+    private TextView pairingLockText;
+    private TextView pairingUnlockLink;
     private TextView urlText;
     private TextView copyUrlLink;
     private TextView shareUrlLink;
@@ -155,6 +158,8 @@ public class MainActivity extends Activity {
     private TextView modeFunnelSeg;
     private TextView modeTailnetSeg;
     private EditText hostInput;
+    /** The confirmation for settings that arrived by intent, while it is showing. */
+    private AlertDialog pendingSetupDialog;
     private TextView webhookBadge;
     private EditText webhookUrlInput;
     private EditText webhookSecretInput;
@@ -242,6 +247,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (pendingSetupDialog != null) pendingSetupDialog.dismiss();
         super.onDestroy();
         syncBackCallback(false);
     }
@@ -495,6 +501,20 @@ public class MainActivity extends Activity {
         codeHint.setLineSpacing(dp(2), 1f);
         connectCard.addView(codeHint, topMargin(6));
 
+        // Shown only while wrong codes have locked pairing. Anyone who can
+        // reach the consent page can cause the lock; only this button lifts it.
+        pairingLockBox = new LinearLayout(this);
+        pairingLockBox.setGravity(Gravity.CENTER_VERTICAL);
+        pairingLockText = text("", 12, AMBER_TEXT, true);
+        pairingLockText.setLineSpacing(dp(2), 1f);
+        pairingLockBox.addView(pairingLockText,
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        pairingUnlockLink = inlineAction("Unlock", BLUE, true);
+        pairingUnlockLink.setOnClickListener(v -> unlockPairing());
+        pairingLockBox.addView(pairingUnlockLink, wrap());
+        pairingLockBox.setVisibility(View.GONE);
+        connectCard.addView(pairingLockBox, topMargin(6));
+
         addDivider(connectCard, 16);
 
         LinearLayout urlHeader = new LinearLayout(this);
@@ -502,12 +522,12 @@ public class MainActivity extends Activity {
         urlHeader.addView(text("MCP URL", 13, TEXT_DIM, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         copyUrlLink = inlineAction("Copy", BLUE, false);
-        copyUrlLink.setOnClickListener(v -> copy("MCP URL", BridgeService.mcpUrl, false));
+        copyUrlLink.setOnClickListener(v -> copy("MCP URL", BridgeState.get().mcpUrl, false));
         shareUrlLink = inlineAction("Share", BLUE, true);
         shareUrlLink.setOnClickListener(v -> {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
-            send.putExtra(Intent.EXTRA_TEXT, BridgeService.mcpUrl);
+            send.putExtra(Intent.EXTRA_TEXT, BridgeState.get().mcpUrl);
             startActivity(Intent.createChooser(send, "Share MCP URL"));
         });
         urlHeader.addView(copyUrlLink, wrap());
@@ -755,10 +775,12 @@ public class MainActivity extends Activity {
     // ---- State Sync -------------------------------------------------------
 
     private void updateUi() {
-        String authUrl = BridgeService.authUrl;
-        String setupError = BridgeService.setupError;
+        // One snapshot for the whole pass, so the screen never mixes two states.
+        BridgeState st = BridgeState.get();
+        String authUrl = st.authUrl;
+        String setupError = st.setupError;
         boolean tailnetOnly = BridgeService.MODE_TAILNET.equals(BridgeService.networkMode(this));
-        boolean live = BridgeService.funnelReady;
+        boolean live = st.funnelReady;
         boolean needsLogin = !live && !authUrl.isEmpty();
         boolean needsFunnel = !live && !needsLogin && !setupError.isEmpty();
         boolean paused = BridgeService.isPaused(this);
@@ -819,7 +841,7 @@ public class MainActivity extends Activity {
             tsDesc = "Sign in to add this device to your Tailscale tailnet.";
             tsAction = "Open Tailscale Login";
             tsPrimary = true;
-            tsRun = () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)), null);
+            tsRun = () -> openTailscale(authUrl);
         } else if (needsFunnel && tailnetOnly) {
             tsState = TODO;
             tsDesc = "Enable MagicDNS and HTTPS certificates in the Tailscale admin console.";
@@ -827,7 +849,7 @@ public class MainActivity extends Activity {
             tsPrimary = true;
             tsRun = () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(DNS_SETTINGS_URL)), null);
         } else if (needsFunnel) {
-            String helpUrl = BridgeService.funnelHelpUrl;
+            String helpUrl = st.funnelHelpUrl;
             String target = helpUrl.isEmpty() ? DNS_SETTINGS_URL : helpUrl;
             tsState = TODO;
             tsDesc = setupError.contains("HTTPS")
@@ -835,17 +857,17 @@ public class MainActivity extends Activity {
                     : "Funnel is not enabled for this node yet. Allow it in the Tailscale admin console.";
             tsAction = "Open Funnel Settings";
             tsPrimary = true;
-            tsRun = () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(target)), null);
+            tsRun = () -> openTailscale(target);
         } else {
             tsState = WAITING;
             tsDesc = null;
             tsAction = null;
             tsPrimary = false;
             tsRun = null;
-            if (BridgeService.certProvisioning) {
+            if (st.certProvisioning) {
                 tsSubDone = "Tailscale connected";
                 tsSubProgress = formatCertWait("Issuing HTTPS certificate via Let's Encrypt");
-            } else if (!BridgeService.mcpUrl.isEmpty()) {
+            } else if (!st.mcpUrl.isEmpty()) {
                 tsSubDone = "Tailscale connected";
                 tsSubProgress = tailnetOnly ? "Starting Tailnet-only HTTPS listener…" : "Opening Tailscale Funnel…";
             } else {
@@ -884,8 +906,8 @@ public class MainActivity extends Activity {
         tailnetSwitchHint.setVisibility(!live && !tailnetOnly ? View.VISIBLE : View.GONE);
 
         // ---- Home Hero Banner
-        int clients = BridgeService.clientCount;
-        String names = BridgeService.clientNames;
+        int clients = st.clientCount;
+        String names = st.clientNames;
         String modeLabel = tailnetOnly ? "Tailnet Only" : "Public Funnel";
         if (paused && !needsLogin && !needsFunnel) {
             styleBanner(AMBER_SURFACE, AMBER_STROKE);
@@ -896,7 +918,7 @@ public class MainActivity extends Activity {
             setText(statusActionBtn, "Resume");
             styleButton(statusActionBtn, true);
             statusActionBtn.setOnClickListener(v -> togglePause());
-        } else if (live && !BridgeService.tsOnline) {
+        } else if (live && !st.tsOnline) {
             styleBanner(AMBER_SURFACE, AMBER_STROKE);
             showStatusIndicator(true, AMBER_TEXT);
             statusTitle.setTextColor(AMBER_TEXT);
@@ -920,25 +942,25 @@ public class MainActivity extends Activity {
             styleBanner(AMBER_SURFACE, AMBER_STROKE);
             showStatusIndicator(false, AMBER_TEXT);
             statusTitle.setTextColor(AMBER_TEXT);
-            setText(statusTitle, BridgeService.tsKeyExpired ? "Tailscale key expired" : "Tailscale login required");
-            setText(statusDetail, BridgeService.tsKeyExpired
+            setText(statusTitle, st.tsKeyExpired ? "Tailscale key expired" : "Tailscale login required");
+            setText(statusDetail, st.tsKeyExpired
                     ? "Sign in again and disable key expiry in the Tailscale admin console."
                     : "Sign in to connect this device to your tailnet.");
             setText(statusActionBtn, "Sign In");
             styleButton(statusActionBtn, true);
-            statusActionBtn.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)), null));
+            statusActionBtn.setOnClickListener(v -> openTailscale(authUrl));
         } else if (needsFunnel) {
-            String helpUrl = BridgeService.funnelHelpUrl;
+            String helpUrl = st.funnelHelpUrl;
             String target = helpUrl.isEmpty() ? DNS_SETTINGS_URL : helpUrl;
             styleBanner(AMBER_SURFACE, AMBER_STROKE);
             showStatusIndicator(false, AMBER_TEXT);
             statusTitle.setTextColor(AMBER_TEXT);
             setText(statusTitle, tailnetOnly ? "HTTPS setup required" : "Funnel setup required");
-            setText(statusDetail, BridgeService.lastStatus);
+            setText(statusDetail, st.lastStatus);
             setText(statusActionBtn, "Configure");
             styleButton(statusActionBtn, true);
-            statusActionBtn.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(target)), null));
-        } else if (BridgeService.certProvisioning) {
+            statusActionBtn.setOnClickListener(v -> openTailscale(target));
+        } else if (st.certProvisioning) {
             styleBanner(SURFACE, STROKE);
             showStatusIndicator(true, GREEN_TEXT);
             statusTitle.setTextColor(TEXT);
@@ -951,8 +973,8 @@ public class MainActivity extends Activity {
             styleBanner(SURFACE, STROKE);
             showStatusIndicator(true, TEXT_DIM);
             statusTitle.setTextColor(TEXT);
-            setText(statusTitle, !BridgeService.mcpUrl.isEmpty() ? "Starting listener…" : "Connecting to Tailscale…");
-            setText(statusDetail, BridgeService.lastStatus);
+            setText(statusTitle, !st.mcpUrl.isEmpty() ? "Starting listener…" : "Connecting to Tailscale…");
+            setText(statusDetail, st.lastStatus);
             setText(statusActionBtn, paused ? "Resume" : "Pause");
             styleButton(statusActionBtn, paused);
             statusActionBtn.setOnClickListener(v -> togglePause());
@@ -973,7 +995,7 @@ public class MainActivity extends Activity {
                 checksExpanded = true;
                 selectTab(TAB_SETTINGS);
             });
-        } else if (!BridgeService.tsKeyExpired && BridgeService.tsKeyExpiringSoon && BridgeService.tsKeyExpiryAt > 0L) {
+        } else if (!st.tsKeyExpired && st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
             int days = BridgeService.daysUntilKeyExpiry();
             warningBanner.setVisibility(View.VISIBLE);
             setText(warningText, (days <= 1 ? "Tailscale key expires within 24 hours." : "Tailscale key expires in " + days + " days.")
@@ -981,9 +1003,9 @@ public class MainActivity extends Activity {
             setText(warningActionBtn, "Console");
             warningActionBtn.setOnClickListener(v ->
                     open(new Intent(Intent.ACTION_VIEW, Uri.parse(MACHINES_SETTINGS_URL)), null));
-        } else if (!BridgeService.recentBackgroundKillNotice.isEmpty()) {
+        } else if (!st.recentBackgroundKillNotice.isEmpty()) {
             warningBanner.setVisibility(View.VISIBLE);
-            setText(warningText, BridgeService.recentBackgroundKillNotice);
+            setText(warningText, st.recentBackgroundKillNotice);
             setText(warningActionBtn, "Dismiss");
             warningActionBtn.setOnClickListener(v -> {
                 BridgeService.dismissBackgroundKillNotice(this);
@@ -996,15 +1018,25 @@ public class MainActivity extends Activity {
         // Home Connect & Access cards
         String code = BridgeService.getPairingCode(this);
         setText(codeText, code.substring(0, 3) + " " + code.substring(3));
+        long lockMs = BridgeService.pairingLockRemainingMs();
+        if (lockMs > 0) {
+            long minutes = (lockMs + 59_999L) / 60_000L;
+            String left = lockMs < 60_000L ? "less than a minute" : minutes == 1 ? "1 minute" : minutes + " minutes";
+            setText(pairingLockText, "Pairing is locked for " + left
+                    + " after wrong codes. If that was not you, someone else is guessing.");
+            pairingLockBox.setVisibility(View.VISIBLE);
+        } else {
+            pairingLockBox.setVisibility(View.GONE);
+        }
 
-        String url = BridgeService.mcpUrl;
+        String url = st.mcpUrl;
         boolean hasUrl = !url.isEmpty();
         setText(urlText, hasUrl ? url : "Appears once Tailscale is connected");
         urlText.setTextColor(hasUrl ? TEXT : TEXT_DIM);
         setEnabled(copyUrlLink, hasUrl);
         setEnabled(shareUrlLink, hasUrl);
 
-        List<BridgeService.ConnectedClient> clientList = BridgeService.connectedClients;
+        List<BridgeState.ConnectedClient> clientList = st.connectedClients;
         if (clients < 0) {
             setText(clientsText, "Checking…");
         } else if (clients == 0) {
@@ -1059,7 +1091,7 @@ public class MainActivity extends Activity {
     }
 
     private String formatCertWait(String prefix) {
-        long since = BridgeService.certProvisioningSince;
+        long since = BridgeState.get().certProvisioningSince;
         long sec = since > 0L ? Math.max(0L, (SystemClock.elapsedRealtime() - since) / 1000L) : 0L;
         if (sec >= 60L) {
             return prefix + " (still working · " + sec + "s)";
@@ -1072,7 +1104,7 @@ public class MainActivity extends Activity {
     private void updateWebhookStatus(boolean paused) {
         String line;
         int color = TEXT_DIM;
-        String last = BridgeService.webhookLast;
+        String last = BridgeState.get().webhookLast;
         boolean configured = !BridgeService.webhookUrl(this).isEmpty();
         setText(webhookBadge, !configured ? "Off" : (paused ? "Paused" : "On"));
         webhookBadge.setTextColor(!configured ? TEXT_DIM : (paused ? AMBER_TEXT : GREEN_TEXT));
@@ -1086,7 +1118,7 @@ public class MainActivity extends Activity {
                     : "Active. No notifications sent yet.";
         } else {
             line = paused ? "Paused · " + last : last;
-            color = BridgeService.webhookLastOk ? GREEN_TEXT : AMBER_TEXT;
+            color = BridgeState.get().webhookLastOk ? GREEN_TEXT : AMBER_TEXT;
         }
         setText(webhookStatus, line);
         webhookStatus.setTextColor(color);
@@ -1150,7 +1182,7 @@ public class MainActivity extends Activity {
                 : "Resumed. Connected clients can reach this phone again.", Toast.LENGTH_SHORT).show();
     }
 
-    private void renderClientsList(List<BridgeService.ConnectedClient> clients) {
+    private void renderClientsList(List<BridgeState.ConnectedClient> clients) {
         if (clients == null || clients.isEmpty()) {
             clientsListBox.setVisibility(View.GONE);
             if (!lastClientsSignature.isEmpty()) {
@@ -1161,7 +1193,7 @@ public class MainActivity extends Activity {
         }
         clientsListBox.setVisibility(View.VISIBLE);
         StringBuilder sig = new StringBuilder();
-        for (BridgeService.ConnectedClient c : clients) {
+        for (BridgeState.ConnectedClient c : clients) {
             sig.append(c.clientId).append('|').append(c.clientName).append('|').append(c.createdAt)
                     .append('|').append(revokingClientIds.contains(c.clientId) ? '1' : '0').append('\n');
         }
@@ -1177,12 +1209,12 @@ public class MainActivity extends Activity {
                 clientsListBox.addView(sep, new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
             }
-            BridgeService.ConnectedClient c = clients.get(i);
+            BridgeState.ConnectedClient c = clients.get(i);
             clientsListBox.addView(buildClientRow(c));
         }
     }
 
-    private View buildClientRow(BridgeService.ConnectedClient c) {
+    private View buildClientRow(BridgeState.ConnectedClient c) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -1215,7 +1247,7 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private static String formatClientMeta(BridgeService.ConnectedClient c) {
+    private static String formatClientMeta(BridgeState.ConnectedClient c) {
         String id = shortClientId(c.clientId);
         if (c.createdAt <= 0L) return id;
         String date = new SimpleDateFormat("MMM d, HH:mm", Locale.US).format(new Date(c.createdAt * 1000L));
@@ -1227,7 +1259,7 @@ public class MainActivity extends Activity {
         return id.length() > 14 ? id.substring(0, 14) + "…" : id;
     }
 
-    private void confirmRevokeClient(BridgeService.ConnectedClient c) {
+    private void confirmRevokeClient(BridgeState.ConnectedClient c) {
         new AlertDialog.Builder(this)
                 .setTitle("Revoke " + c.clientName + "?")
                 .setMessage("This client loses access right away. "
@@ -1237,7 +1269,7 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    private void revokeClient(BridgeService.ConnectedClient c) {
+    private void revokeClient(BridgeState.ConnectedClient c) {
         if (!revokingClientIds.add(c.clientId)) return;
         updateUi();
         new Thread(() -> {
@@ -1257,6 +1289,26 @@ public class MainActivity extends Activity {
                 updateUi();
             });
         }, "droidpod-revoke-one").start();
+    }
+
+    private void unlockPairing() {
+        setEnabled(pairingUnlockLink, false);
+        new Thread(() -> {
+            String message;
+            try {
+                BridgeService.unlockPairing();
+                message = "Pairing unlocked. Enter the code again on the consent page.";
+            } catch (Exception e) {
+                message = "Could not reach the server. Pairing is still locked; try again in a moment.";
+            }
+            final String toast = message;
+            runOnUiThread(() -> {
+                Toast.makeText(this, toast, Toast.LENGTH_LONG).show();
+                setEnabled(pairingUnlockLink, true);
+                BridgeService.pollControl(this);
+                updateUi();
+            });
+        }, "droidpod-pairing-unlock").start();
     }
 
     private void confirmRevokeAll() {
@@ -1289,8 +1341,7 @@ public class MainActivity extends Activity {
     }
 
     private void saveHostname() {
-        String host = hostInput.getText().toString().trim().toLowerCase(Locale.US)
-                .replaceAll("[^a-z0-9-]", "").replaceAll("^-+|-+$", "");
+        String host = SetupExtras.cleanHostname(hostInput.getText().toString());
         if (host.isEmpty()) {
             Toast.makeText(this, "Use letters, digits and hyphens.", Toast.LENGTH_SHORT).show();
             return;
@@ -1369,6 +1420,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Opens a sign-in or help link, and only one that is on tailscale.com over https. */
+    private void openTailscale(String url) {
+        if (!SafeUrls.isTailscale(url)) {
+            Toast.makeText(this, "That link is not a Tailscale link, so it was not opened.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)), null);
+    }
+
     private void open(Intent intent, Intent fallback) {
         try {
             startActivity(intent);
@@ -1391,20 +1451,68 @@ public class MainActivity extends Activity {
         handleIncomingIntent(intent);
     }
 
+    /**
+     * Tailscale settings can arrive as extras on the intent that opens the
+     * app, which is how adb provisions a device. This is the launcher
+     * activity, so any other app on the phone can send the same intent: the
+     * settings are only offered here, and applied when the user confirms.
+     */
     private void handleIncomingIntent(Intent intent) {
         if (intent == null) return;
-        String host = intent.getStringExtra(BridgeService.KEY_HOSTNAME);
-        String key = intent.getStringExtra(BridgeService.KEY_AUTHKEY);
-        if (host != null || key != null) {
-            if (host != null && hostInput != null) hostInput.setText(host);
-            BridgeService.start(this, host, key);
+        String rawHost = intent.getStringExtra(BridgeService.KEY_HOSTNAME);
+        String rawKey = intent.getStringExtra(BridgeService.KEY_AUTHKEY);
+        if (rawHost == null && rawKey == null) return;
+        // Offer them once: not again when the activity is rebuilt.
+        intent.removeExtra(BridgeService.KEY_HOSTNAME);
+        intent.removeExtra(BridgeService.KEY_AUTHKEY);
+
+        String host = SetupExtras.cleanHostname(rawHost);
+        String key = rawKey == null ? "" : rawKey.trim();
+        if (!key.isEmpty() && !SetupExtras.isAuthKey(key)) {
+            Toast.makeText(this, "Ignored setup data that is not a Tailscale auth key.", Toast.LENGTH_LONG).show();
+            key = "";
         }
+        SharedPreferences sp = getSharedPreferences(BridgeService.PREFS, MODE_PRIVATE);
+        boolean newHost = !host.isEmpty()
+                && !host.equals(sp.getString(BridgeService.KEY_HOSTNAME, BridgeService.DEFAULT_HOSTNAME));
+        if (!newHost && key.isEmpty()) return;
+        if (pendingSetupDialog != null) pendingSetupDialog.dismiss();
+
+        StringBuilder message = new StringBuilder("Something outside the app (adb, or another app on this phone) asked to change DroidPod's Tailscale settings:\n");
+        if (newHost) message.append("\n• Hostname: ").append(host);
+        if (!key.isEmpty()) {
+            message.append("\n• A Tailscale auth key. This phone will join the tailnet the key belongs to.");
+        }
+        message.append("\n\nApply only if you started this yourself. The server restarts.");
+        final String applyHost = newHost ? host : null;
+        final String applyKey = key.isEmpty() ? null : key;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Apply Tailscale settings?")
+                .setMessage(message.toString())
+                .setCancelable(false)
+                .setNegativeButton("Ignore", null)
+                .setPositiveButton("Apply", (d, which) -> {
+                    if (applyHost != null && hostInput != null) hostInput.setText(applyHost);
+                    BridgeService.start(this, applyHost, applyKey);
+                })
+                .create();
+        dialog.setOnDismissListener(d -> {
+            if (pendingSetupDialog == d) pendingSetupDialog = null;
+        });
+        dialog.show();
+        // A window drawn over the dialog must not be able to pass a tap on to it.
+        if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setFilterTouchesWhenObscured(true);
+        for (int which : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
+            Button b = dialog.getButton(which);
+            if (b != null) b.setFilterTouchesWhenObscured(true);
+        }
+        pendingSetupDialog = dialog;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (!BridgeService.serviceRunning) BridgeService.ensureStarted(this);
+        if (!BridgeState.get().serviceRunning) BridgeService.ensureStarted(this);
         BridgeService.refreshPowerAndDataState(this);
         BridgeService.refreshAlertNotification(this);
         handler.post(refresher);

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -61,10 +60,33 @@ func transportError(err error) *phoneError {
 }
 
 func (a *App) callPhoneRPC(ctx context.Context, action string, params map[string]any) (json.RawMessage, error) {
-	return a.callPhoneRPCWithMeta(ctx, action, params, "", 0)
+	return a.callPhoneRPCWithMeta(ctx, action, params, rpcCaller{}, 0)
 }
 
-func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params map[string]any, callerName string, leaseTTLMs int64) (json.RawMessage, error) {
+// linkPhoneError classifies a failed call over the local link. Whatever
+// failed before the bridge proved that it holds the link secret never
+// carried the request, so it is not_sent whatever the cause.
+func linkPhoneError(le *linkError) *phoneError {
+	switch {
+	case errors.Is(le, errLinkNotConfigured), errors.Is(le, errLinkUnverified), errors.Is(le, errLinkRefused):
+		return &phoneError{outcomeNotSent, "bridge_unverified", "the phone bridge did not prove it is the DroidPod app; nothing was sent"}
+	case errors.Is(le, errLinkBadAnswer):
+		return &phoneError{outcomeUnknown, "bridge_bad_response", "phone bridge sent an unreadable answer"}
+	}
+	pe := transportError(le.err)
+	if !le.sent {
+		pe.Outcome = outcomeNotSent
+		if pe.Code != "request_cancelled" {
+			pe.Code = "bridge_unreachable"
+		}
+	}
+	return pe
+}
+
+// callPhoneRPCWithMeta also tells the phone who is calling: the name is for
+// the on-screen indicator, the id is what the phone keys a client's own
+// state by (an operation_id belongs to the client that chose it).
+func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params map[string]any, caller rpcCaller, leaseTTLMs int64) (json.RawMessage, error) {
 	if params == nil {
 		params = map[string]any{}
 	}
@@ -73,35 +95,17 @@ func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params ma
 		"params":      params,
 		"deadline_ms": phoneBudgetMs,
 	}
-	if callerName != "" {
-		reqBody["caller_name"] = callerName
+	if caller.ClientID != "" {
+		reqBody["caller_name"] = caller.displayName()
+		reqBody["caller_id"] = caller.ClientID
 	}
 	if leaseTTLMs > 0 {
 		reqBody["lease_ttl_ms"] = leaseTTLMs
 	}
 	payload, _ := json.Marshal(reqBody)
-	req, err := http.NewRequestWithContext(ctx, "POST", a.localRPCURL, bytes.NewReader(payload))
-	if err != nil {
-		return nil, &phoneError{outcomeNotSent, "bridge_unreachable", err.Error()}
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if a.localSecret != "" {
-		req.Header.Set("X-Local-Secret", a.localSecret)
-	}
-	resp, err := a.httpClient.Do(req)
-	if err != nil {
-		return nil, transportError(err)
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		// Connected and sent; only the answer was lost.
-		pe := transportError(err)
-		pe.Outcome = outcomeUnknown
-		if pe.Code == "bridge_unreachable" {
-			pe.Code = "bridge_interrupted"
-		}
-		return nil, pe
+	_, body, lerr := a.link.call(ctx, a.httpClient, a.localRPCURL, http.MethodPost, payload)
+	if lerr != nil {
+		return nil, linkPhoneError(lerr)
 	}
 	var rpcResp struct {
 		OK        bool            `json:"ok"`
@@ -157,6 +161,18 @@ var toolActions = map[string]toolSpec{
 	"phone_open_app":           {"open_app", true, screenControl},
 	"phone_open_url":           {"open_url", true, screenControl},
 	"phone_reply_notification": {"reply_notification", true, screenNone},
+}
+
+// readOnlyTools is the tool list for a token without the control scope.
+func readOnlyTools() []map[string]any {
+	var out []map[string]any
+	for _, tool := range mcpTools {
+		name, _ := tool["name"].(string)
+		if spec, ok := toolActions[name]; ok && !spec.mutating {
+			out = append(out, tool)
+		}
+	}
+	return out
 }
 
 func schema(required []string, props map[string]any) map[string]any {
@@ -303,7 +319,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_reply_notification",
-		"description": "Reply through a notification's inline reply (RemoteInput) without opening the app or the screen. If the reply_key no longer names the same conversation the result is not_sent / notification_changed or notification_gone: read phone_notifications again. The same message to the same conversation within 60s is refused (duplicate_suspected) unless allow_duplicate. Pass a unique operation_id so a retry returns the first result instead of sending twice. app_acknowledged tells whether the app updated its notification within 2s of delivery.",
+		"description": "Reply through a notification's inline reply (RemoteInput) without opening the app or the screen. If the reply_key no longer names the same conversation the result is not_sent / notification_changed or notification_gone: read phone_notifications again. The same message to the same conversation within 60s is refused (duplicate_suspected) unless allow_duplicate. Pass a unique operation_id so a retry returns the first result instead of sending twice; an id is yours alone and stands for one message, so reusing it for another message gives not_sent / operation_id_conflict. app_acknowledged tells whether the app updated its notification within 2s of delivery.",
 		"inputSchema": schema([]string{"reply_key", "message"}, map[string]any{
 			"reply_key":       prop("string", "From phone_notifications."),
 			"message":         prop("string", ""),
@@ -338,10 +354,18 @@ var errorHints = map[string]string{
 	"accessibility_disabled":         "Ask the user to enable DroidPod under Settings > Accessibility.",
 	"notification_listener_disabled": "Ask the user to enable notification access for DroidPod.",
 	"bridge_unreachable":             "Nothing was sent. The phone app is restarting; retry in a few seconds.",
+	"insufficient_scope":             "Nothing was sent. This connection can only read. To control the phone, the user has to remove the DroidPod server from this client, add it again and approve it with the phone:control scope.",
+	"bridge_unverified":              "Nothing was sent. The phone app is restarting; retry in a few seconds. If it keeps failing, ask the user to open the DroidPod app.",
 	"blocked_app":                    "This app is protected by Sensitive App Guard in the DroidPod settings on the phone, so its screen is neither read nor touched. Leave it with phone_global_action home or phone_open_app; only the user can change the setting.",
+	"operation_id_conflict":          "Nothing was sent. This operation_id was already used for a different reply. Use a new operation_id for each new message, and repeat an id only to retry the very same call.",
+	"blocked_notification":           "A notification from an app protected by Sensitive App Guard is showing (notification shade, lock screen or a banner), so no screenshot is taken. phone_get_tree still reads this screen with that notification left out. Close the shade or wait for the banner to go, then retry.",
 	"protected_ui":                   "Leave this screen with phone_global_action home or phone_open_app. Its tree can still be read with phone_get_tree; the pairing code is never included.",
 	"paused":                         "DroidPod is paused on the phone. Ask the user to tap Resume in the DroidPod app.",
 }
+
+// hiddenProtectedNote explains rows that are missing from a tree: content of a
+// protected app shown outside its own windows, such as its notifications.
+const hiddenProtectedNote = "content of an app protected by Sensitive App Guard (such as its notifications) is on this screen and was left out of the tree."
 
 // blockedScreenNote replaces the tree of a screen an input led into but that
 // Sensitive App Guard does not let the client see.
@@ -437,6 +461,10 @@ func renderScreen(sc map[string]any) string {
 	if om, ok := sc["omitted"]; ok {
 		fmt.Fprintf(&b, " omitted=%s", field(om))
 	}
+	hidden, hasHidden := sc["hidden_protected"]
+	if hasHidden {
+		fmt.Fprintf(&b, " hidden_protected=%s", field(hidden))
+	}
 	screenErr, _ := sc["error"].(string)
 	if screenErr != "" {
 		fmt.Fprintf(&b, " error=%s", screenErr)
@@ -473,6 +501,9 @@ func renderScreen(sc map[string]any) string {
 	}
 	if screenErr == "blocked_app" {
 		b.WriteString("\nnote: " + blockedScreenNote)
+	}
+	if hasHidden {
+		b.WriteString("\nnote: " + hiddenProtectedNote)
 	}
 	return b.String()
 }
@@ -602,10 +633,14 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 			},
 		}
 	case "tools/list":
+		tools := mcpTools
+		if caller, ok := callerFromContext(ctx); ok && !scopeAllowsControl(caller.Scope) {
+			tools = readOnlyTools()
+		}
 		return map[string]any{
 			"jsonrpc": "2.0",
 			"id":      id,
-			"result":  map[string]any{"tools": mcpTools},
+			"result":  map[string]any{"tools": tools},
 		}
 	case "tools/call":
 		name, _ := params["name"].(string)
@@ -624,10 +659,16 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 		} else {
 			log.Printf("[MCP] tools/call %s", name)
 		}
+		// A token approved for reading only never reaches a tool that changes
+		// something, whatever the client lists or calls.
+		if hasCaller && spec.mutating && !scopeAllowsControl(caller.Scope) {
+			log.Printf("[MCP] tools/call %s rejected: read-only scope (client=%s)", name, caller.ClientID)
+			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope",
+				"this connection was approved for " + scopeRead + " only, so it cannot use " + name})
+		}
 		var leaseTTLMs int64
-		var callerName string
-		if hasCaller {
-			callerName = caller.displayName()
+		if !hasCaller {
+			caller = rpcCaller{}
 		}
 		if a.lease != nil && hasCaller && spec.screen != screenNone {
 			release, ttl, conflict := a.lease.acquire(caller, name, spec.screen)
@@ -638,7 +679,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 			leaseTTLMs = ttl.Milliseconds()
 			defer release()
 		}
-		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, callerName, leaseTTLMs)
+		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, caller, leaseTTLMs)
 		if err != nil {
 			return errorResult(id, spec.mutating, err)
 		}

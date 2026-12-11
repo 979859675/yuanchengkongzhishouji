@@ -46,6 +46,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # App code that needs no Android SDK, and the Go <-> Java local link.
+      - name: Test app code on the JVM
+        run: ./android-app/test.sh
+
       - uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-36 build-tools;36.0.0"

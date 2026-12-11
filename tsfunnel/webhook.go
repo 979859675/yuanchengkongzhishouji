@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"tailscale.com/ipn/ipnstate"
 )
@@ -360,11 +361,20 @@ func webhookErrText(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "timed out after " + webhookTimeout.String()
 	}
-	msg := err.Error()
-	if len(msg) > webhookMaxErrorLen {
-		msg = msg[:webhookMaxErrorLen] + "…"
+	return clipText(err.Error(), webhookMaxErrorLen)
+}
+
+// clipText cuts s to at most max bytes without splitting a character, and
+// marks the cut.
+func clipText(s string, max int) string {
+	if len(s) <= max {
+		return s
 	}
-	return msg
+	cut := max
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "…"
 }
 
 // deliver sends one job and records the result. It never returns an error:

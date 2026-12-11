@@ -280,7 +280,7 @@ func TestRevokeAllClearsScreenLease(t *testing.T) {
 }
 
 func TestHTTPMultiBotScreenLeaseEndToEnd(t *testing.T) {
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 		var req bridgeRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		if req.Action == "get_notifications" {
@@ -288,7 +288,7 @@ func TestHTTPMultiBotScreenLeaseEndToEnd(t *testing.T) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{"outcome": "sent"}})
-	}))
+	})
 	t.Cleanup(bridge.Close)
 
 	app := newApp(t.TempDir(), bridge.URL, "secret")
@@ -441,6 +441,13 @@ func TestScreenLeaseForwardsCallerMetaToBridge(t *testing.T) {
 
 	if len(seen) != 4 {
 		t.Fatalf("got %d bridge calls, want 4", len(seen))
+	}
+	// The phone keys a client's operation_ids by this id, so it has to come
+	// from the token and never from the tool's arguments.
+	for i, req := range seen {
+		if req.CallerID != "client_a" {
+			t.Errorf("call %d went out as caller %q, want client_a", i, req.CallerID)
+		}
 	}
 	if seen[0].CallerName != "Muse" || seen[0].LeaseTTLMs != 10000 {
 		t.Errorf("read call meta = (%q, %d), want (Muse, 10000)", seen[0].CallerName, seen[0].LeaseTTLMs)
