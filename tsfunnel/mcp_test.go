@@ -537,9 +537,10 @@ func TestScreenshotKeepsImageAndCompactMeta(t *testing.T) {
 
 func TestGuardRefusalsCarryHints(t *testing.T) {
 	for code, want := range map[string]string{
-		"blocked_app":  "Sensitive App Guard",
-		"protected_ui": "pairing code is never included",
-		"paused":       "Resume",
+		"blocked_app":          "Sensitive App Guard",
+		"blocked_notification": "phone_get_tree still reads this screen",
+		"protected_ui":         "pairing code is never included",
+		"paused":               "Resume",
 	} {
 		app := newBridgeApp(t, func(req bridgeRequest) any {
 			return map[string]any{"outcome": "not_sent", "error_code": code, "error": "refused"}
@@ -554,6 +555,30 @@ func TestGuardRefusalsCarryHints(t *testing.T) {
 				t.Errorf("%s / %s: hint %q should mention %q", tool, code, hint, want)
 			}
 		}
+	}
+}
+
+// A tree that had a protected app's notification cut out of it says so, since
+// the rows around the gap would otherwise look like the whole screen.
+func TestHiddenProtectedContentIsExplained(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		return map[string]any{
+			"screen": map[string]any{
+				"format": "compact", "package": "com.android.chrome", "tree_package": "com.android.systemui",
+				"screen_on": true, "is_locked": false, "ime_visible": false, "truncated": false,
+				"node_count": 1, "hidden_protected": 2, "tree": "[7001] Button \"Clear all\"",
+			},
+		}
+	})
+	text, isError := callTool(t, app, context.Background(), "phone_get_tree", map[string]any{})
+	if isError {
+		t.Fatalf("a tree with rows left out is still a tree: %s", text)
+	}
+	if !strings.Contains(text, "hidden_protected=2") || !strings.Contains(text, "note: "+hiddenProtectedNote) {
+		t.Errorf("the gap is not explained:\n%s", text)
+	}
+	if !strings.Contains(text, "Clear all") {
+		t.Errorf("the rest of the tree is missing:\n%s", text)
 	}
 }
 

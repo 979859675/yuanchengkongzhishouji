@@ -1549,6 +1549,7 @@ public class BridgeService extends Service {
             return ax.getTree(p);
         }
         if ("screenshot".equals(action)) {
+            ax.guardPixels();
             return ax.takeScreenshotBase64(p.optInt("max_width", 540), p.optInt("quality", 75));
         }
         if ("wait".equals(action)) {

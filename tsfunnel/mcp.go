@@ -353,9 +353,14 @@ var errorHints = map[string]string{
 	"insufficient_scope":             "Nothing was sent. This connection can only read. To control the phone, the user has to remove the DroidPod server from this client, add it again and approve it with the phone:control scope.",
 	"bridge_unverified":              "Nothing was sent. The phone app is restarting; retry in a few seconds. If it keeps failing, ask the user to open the DroidPod app.",
 	"blocked_app":                    "This app is protected by Sensitive App Guard in the DroidPod settings on the phone, so its screen is neither read nor touched. Leave it with phone_global_action home or phone_open_app; only the user can change the setting.",
+	"blocked_notification":           "A notification from an app protected by Sensitive App Guard is showing (notification shade, lock screen or a banner), so no screenshot is taken. phone_get_tree still reads this screen with that notification left out. Close the shade or wait for the banner to go, then retry.",
 	"protected_ui":                   "Leave this screen with phone_global_action home or phone_open_app. Its tree can still be read with phone_get_tree; the pairing code is never included.",
 	"paused":                         "DroidPod is paused on the phone. Ask the user to tap Resume in the DroidPod app.",
 }
+
+// hiddenProtectedNote explains rows that are missing from a tree: content of a
+// protected app shown outside its own windows, such as its notifications.
+const hiddenProtectedNote = "content of an app protected by Sensitive App Guard (such as its notifications) is on this screen and was left out of the tree."
 
 // blockedScreenNote replaces the tree of a screen an input led into but that
 // Sensitive App Guard does not let the client see.
@@ -451,6 +456,10 @@ func renderScreen(sc map[string]any) string {
 	if om, ok := sc["omitted"]; ok {
 		fmt.Fprintf(&b, " omitted=%s", field(om))
 	}
+	hidden, hasHidden := sc["hidden_protected"]
+	if hasHidden {
+		fmt.Fprintf(&b, " hidden_protected=%s", field(hidden))
+	}
 	screenErr, _ := sc["error"].(string)
 	if screenErr != "" {
 		fmt.Fprintf(&b, " error=%s", screenErr)
@@ -487,6 +496,9 @@ func renderScreen(sc map[string]any) string {
 	}
 	if screenErr == "blocked_app" {
 		b.WriteString("\nnote: " + blockedScreenNote)
+	}
+	if hasHidden {
+		b.WriteString("\nnote: " + hiddenProtectedNote)
 	}
 	return b.String()
 }

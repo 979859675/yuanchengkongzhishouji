@@ -290,7 +290,12 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   or type in them, or see or answer their notifications. Calls fail with `blocked_app`. The package list is
   in [`SensitiveApps.java`](android-app/src/me/hyunseob/droidpod/SensitiveApps.java); it is a safety net,
   not a guarantee. **An app that is not on the list is not protected.** Pull requests that extend it are
-  welcome.
+  welcome. A protected app also shows up outside its own windows, and the guard follows it there as far
+  as it can tell: text of its notifications is left out of the tree of the notification shade, the lock
+  screen and heads-up banners (`hidden_protected` counts the rows), and a screenshot is refused while such
+  a notification is visible (`blocked_notification`) or while a large preview named after the app is on
+  screen, such as its card on the recents screen (`blocked_app`). Notifications are recognized by their
+  text, which needs notification access, so a notification with a fully custom layout can slip through.
 - **Password masking.** Password fields are flagged `password` and their contents are never read back, not
   even their length. Agents can still type into them.
 - **Narrow launch surface.** `phone_open_url` opens `http(s)` only unless a deep link is explicitly allowed,
@@ -390,7 +395,7 @@ windows: system com.android.systemui [0,0,1080,91] | app com.android.settings "S
   notification before sending (`notification_changed` / `notification_gone`). The same message to the same
   conversation within 60 s is refused (`duplicate_suspected`) unless `allow_duplicate`; `operation_id`
   makes retries idempotent; `app_acknowledged` says whether the app updated its notification within 2 s.
-- **Protections:** `blocked_app` (Sensitive App Guard), `protected_ui` (DroidPod's own screen) and, over
+- **Protections:** `blocked_app` and `blocked_notification` (Sensitive App Guard), `protected_ui` (DroidPod's own screen) and, over
   HTTP, `503 server_paused` are refusals by design. Each `hint` says how to move on; none of them can be
   switched off through MCP.
 
