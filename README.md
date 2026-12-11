@@ -296,6 +296,9 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   a notification is visible (`blocked_notification`) or while a large preview named after the app is on
   screen, such as its card on the recents screen (`blocked_app`). Notifications are recognized by their
   text, which needs notification access, so a notification with a fully custom layout can slip through.
+- **No backups.** DroidPod's data (the Tailscale node key, the paired clients' token hashes, the pairing
+  code, the webhook secret) is kept out of cloud backups and device-to-device transfers. On a new or
+  restored phone DroidPod starts empty: set it up and pair your clients again.
 - **Password masking.** Password fields are flagged `password` and their contents are never read back, not
   even their length. Agents can still type into them.
 - **Narrow launch surface.** `phone_open_url` opens `http(s)` only unless a deep link is explicitly allowed,
