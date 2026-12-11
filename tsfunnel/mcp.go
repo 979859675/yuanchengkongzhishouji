@@ -60,7 +60,7 @@ func transportError(err error) *phoneError {
 }
 
 func (a *App) callPhoneRPC(ctx context.Context, action string, params map[string]any) (json.RawMessage, error) {
-	return a.callPhoneRPCWithMeta(ctx, action, params, "", 0)
+	return a.callPhoneRPCWithMeta(ctx, action, params, rpcCaller{}, 0)
 }
 
 // linkPhoneError classifies a failed call over the local link. Whatever
@@ -83,7 +83,10 @@ func linkPhoneError(le *linkError) *phoneError {
 	return pe
 }
 
-func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params map[string]any, callerName string, leaseTTLMs int64) (json.RawMessage, error) {
+// callPhoneRPCWithMeta also tells the phone who is calling: the name is for
+// the on-screen indicator, the id is what the phone keys a client's own
+// state by (an operation_id belongs to the client that chose it).
+func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params map[string]any, caller rpcCaller, leaseTTLMs int64) (json.RawMessage, error) {
 	if params == nil {
 		params = map[string]any{}
 	}
@@ -92,8 +95,9 @@ func (a *App) callPhoneRPCWithMeta(ctx context.Context, action string, params ma
 		"params":      params,
 		"deadline_ms": phoneBudgetMs,
 	}
-	if callerName != "" {
-		reqBody["caller_name"] = callerName
+	if caller.ClientID != "" {
+		reqBody["caller_name"] = caller.displayName()
+		reqBody["caller_id"] = caller.ClientID
 	}
 	if leaseTTLMs > 0 {
 		reqBody["lease_ttl_ms"] = leaseTTLMs
@@ -315,7 +319,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_reply_notification",
-		"description": "Reply through a notification's inline reply (RemoteInput) without opening the app or the screen. If the reply_key no longer names the same conversation the result is not_sent / notification_changed or notification_gone: read phone_notifications again. The same message to the same conversation within 60s is refused (duplicate_suspected) unless allow_duplicate. Pass a unique operation_id so a retry returns the first result instead of sending twice. app_acknowledged tells whether the app updated its notification within 2s of delivery.",
+		"description": "Reply through a notification's inline reply (RemoteInput) without opening the app or the screen. If the reply_key no longer names the same conversation the result is not_sent / notification_changed or notification_gone: read phone_notifications again. The same message to the same conversation within 60s is refused (duplicate_suspected) unless allow_duplicate. Pass a unique operation_id so a retry returns the first result instead of sending twice; an id is yours alone and stands for one message, so reusing it for another message gives not_sent / operation_id_conflict. app_acknowledged tells whether the app updated its notification within 2s of delivery.",
 		"inputSchema": schema([]string{"reply_key", "message"}, map[string]any{
 			"reply_key":       prop("string", "From phone_notifications."),
 			"message":         prop("string", ""),
@@ -353,6 +357,7 @@ var errorHints = map[string]string{
 	"insufficient_scope":             "Nothing was sent. This connection can only read. To control the phone, the user has to remove the DroidPod server from this client, add it again and approve it with the phone:control scope.",
 	"bridge_unverified":              "Nothing was sent. The phone app is restarting; retry in a few seconds. If it keeps failing, ask the user to open the DroidPod app.",
 	"blocked_app":                    "This app is protected by Sensitive App Guard in the DroidPod settings on the phone, so its screen is neither read nor touched. Leave it with phone_global_action home or phone_open_app; only the user can change the setting.",
+	"operation_id_conflict":          "Nothing was sent. This operation_id was already used for a different reply. Use a new operation_id for each new message, and repeat an id only to retry the very same call.",
 	"blocked_notification":           "A notification from an app protected by Sensitive App Guard is showing (notification shade, lock screen or a banner), so no screenshot is taken. phone_get_tree still reads this screen with that notification left out. Close the shade or wait for the banner to go, then retry.",
 	"protected_ui":                   "Leave this screen with phone_global_action home or phone_open_app. Its tree can still be read with phone_get_tree; the pairing code is never included.",
 	"paused":                         "DroidPod is paused on the phone. Ask the user to tap Resume in the DroidPod app.",
@@ -662,9 +667,8 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 				"this connection was approved for " + scopeRead + " only, so it cannot use " + name})
 		}
 		var leaseTTLMs int64
-		var callerName string
-		if hasCaller {
-			callerName = caller.displayName()
+		if !hasCaller {
+			caller = rpcCaller{}
 		}
 		if a.lease != nil && hasCaller && spec.screen != screenNone {
 			release, ttl, conflict := a.lease.acquire(caller, name, spec.screen)
@@ -675,7 +679,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 			leaseTTLMs = ttl.Milliseconds()
 			defer release()
 		}
-		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, callerName, leaseTTLMs)
+		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, caller, leaseTTLMs)
 		if err != nil {
 			return errorResult(id, spec.mutating, err)
 		}

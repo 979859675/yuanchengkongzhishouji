@@ -442,6 +442,13 @@ func TestScreenLeaseForwardsCallerMetaToBridge(t *testing.T) {
 	if len(seen) != 4 {
 		t.Fatalf("got %d bridge calls, want 4", len(seen))
 	}
+	// The phone keys a client's operation_ids by this id, so it has to come
+	// from the token and never from the tool's arguments.
+	for i, req := range seen {
+		if req.CallerID != "client_a" {
+			t.Errorf("call %d went out as caller %q, want client_a", i, req.CallerID)
+		}
+	}
 	if seen[0].CallerName != "Muse" || seen[0].LeaseTTLMs != 10000 {
 		t.Errorf("read call meta = (%q, %d), want (Muse, 10000)", seen[0].CallerName, seen[0].LeaseTTLMs)
 	}

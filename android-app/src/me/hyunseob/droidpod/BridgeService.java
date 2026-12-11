@@ -1066,6 +1066,8 @@ public class BridgeService extends Service {
                     if (params == null) params = new JSONObject();
                     long budget = Math.max(1000, Math.min(req.optLong("deadline_ms", MAX_BUDGET_MS), MAX_BUDGET_MS));
                     String callerName = req.optString("caller_name", "");
+                    // Set here on every request, so a client cannot name another one in its arguments.
+                    params.put(PARAM_CALLER_ID, req.optString("caller_id", ""));
                     long leaseTtlMs = Math.max(0L, req.optLong("lease_ttl_ms", 0L));
                     JSONObject result = dispatch(action, params, SystemClock.uptimeMillis() + budget, callerName, leaseTtlMs);
                     resp.put("ok", true);
@@ -1271,6 +1273,9 @@ public class BridgeService extends Service {
      * structured (outcome / error_code) rather than thrown, so the MCP client
      * can tell "nothing happened" from "something may have happened".
      */
+    /** Where the RPC handler puts the calling client's id among an action's parameters. */
+    private static final String PARAM_CALLER_ID = "_caller_id";
+
     private JSONObject dispatch(String action, JSONObject p, long deadline, String callerName, long leaseTtlMs) {
         // tsfunnel already refuses everything while paused; this holds even if
         // the two ever disagree. Only the consent page's code lookup passes,
@@ -1526,7 +1531,7 @@ public class BridgeService extends Service {
                 throw reply ? BridgeException.notSent("notification_listener_disabled", msg)
                         : BridgeException.failed("notification_listener_disabled", msg);
             }
-            if (reply) return ns.reply(p);
+            if (reply) return ns.reply(p, p.optString(PARAM_CALLER_ID, ""));
             return ns.getNotifications(
                     p.optString("package_filter", ""),
                     p.optInt("limit", 30),

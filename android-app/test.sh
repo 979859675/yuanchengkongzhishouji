@@ -16,6 +16,7 @@ mkdir -p "$OUT"
 javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/GuardText.java" \
   "$PKG/LocalLink.java" \
+  "$PKG/OperationLog.java" \
   "$PKG/SafeUrls.java" \
   "$PKG/SetupExtras.java" \
   $(find "$DIR/test" -name "*.java")

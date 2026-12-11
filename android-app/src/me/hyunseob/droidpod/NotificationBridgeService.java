@@ -59,14 +59,7 @@ public class NotificationBridgeService extends NotificationListenerService {
     private final Map<String, ReplyTarget> replyTargets = new ConcurrentHashMap<>();
 
     // Static: these must outlive a listener rebind, and tsfunnel restarts never touch them.
-    private static final Object IN_FLIGHT = new Object();
-    /** operation_id -> IN_FLIGHT or the finished result (String). Guarded by itself. */
-    private static final LinkedHashMap<String, Object> operations = new LinkedHashMap<String, Object>() {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Object> eldest) {
-            return size() > MAX_OPERATIONS;
-        }
-    };
+    private static final OperationLog operations = new OperationLog(MAX_OPERATIONS);
     /** conversation identity + message -> uptime of the last send. Guarded by itself. */
     private static final Map<String, Long> recentReplies = new LinkedHashMap<>();
 
@@ -413,22 +406,28 @@ public class NotificationBridgeService extends NotificationListenerService {
 
     /**
      * Sends a RemoteInput reply. With an operation_id the call is idempotent:
-     * a repeat returns the first call's result instead of sending again.
+     * a repeat returns the first call's result instead of sending again. The
+     * id belongs to the client that chose it and to this one message.
+     *
+     * @param client the paired client that is calling, as tsfunnel names it
      */
-    public JSONObject reply(JSONObject p) throws Exception {
+    public JSONObject reply(JSONObject p, String client) throws Exception {
         String opId = p.optString("operation_id", "").trim();
         if (opId.isEmpty()) return doReply(p);
 
-        synchronized (operations) {
-            Object prev = operations.get(opId);
-            if (prev == IN_FLIGHT) {
+        String print = sha8(p.optString("reply_key", "")) + sha8(p.optString("message", ""));
+        OperationLog.Claim claim = operations.begin(client, opId, print);
+        switch (claim.state) {
+            case OperationLog.IN_FLIGHT:
                 throw BridgeException.unknown("in_flight",
                         "The first call with this operation_id is still running; nothing was sent again.");
-            }
-            if (prev != null) {
-                return new JSONObject((String) prev).put("duplicate_operation", true);
-            }
-            operations.put(opId, IN_FLIGHT);
+            case OperationLog.DONE:
+                return new JSONObject(claim.result).put("duplicate_operation", true);
+            case OperationLog.CONFLICT:
+                throw BridgeException.notSent("operation_id_conflict",
+                        "This operation_id was already used for a different reply; nothing was sent.");
+            default:
+                break;
         }
         JSONObject result = null;
         try {
@@ -438,11 +437,8 @@ public class NotificationBridgeService extends NotificationListenerService {
             if (BridgeException.UNKNOWN.equals(e.outcome)) result = e.toJson(true);
             throw e;
         } finally {
-            synchronized (operations) {
-                // A not_sent attempt delivered nothing, so the same id may try again.
-                if (result != null) operations.put(opId, result.toString());
-                else operations.remove(opId);
-            }
+            // A not_sent attempt delivered nothing, so the same id may try again.
+            operations.finish(client, opId, print, result == null ? null : result.toString());
         }
     }
 

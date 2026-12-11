@@ -394,7 +394,8 @@ windows: system com.android.systemui [0,0,1080,91] | app com.android.settings "S
 - **Notification reply:** the `reply_key` is bound to the conversation and re-checked against the live
   notification before sending (`notification_changed` / `notification_gone`). The same message to the same
   conversation within 60 s is refused (`duplicate_suspected`) unless `allow_duplicate`; `operation_id`
-  makes retries idempotent; `app_acknowledged` says whether the app updated its notification within 2 s.
+  makes retries idempotent, belongs to the client that chose it and stands for one message (another
+  message under the same id is refused with `operation_id_conflict`); `app_acknowledged` says whether the app updated its notification within 2 s.
 - **Protections:** `blocked_app` and `blocked_notification` (Sensitive App Guard), `protected_ui` (DroidPod's own screen) and, over
   HTTP, `503 server_paused` are refusals by design. Each `hint` says how to move on; none of them can be
   switched off through MCP.

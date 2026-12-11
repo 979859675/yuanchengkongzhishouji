@@ -7,6 +7,7 @@ public final class Tests {
         SafeUrlsTest.run();
         SetupExtrasTest.run();
         GuardTextTest.run();
+        OperationLogTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }

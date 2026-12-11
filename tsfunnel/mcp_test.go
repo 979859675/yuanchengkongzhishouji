@@ -17,6 +17,7 @@ type bridgeRequest struct {
 	Params     map[string]any `json:"params"`
 	DeadlineMs int            `json:"deadline_ms"`
 	CallerName string         `json:"caller_name,omitempty"`
+	CallerID   string         `json:"caller_id,omitempty"`
 	LeaseTTLMs int64          `json:"lease_ttl_ms,omitempty"`
 }
 
