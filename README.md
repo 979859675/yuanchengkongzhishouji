@@ -256,8 +256,10 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
 - **Pairing code.** Approving a client requires the 6-digit code displayed in the app, compared in constant
   time. After 5 wrong attempts pairing locks for 30 seconds, doubling on each further failure up to
   15 minutes. The limit is global, so spreading guesses across addresses does not help, and it is stored, so
-  a restart does not reset it. Regenerating the code takes effect immediately and does not disconnect
-  approved clients.
+  a restart does not reset it. Because it is global, wrong codes from anyone lock pairing for you too:
+  the app shows the lockout under the code, and **Unlock** lifts it and clears the count. Someone who keeps
+  sending wrong codes can lock it again, so unlock right before you enter the code. Regenerating the code
+  takes effect immediately and does not disconnect approved clients.
 - **Bounded requests.** Everything on the public listener is limited before a token is needed: request
   bodies (64 KB for OAuth, 1 MB for an MCP request), 30 seconds for a body to arrive, 10 seconds for the
   headers, 256 open connections, and idle connections are closed after 2 minutes. The MCP event stream and

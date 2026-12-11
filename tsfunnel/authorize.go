@@ -118,6 +118,35 @@ func (a *App) checkPairingCode(input string) (pairingResult, time.Duration) {
 	return pairingLocked, lock
 }
 
+// pairingStatusLocked reports the limiter for the app. The count is shown as
+// zero once it is old enough that the next attempt would reset it. The caller
+// holds a.mu.
+func (a *App) pairingStatusLocked() controlPairing {
+	now := a.now()
+	var p controlPairing
+	if a.pairFailures > 0 && now.Sub(a.pairLastFailure) <= pairingFailureDecay {
+		p.Failures = a.pairFailures
+	}
+	if left := a.pairLockedUntil.Sub(now); left > 0 {
+		p.LockedForMS = left.Milliseconds()
+	}
+	return p
+}
+
+// unlockPairing lifts the lockout and forgets the wrong codes counted so far.
+// Only the app can ask for it, over the local link: the person holding the
+// phone is the one the limiter protects. It returns the count it cleared.
+func (a *App) unlockPairing() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	cleared := a.pairFailures
+	a.pairFailures = 0
+	a.pairLastFailure = time.Time{}
+	a.pairLockedUntil = time.Time{}
+	a.savePairingLocked()
+	return cleared
+}
+
 // pairingState is the part of the attempt limiter that is written to disk.
 type pairingState struct {
 	Failures      int   `json:"failures"`
@@ -130,6 +159,9 @@ type pairingState struct {
 // code during a lockout changes nothing. The caller holds a.mu.
 func (a *App) savePairingLocked() {
 	if a.pairFailures == 0 {
+		if a.state.Pairing == nil {
+			return
+		}
 		a.state.Pairing = nil
 	} else {
 		p := &pairingState{Failures: a.pairFailures, LastFailureMS: a.pairLastFailure.UnixMilli()}

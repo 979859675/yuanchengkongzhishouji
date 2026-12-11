@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // newControlServer serves app's control API the way serveControl does.
@@ -429,5 +430,83 @@ func TestPauseBlocksAccessUntilResumed(t *testing.T) {
 		"grant_type": {"authorization_code"}, "code": {pendingCode}, "code_verifier": {testVerifier}, "client_id": {clientID},
 	}); code != http.StatusOK {
 		t.Errorf("pending code after resume: status %d, want 200", code)
+	}
+}
+
+// The app can see a pairing lockout and lift it; nothing else can.
+func TestPairingLockIsReportedAndCanBeLifted(t *testing.T) {
+	app, clock, srv := newTestApp(t)
+	ctl := newControlServer(t, app)
+	clientID := registerClient(t, srv, testRedirect)
+
+	pairing := func() map[string]any {
+		t.Helper()
+		status, body := control(t, ctl, "secret", "GET", "/control/status", "")
+		if status != http.StatusOK {
+			t.Fatalf("status: %d", status)
+		}
+		p, _ := body["pairing"].(map[string]any)
+		if p == nil {
+			t.Fatalf("no pairing state in %v", body)
+		}
+		return p
+	}
+	if p := pairing(); p["failures"] != float64(0) || p["locked_for_ms"] != float64(0) {
+		t.Fatalf("fresh state: %v", p)
+	}
+	for i := 0; i < pairingFreeAttempts; i++ {
+		postAuthorize(t, srv, authorizeForm(clientID, "000000"))
+	}
+	p := pairing()
+	if p["failures"] != float64(pairingFreeAttempts) || p["locked_for_ms"] != float64(pairingBaseLockout.Milliseconds()) {
+		t.Fatalf("after %d wrong codes: %v", pairingFreeAttempts, p)
+	}
+	if resp, _ := postAuthorize(t, srv, authorizeForm(clientID, testCode)); resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("right code while locked: status %d, want 429", resp.StatusCode)
+	}
+
+	// The unlock is a control call: the public listener has no such route,
+	// and the control listener refuses it without the link secret.
+	if resp, err := http.Post(srv.URL+"/control/pairing_unlock", "application/json", strings.NewReader("{}")); err != nil {
+		t.Fatal(err)
+	} else {
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("unlock on the public listener: status %d, want 404", resp.StatusCode)
+		}
+	}
+	if status, _ := control(t, ctl, "wrong-secret", "POST", "/control/pairing_unlock", "{}"); status != http.StatusUnauthorized {
+		t.Fatalf("unlock with another secret: status %d, want 401", status)
+	}
+	if status, _ := control(t, ctl, "secret", "GET", "/control/pairing_unlock", ""); status != http.StatusMethodNotAllowed {
+		t.Fatalf("unlock by GET: status %d, want 405", status)
+	}
+	if p := pairing(); p["locked_for_ms"] == float64(0) {
+		t.Fatal("a refused unlock lifted the lock")
+	}
+
+	status, body := control(t, ctl, "secret", "POST", "/control/pairing_unlock", "{}")
+	if status != http.StatusOK || body["ok"] != true || body["cleared_failures"] != float64(pairingFreeAttempts) {
+		t.Fatalf("unlock: %d %v", status, body)
+	}
+	if p := pairing(); p["failures"] != float64(0) || p["locked_for_ms"] != float64(0) {
+		t.Fatalf("after unlock: %v", p)
+	}
+	if app.state.Pairing != nil {
+		t.Fatalf("the stored lockout was kept: %+v", app.state.Pairing)
+	}
+	// After the unlock the free attempts are back, and the right code pairs.
+	if resp, _ := postAuthorize(t, srv, authorizeForm(clientID, "000000")); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("wrong code after unlock: status %d, want 401 (not locked)", resp.StatusCode)
+	}
+	if resp, body := postAuthorize(t, srv, authorizeForm(clientID, testCode)); resp.StatusCode != http.StatusFound {
+		t.Fatalf("right code after unlock: status %d %s", resp.StatusCode, body)
+	}
+
+	// A count old enough to be reset on the next attempt is not shown.
+	postAuthorize(t, srv, authorizeForm(clientID, "000000"))
+	clock.t = clock.t.Add(pairingFailureDecay + time.Minute)
+	if p := pairing(); p["failures"] != float64(0) {
+		t.Fatalf("a decayed count is still reported: %v", p)
 	}
 }

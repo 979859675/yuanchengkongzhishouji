@@ -146,6 +146,14 @@ public class BridgeService extends Service {
     public static volatile String clientNames = "";
     /** Paired clients as last reported by tsfunnel. */
     public static volatile List<ConnectedClient> connectedClients = Collections.emptyList();
+    /**
+     * When the pairing lockout ends, in {@link SystemClock#elapsedRealtime()}
+     * time, or 0 while pairing is open. Wrong codes on the consent page lock
+     * pairing for everyone, so the app shows it and offers to lift it.
+     */
+    public static volatile long pairingLockedUntilElapsed = 0L;
+    /** Wrong pairing codes tsfunnel is counting at the moment. */
+    public static volatile int pairingFailures = 0;
     /** The last webhook delivery in words, for the app's status line; empty before the first one. */
     public static volatile String webhookLast = "";
     public static volatile boolean webhookLastOk = true;
@@ -582,6 +590,10 @@ public class BridgeService extends Service {
             connectedClients = Collections.unmodifiableList(list);
             clientNames = names.toString();
             clientCount = st.optInt("client_count", list.size());
+            JSONObject pairing = st.optJSONObject("pairing");
+            long lockedForMs = pairing == null ? 0L : pairing.optLong("locked_for_ms", 0L);
+            pairingFailures = pairing == null ? 0 : pairing.optInt("failures", 0);
+            pairingLockedUntilElapsed = lockedForMs > 0 ? SystemClock.elapsedRealtime() + lockedForMs : 0L;
             JSONObject hook = st.optJSONObject("webhook");
             JSONObject last = hook == null ? null : hook.optJSONObject("last");
             // Only notification deliveries are picked up here: a test reports
@@ -691,6 +703,26 @@ public class BridgeService extends Service {
         connectedClients = Collections.unmodifiableList(next);
         clientNames = names.toString();
         clientCount = next.size();
+    }
+
+    /** Milliseconds until pairing opens again, or 0 if it is not locked. */
+    public static long pairingLockRemainingMs() {
+        long until = pairingLockedUntilElapsed;
+        if (until <= 0L) return 0L;
+        return Math.max(0L, until - SystemClock.elapsedRealtime());
+    }
+
+    /**
+     * Lifts the pairing lockout and clears the wrong-code count in tsfunnel.
+     * Blocking; call it off the main thread.
+     */
+    public static void unlockPairing() throws Exception {
+        JSONObject res = control("POST", "/control/pairing_unlock", new JSONObject());
+        if (!res.optBoolean("ok", false)) {
+            throw new IOException("pairing_unlock failed: " + res.optString("error", "unknown"));
+        }
+        pairingLockedUntilElapsed = 0L;
+        pairingFailures = 0;
     }
 
     /**

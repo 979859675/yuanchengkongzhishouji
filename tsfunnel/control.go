@@ -43,9 +43,20 @@ type controlStatus struct {
 	// Webhook is the outcome of recent webhook deliveries, for the app's
 	// status line. It holds no URL, secret or notification content.
 	Webhook webhookStatus `json:"webhook"`
+	// Pairing is the state of the wrong-code limiter. The limit is global, so
+	// anyone who can reach the consent page can keep it locked; the app shows
+	// the lock and lets the owner lift it.
+	Pairing controlPairing `json:"pairing"`
 	// Tailscale is the live node health (online state, key expiry, runtime
 	// auth URL) once tsnet.Up has finished.
 	Tailscale *tailscaleHealth `json:"tailscale,omitempty"`
+}
+
+type controlPairing struct {
+	// Failures is the number of wrong codes counted at the moment.
+	Failures int `json:"failures"`
+	// LockedForMS is how much longer pairing stays locked; 0 when it is open.
+	LockedForMS int64 `json:"locked_for_ms"`
 }
 
 func (a *App) isPaused() bool { return a.paused.Load() }
@@ -79,6 +90,7 @@ func (a *App) controlStatus() controlStatus {
 	if wd := a.watchdog.Load(); wd != nil {
 		st.Tailscale = wd.snapshot()
 	}
+	st.Pairing = a.pairingStatusLocked()
 	for id := range a.connectedLocked() {
 		c := controlClient{ClientID: id, ClientName: id}
 		if rec, ok := a.state.Clients[id]; ok {
@@ -227,6 +239,15 @@ func (a *App) controlHandler() http.Handler {
 		}
 		a.setPaused(*body.Paused)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "paused": a.isPaused()})
+	})
+	mux.HandleFunc("/control/pairing_unlock", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
+			return
+		}
+		failures := a.unlockPairing()
+		log.Printf("[Control] pairing unlocked (wrong codes cleared: %d)", failures)
+		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "cleared_failures": failures})
 	})
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
 	mux.HandleFunc("/control/network", func(w http.ResponseWriter, r *http.Request) {

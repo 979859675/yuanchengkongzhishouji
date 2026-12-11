@@ -140,6 +140,9 @@ public class MainActivity extends Activity {
     private TextView codeText;
     private TextView copyCodeLink;
     private TextView regenCodeLink;
+    private LinearLayout pairingLockBox;
+    private TextView pairingLockText;
+    private TextView pairingUnlockLink;
     private TextView urlText;
     private TextView copyUrlLink;
     private TextView shareUrlLink;
@@ -497,6 +500,20 @@ public class MainActivity extends Activity {
                 12, TEXT_DIM, false);
         codeHint.setLineSpacing(dp(2), 1f);
         connectCard.addView(codeHint, topMargin(6));
+
+        // Shown only while wrong codes have locked pairing. Anyone who can
+        // reach the consent page can cause the lock; only this button lifts it.
+        pairingLockBox = new LinearLayout(this);
+        pairingLockBox.setGravity(Gravity.CENTER_VERTICAL);
+        pairingLockText = text("", 12, AMBER_TEXT, true);
+        pairingLockText.setLineSpacing(dp(2), 1f);
+        pairingLockBox.addView(pairingLockText,
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        pairingUnlockLink = inlineAction("Unlock", BLUE, true);
+        pairingUnlockLink.setOnClickListener(v -> unlockPairing());
+        pairingLockBox.addView(pairingUnlockLink, wrap());
+        pairingLockBox.setVisibility(View.GONE);
+        connectCard.addView(pairingLockBox, topMargin(6));
 
         addDivider(connectCard, 16);
 
@@ -999,6 +1016,16 @@ public class MainActivity extends Activity {
         // Home Connect & Access cards
         String code = BridgeService.getPairingCode(this);
         setText(codeText, code.substring(0, 3) + " " + code.substring(3));
+        long lockMs = BridgeService.pairingLockRemainingMs();
+        if (lockMs > 0) {
+            long minutes = (lockMs + 59_999L) / 60_000L;
+            String left = lockMs < 60_000L ? "less than a minute" : minutes == 1 ? "1 minute" : minutes + " minutes";
+            setText(pairingLockText, "Pairing is locked for " + left
+                    + " after wrong codes. If that was not you, someone else is guessing.");
+            pairingLockBox.setVisibility(View.VISIBLE);
+        } else {
+            pairingLockBox.setVisibility(View.GONE);
+        }
 
         String url = BridgeService.mcpUrl;
         boolean hasUrl = !url.isEmpty();
@@ -1260,6 +1287,26 @@ public class MainActivity extends Activity {
                 updateUi();
             });
         }, "droidpod-revoke-one").start();
+    }
+
+    private void unlockPairing() {
+        setEnabled(pairingUnlockLink, false);
+        new Thread(() -> {
+            String message;
+            try {
+                BridgeService.unlockPairing();
+                message = "Pairing unlocked. Enter the code again on the consent page.";
+            } catch (Exception e) {
+                message = "Could not reach the server. Pairing is still locked; try again in a moment.";
+            }
+            final String toast = message;
+            runOnUiThread(() -> {
+                Toast.makeText(this, toast, Toast.LENGTH_LONG).show();
+                setEnabled(pairingUnlockLink, true);
+                BridgeService.pollControl(this);
+                updateUi();
+            });
+        }, "droidpod-pairing-unlock").start();
     }
 
     private void confirmRevokeAll() {
