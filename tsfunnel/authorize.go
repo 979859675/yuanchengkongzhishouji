@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -95,13 +96,17 @@ func (a *App) checkPairingCode(input string) (pairingResult, time.Duration) {
 		a.pairFailures = 0
 	}
 	if subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1 {
-		a.pairFailures = 0
+		if a.pairFailures != 0 {
+			a.pairFailures = 0
+			a.savePairingLocked()
+		}
 		return pairingOK, 0
 	}
 
 	a.pairFailures++
 	a.pairLastFailure = now
 	if a.pairFailures < pairingFreeAttempts {
+		a.savePairingLocked()
 		return pairingMismatch, 0
 	}
 	lock := pairingMaxLockout
@@ -109,7 +114,58 @@ func (a *App) checkPairingCode(input string) (pairingResult, time.Duration) {
 		lock = pairingBaseLockout << shift
 	}
 	a.pairLockedUntil = now.Add(lock)
+	a.savePairingLocked()
 	return pairingLocked, lock
+}
+
+// pairingState is the part of the attempt limiter that is written to disk.
+type pairingState struct {
+	Failures      int   `json:"failures"`
+	LastFailureMS int64 `json:"last_failure_ms"`
+	LockedUntilMS int64 `json:"locked_until_ms,omitempty"`
+}
+
+// savePairingLocked stores the limiter with the rest of the state. It is
+// written when the count changes, which the limiter itself keeps rare: a wrong
+// code during a lockout changes nothing. The caller holds a.mu.
+func (a *App) savePairingLocked() {
+	if a.pairFailures == 0 {
+		a.state.Pairing = nil
+	} else {
+		p := &pairingState{Failures: a.pairFailures, LastFailureMS: a.pairLastFailure.UnixMilli()}
+		if !a.pairLockedUntil.IsZero() {
+			p.LockedUntilMS = a.pairLockedUntil.UnixMilli()
+		}
+		a.state.Pairing = p
+	}
+	if err := a.saveStateLocked(); err != nil {
+		log.Printf("[OAuth] Could not store the pairing attempt count: %v", err)
+	}
+}
+
+// restorePairingLocked brings the limiter back after a restart. Times that
+// cannot be right, which a changed clock or a damaged file can produce, are
+// pulled back to what the limiter could have set itself, so a bad value can
+// neither lock pairing for longer than the cap nor keep the count forever.
+// The caller holds a.mu.
+func (a *App) restorePairingLocked() {
+	p := a.state.Pairing
+	if p == nil || p.Failures <= 0 {
+		a.state.Pairing = nil
+		return
+	}
+	now := a.now()
+	a.pairFailures = p.Failures
+	a.pairLastFailure = time.UnixMilli(p.LastFailureMS)
+	if a.pairLastFailure.After(now) {
+		a.pairLastFailure = now
+	}
+	if p.LockedUntilMS > 0 {
+		a.pairLockedUntil = time.UnixMilli(p.LockedUntilMS)
+		if limit := now.Add(pairingMaxLockout); a.pairLockedUntil.After(limit) {
+			a.pairLockedUntil = limit
+		}
+	}
 }
 
 // validRedirectURI rejects redirect targets that can never be a legitimate
@@ -311,6 +367,16 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		// request parameter is looked at.
 		renderConsent(w, http.StatusServiceUnavailable, consentData{Fatal: true, Error: pausedPageMessage})
 		return
+	}
+	if r.Method == http.MethodPost {
+		// The consent form is a handful of short fields.
+		raw, err := readBody(w, r, maxAuthorizeBody, a.bodyTimeout)
+		if err != nil {
+			renderConsent(w, bodyErrorStatus(err), consentData{Fatal: true,
+				Error: "This request could not be read. Go back to the app you are connecting and start again."})
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(raw))
 	}
 	_ = r.ParseForm()
 	d := consentData{

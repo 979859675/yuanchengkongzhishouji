@@ -9,8 +9,8 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -93,6 +93,9 @@ func parseMode(raw string) (string, error) {
 type PersistedState struct {
 	Clients map[string]OAuthClient `json:"clients"`
 	Tokens  map[string]TokenRecord `json:"tokens"`
+	// Pairing is the wrong-code count and lockout, kept so that a restart
+	// does not hand a guesser a fresh set of attempts.
+	Pairing *pairingState `json:"pairing,omitempty"`
 }
 
 type App struct {
@@ -118,6 +121,9 @@ type App struct {
 	pairFailures    int
 	pairLastFailure time.Time
 	pairLockedUntil time.Time
+
+	// bodyTimeout is how long a request body may take to arrive.
+	bodyTimeout time.Duration
 
 	// paused is the kill switch set from the Android app: while it is on,
 	// /mcp, new authorizations and token requests are all refused.
@@ -236,6 +242,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		link:        newLocalLink(localSecret),
 		httpClient:  &http.Client{Timeout: phoneRPCTimeout},
 		now:         time.Now,
+		bodyTimeout: publicBodyTimeout,
 	}
 	a.pairingCode = a.fetchPairingCode
 	a.webhooks = newWebhookSender(a.isPaused)
@@ -258,6 +265,7 @@ func (a *App) loadState() {
 	if a.state.Tokens == nil {
 		a.state.Tokens = make(map[string]TokenRecord)
 	}
+	a.restorePairingLocked()
 	a.pruneUnlinkedLocked("")
 	// Rewriting on load also drops fields older versions stored.
 	_ = a.saveStateLocked()
@@ -515,7 +523,14 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		raw, _ := io.ReadAll(r.Body)
+		raw, err := readBody(w, r, maxTokenBody, a.bodyTimeout)
+		if err != nil {
+			writeJSON(w, bodyErrorStatus(err), map[string]any{
+				"error":             "invalid_request",
+				"error_description": err.Error(),
+			})
+			return
+		}
 		form := url.Values{}
 		if strings.Contains(r.Header.Get("Content-Type"), "application/json") {
 			var m map[string]string
@@ -658,9 +673,13 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if r.Method == http.MethodPost {
-			raw, err := io.ReadAll(r.Body)
+			raw, err := readBody(w, r, maxMCPBody, a.bodyTimeout)
 			if err != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
+				code := -32700
+				if errors.Is(err, errBodyTooLarge) || errors.Is(err, errBodyTimeout) {
+					code = -32600
+				}
+				writeJSON(w, bodyErrorStatus(err), map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": code, "message": err.Error()}})
 				return
 			}
 			ctx := withCaller(r.Context(), caller)
@@ -795,7 +814,8 @@ func main() {
 	defer ln.Close()
 
 	serveErr := make(chan error, 2)
-	go func() { serveErr <- http.Serve(ln, app) }()
+	public := limitListener(ln, maxPublicConns)
+	go func() { serveErr <- newPublicServer(app).Serve(public) }()
 
 	// Monitor runtime Tailscale health: detect key expiry / NeedsLogin,
 	// trigger a rebind if stuck offline, and recycle the process if recovery
@@ -812,7 +832,7 @@ func main() {
 			case serveErr <- fmt.Errorf("watchdog restart: %s", reason):
 			default:
 			}
-			_ = ln.Close()
+			_ = public.Close()
 		},
 	)
 	app.watchdog.Store(wd)
