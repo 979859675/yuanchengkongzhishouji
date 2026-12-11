@@ -489,7 +489,7 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		RedirectURI:   d.RedirectURI,
 		CodeChallenge: d.CodeChallenge,
 		Scope:         d.Scope,
-		ExpiresAt:     time.Now().Add(5 * time.Minute).UnixMilli(),
+		ExpiresAt:     a.now().Add(authCodeTTL).UnixMilli(),
 	}
 	a.mu.Unlock()
 	q := u.Query()

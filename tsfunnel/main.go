@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
@@ -15,7 +14,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -33,8 +31,12 @@ import (
 )
 
 type OAuthClient struct {
-	ClientID                string   `json:"client_id"`
-	ClientSecret            string   `json:"client_secret,omitempty"`
+	ClientID     string `json:"client_id"`
+	ClientSecret string `json:"client_secret,omitempty"`
+	// SecretRequired is set for clients registered since the token endpoint
+	// started checking client_secret. Older confidential clients were never
+	// asked for theirs, so for them it is checked only when it is sent.
+	SecretRequired          bool     `json:"secret_required,omitempty"`
 	ClientName              string   `json:"client_name"`
 	RedirectURIs            []string `json:"redirect_uris"`
 	GrantTypes              []string `json:"grant_types"`
@@ -43,11 +45,21 @@ type OAuthClient struct {
 	CreatedAt               int64    `json:"created_at"`
 }
 
+// TokenRecord is one access token and the refresh token issued with it.
+// Times are Unix milliseconds.
 type TokenRecord struct {
 	ClientID     string `json:"client_id"`
 	Scope        string `json:"scope"`
 	RefreshToken string `json:"refresh_token"`
-	ExpiresAt    int64  `json:"expires_at"`
+	// ExpiresAt is when the access token stops working.
+	ExpiresAt int64 `json:"expires_at"`
+	// RefreshExpiresAt is when the refresh token stops working if it is
+	// never used. Records written before refresh tokens expired have none
+	// and are given one when they are loaded.
+	RefreshExpiresAt int64 `json:"refresh_expires_at,omitempty"`
+	// RefreshRetiredAt is set once the refresh token has been exchanged for
+	// a new pair: it keeps working until this time, then no longer.
+	RefreshRetiredAt int64 `json:"refresh_retired_at,omitempty"`
 }
 
 // AuthCodeRecord has no challenge method: S256 is the only one accepted.
@@ -266,6 +278,8 @@ func (a *App) loadState() {
 		a.state.Tokens = make(map[string]TokenRecord)
 	}
 	a.restorePairingLocked()
+	a.adoptLegacyTokensLocked(a.now())
+	a.purgeTokensLocked(a.now())
 	a.pruneUnlinkedLocked("")
 	// Rewriting on load also drops fields older versions stored.
 	_ = a.saveStateLocked()
@@ -360,7 +374,7 @@ func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
 	if !ok {
 		return rpcCaller{}, false
 	}
-	if rec.ExpiresAt > 0 && time.Now().UnixMilli() > rec.ExpiresAt {
+	if rec.ExpiresAt > 0 && a.now().UnixMilli() > rec.ExpiresAt {
 		return rpcCaller{}, false
 	}
 	caller := rpcCaller{ClientID: rec.ClientID, Scope: rec.Scope}
@@ -488,6 +502,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rec := OAuthClient{
 			ClientID:                clientID,
 			ClientSecret:            clientSecret,
+			SecretRequired:          clientSecret != "",
 			ClientName:              clientName,
 			RedirectURIs:            redirects,
 			GrantTypes:              []string{"authorization_code", "refresh_token"},
@@ -512,120 +527,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 
 	case "/oauth/token":
-		if r.Method != http.MethodPost {
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method_not_allowed"})
-			return
-		}
-		if a.isPaused() {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-				"error":             "temporarily_unavailable",
-				"error_description": pausedMessage,
-			})
-			return
-		}
-		raw, err := readBody(w, r, maxTokenBody, a.bodyTimeout)
-		if err != nil {
-			writeJSON(w, bodyErrorStatus(err), map[string]any{
-				"error":             "invalid_request",
-				"error_description": err.Error(),
-			})
-			return
-		}
-		form := url.Values{}
-		if strings.Contains(r.Header.Get("Content-Type"), "application/json") {
-			var m map[string]string
-			_ = json.Unmarshal(raw, &m)
-			for k, v := range m {
-				form.Set(k, v)
-			}
-		} else {
-			form, _ = url.ParseQuery(string(raw))
-		}
-		grantType := form.Get("grant_type")
-		if grantType == "authorization_code" {
-			code := form.Get("code")
-			verifier := form.Get("code_verifier")
-			a.mu.Lock()
-			rec, ok := a.authCodes[code]
-			delete(a.authCodes, code)
-			a.mu.Unlock()
-			if !ok || time.Now().UnixMilli() > rec.ExpiresAt {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant"})
-				return
-			}
-			if cid := form.Get("client_id"); cid != "" && cid != rec.ClientID {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "client mismatch"})
-				return
-			}
-			// PKCE is not optional: every code was issued against an S256
-			// challenge, and only the verifier behind it redeems the code.
-			if verifier == "" {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "code_verifier is required (PKCE S256)"})
-				return
-			}
-			if rec.CodeChallenge == "" ||
-				subtle.ConstantTimeCompare([]byte(sha256B64(verifier)), []byte(rec.CodeChallenge)) != 1 {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "PKCE verification failed"})
-				return
-			}
-			accessToken := "at_" + randomB64(32)
-			refreshToken := "rt_" + randomB64(32)
-			expiresIn := int64(30 * 24 * 3600)
-			a.mu.Lock()
-			a.state.Tokens[accessToken] = TokenRecord{
-				ClientID:     rec.ClientID,
-				Scope:        rec.Scope,
-				RefreshToken: refreshToken,
-				ExpiresAt:    time.Now().UnixMilli() + expiresIn*1000,
-			}
-			_ = a.saveStateLocked()
-			a.mu.Unlock()
-			log.Printf("[OAuth] Issued token for client=%s", rec.ClientID)
-			writeJSON(w, http.StatusOK, map[string]any{
-				"access_token":  accessToken,
-				"token_type":    "Bearer",
-				"expires_in":    expiresIn,
-				"refresh_token": refreshToken,
-				"scope":         rec.Scope,
-			})
-			return
-		}
-		if grantType == "refresh_token" {
-			rt := form.Get("refresh_token")
-			a.mu.Lock()
-			var matched *TokenRecord
-			for _, t := range a.state.Tokens {
-				if t.RefreshToken == rt {
-					cp := t
-					matched = &cp
-					break
-				}
-			}
-			if matched == nil {
-				a.mu.Unlock()
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant"})
-				return
-			}
-			accessToken := "at_" + randomB64(32)
-			expiresIn := int64(30 * 24 * 3600)
-			a.state.Tokens[accessToken] = TokenRecord{
-				ClientID:     matched.ClientID,
-				Scope:        matched.Scope,
-				RefreshToken: rt,
-				ExpiresAt:    time.Now().UnixMilli() + expiresIn*1000,
-			}
-			_ = a.saveStateLocked()
-			a.mu.Unlock()
-			writeJSON(w, http.StatusOK, map[string]any{
-				"access_token":  accessToken,
-				"token_type":    "Bearer",
-				"expires_in":    expiresIn,
-				"refresh_token": rt,
-				"scope":         matched.Scope,
-			})
-			return
-		}
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "unsupported_grant_type"})
+		a.handleToken(w, r)
 		return
 
 	case "/mcp":

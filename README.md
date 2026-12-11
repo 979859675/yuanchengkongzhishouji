@@ -311,7 +311,10 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
 - **A webhook sends notification content off the phone,** to the URL you configured and nowhere else. It is
   off until you enter a URL. See [Notification webhook](#notification-webhook) for exactly what is sent.
 - **Tokens** live in the app's private storage. Access tokens expire after 30 days and are renewed with a
-  refresh token until you revoke them.
+  refresh token. Every refresh hands out a new refresh token and retires the one that was used (it keeps
+  working for 60 seconds, in case the answer was lost). A refresh token that is not used for 90 days expires,
+  so a client that has been away that long has to be paired again. Expired tokens are deleted. A client
+  registered with a `client_secret` has to send it to the token endpoint.
 - **Accessibility is powerful.** The service can see everything on screen. That is the feature, and the
   reason the guard, the pause switch and the spare-phone advice exist.
 
