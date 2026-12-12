@@ -1,0 +1,27 @@
+# event | the app | an example line
+#
+# An event is a line tsfunnel prints with this launch's event tag in front.
+# Its name is the text up to and including the first "=", or the fixed words
+# before the first value.
+# handles: the app changes its state or its status notification on it.
+# ignores: the line is only logged.
+MODE= | ignores | MODE=funnel
+PUBLIC_BASE= | ignores | PUBLIC_BASE=https://pixel.tail1234.ts.net
+CONTROL_LISTENING= | ignores | CONTROL_LISTENING=127.0.0.1:18788
+MCP_URL= | handles | MCP_URL=https://pixel.tail1234.ts.net/mcp
+READY Funnel listening on | handles | READY Funnel listening on https://pixel.tail1234.ts.net/mcp
+READY Tailnet-only listening on | handles | READY Tailnet-only listening on https://pixel.tail1234.ts.net/mcp
+FUNNEL_LISTENING | handles | FUNNEL_LISTENING
+FUNNEL_ERROR= | handles | FUNNEL_ERROR=Funnel is not enabled for this tailnet
+FUNNEL_HELP_URL= | handles | FUNNEL_HELP_URL=https://login.tailscale.com/f/funnel?node=nABCDEF
+FUNNEL_DISABLED | ignores | FUNNEL_DISABLED
+TAILNET_LISTENING | handles | TAILNET_LISTENING
+TAILNET_ERROR= | handles | TAILNET_ERROR=MagicDNS is off
+CERT_PROVISIONING= | handles | CERT_PROVISIONING=pixel.tail1234.ts.net
+CERT_READY= | handles | CERT_READY=pixel.tail1234.ts.net
+CERT_ERROR= | handles | CERT_ERROR=acme: too many requests
+TS_LOGIN_URL= | handles | TS_LOGIN_URL=https://login.tailscale.com/a/1a2b3c4d5e
+TS_NEEDS_LOGIN= | handles | TS_NEEDS_LOGIN=https://login.tailscale.com/a/1a2b3c4d5e
+TS_OFFLINE= | handles | TS_OFFLINE=status_error
+TS_ONLINE | handles | TS_ONLINE
+TS_WATCHDOG_RESTART= | ignores | TS_WATCHDOG_RESTART=offline_too_long

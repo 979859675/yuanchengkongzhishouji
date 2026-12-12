@@ -1,0 +1,20 @@
+# tool | action | input | screen
+#
+# input:  yes if the tool changes something on the phone. The app takes one
+#         input at a time and keeps the last five in its journal; a token with
+#         read-only scope cannot call one.
+# screen: none, read or control. Anything but none takes the screen lease in
+#         tsfunnel and shows the control indicator on the phone.
+phone_status | status | no | none
+phone_get_tree | get_tree | no | read
+phone_screenshot | screenshot | no | read
+phone_wait | wait | no | read
+phone_list_apps | list_apps | no | none
+phone_notifications | get_notifications | no | none
+phone_click | click | yes | control
+phone_type | type | yes | control
+phone_scroll | scroll | yes | control
+phone_global_action | global_action | yes | control
+phone_open_app | open_app | yes | control
+phone_open_url | open_url | yes | control
+phone_reply_notification | reply_notification | yes | none

@@ -11,6 +11,8 @@
 # Environment (all optional):
 #   ANDROID_HOME / ANDROID_SDK_ROOT   Android SDK location
 #   JAVA_HOME                         JDK 17 or newer
+#   GOLDEN_UPDATE=1                   record what the app does now as the
+#                                     expected output (test-robolectric/golden)
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -119,6 +121,12 @@ CLASSES="$(cd "$TESTS/src" && find . -name "*Test.java" | sed -e 's|^\./||' -e '
 [ -n "$CLASSES" ] || die "No *Test.java under $TESTS/src."
 # android.jar comes last: Robolectric runs the code on its own copy of the
 # framework, and JUnit only needs the SDK's stubs to read the test classes.
+# golden/ holds what the tests recorded the app doing; GOLDEN_UPDATE=1 records
+# it again. contract/ is what the app and tsfunnel agree on.
+UPDATE=false
+[ "${GOLDEN_UPDATE:-}" = "1" ] && UPDATE=true
 # shellcheck disable=SC2086
-java -cp "$OUT/config:$TESTS/resources:$OUT/test-classes:$OUT/classes:$OUT/lib/*:$ANDROID_JAR" \
+java -Dfile.encoding=UTF-8 \
+  -Dgolden.dir="$TESTS/golden" -Dgolden.update="$UPDATE" -Dcontract.dir="$DIR/../contract" \
+  -cp "$OUT/config:$TESTS/resources:$OUT/test-classes:$OUT/classes:$OUT/lib/*:$ANDROID_JAR" \
   org.junit.runner.JUnitCore $CLASSES

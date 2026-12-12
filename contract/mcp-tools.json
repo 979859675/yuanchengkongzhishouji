@@ -1,0 +1,345 @@
+{
+  "id": 1,
+  "jsonrpc": "2.0",
+  "result": {
+    "tools": [
+      {
+        "description": "Phone state: screen_on, is_locked, ime_visible, screen_size, foreground_package, top windows, service health (accessibility_enabled, notification_listener_enabled, battery_optimization_ignored, post_notifications_granted, plus issues[] with code and user_action only when a permission or setup check needs user attention), sensitive_app_active (the foreground app is protected by Sensitive App Guard and cannot be read or touched), screen_lease (present while a client holds the screen lease, with owner, mine, in_flight and expires_in_ms), and last_actions (the 5 most recent inputs with their outcome). Read last_actions after an `unknown` outcome before retrying.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "phone_status"
+      },
+      {
+        "description": "The current screen as a compact tree, one line per node: [node_id] Class \"text\" desc=\"…\" hint=\"…\" #res_id flags [left,top,right,bottom]. Labels inside a clickable row are folded into that row's line. Password values are never shown. node_ids are valid only until the next tree is returned, and every input tool returns one, so this is rarely needed right after an input.",
+        "inputSchema": {
+          "properties": {
+            "format": {
+              "description": "compact (default) or json (one object per node).",
+              "enum": [
+                "compact",
+                "json"
+              ],
+              "type": "string"
+            },
+            "max_nodes": {
+              "description": "Default 120 (10-300). Over the cap, text-only nodes are dropped first and truncated=true.",
+              "type": "integer"
+            },
+            "only_interactive": {
+              "description": "Default true: interactive or labeled nodes only. false also lists bare containers.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_get_tree"
+      },
+      {
+        "description": "Visual fallback: a JPEG of the screen, for when the tree is empty or not enough (canvas, WebView, images). To click a point seen in the image, pass its image pixel to phone_click with coord_space:\"screenshot\".",
+        "inputSchema": {
+          "properties": {
+            "max_width": {
+              "description": "Max width in pixels (default 540, max 1080).",
+              "type": "integer"
+            },
+            "quality": {
+              "description": "JPEG quality 30-95 (default 75).",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_screenshot"
+      },
+      {
+        "description": "Click one target, delivered exactly once. Select by node_id (preferred), text (text or description; an exact match wins), res_id, or x/y. When several distinct targets match nothing is clicked: the result is not_sent / ambiguous_selector with candidates[].node_id to choose from. Returns the settled screen with window_changed and app_changed, which describe what the click led to and are not errors.",
+        "inputSchema": {
+          "properties": {
+            "coord_space": {
+              "description": "What x/y are measured in: screen pixels (default) or pixels of the last phone_screenshot image.",
+              "enum": [
+                "screen",
+                "screenshot"
+              ],
+              "type": "string"
+            },
+            "long_click": {
+              "type": "boolean"
+            },
+            "node_id": {
+              "description": "node_id from the latest tree.",
+              "type": "integer"
+            },
+            "res_id": {
+              "description": "Resource id, short (\"send\") or full (\"pkg:id/send\").",
+              "type": "string"
+            },
+            "return_tree": {
+              "description": "Default true: wait for the screen to settle and return the fresh tree. false returns immediately without one.",
+              "type": "boolean"
+            },
+            "text": {
+              "description": "Visible text or content description. Can be combined with res_id.",
+              "type": "string"
+            },
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_click"
+      },
+      {
+        "description": "Set the text of the focused input field, or of node_id (any Unicode text). Existing text is replaced and reported as value_before; append:true adds to it instead. Reports value and value_matches; password fields are typed into but never read back. submit:true then triggers the field's IME action (search/go/send/done), and text may be omitted to submit only. A multiline chat box has no IME action: you get submit_sent:false with submit_reason:\"no_ime_action\", so click the app's send button. With no field focused the result is not_sent / no_focused_field with candidates.",
+        "inputSchema": {
+          "properties": {
+            "append": {
+              "description": "Add to the existing text instead of replacing it.",
+              "type": "boolean"
+            },
+            "node_id": {
+              "description": "Input field from the latest tree. Default: the focused field.",
+              "type": "integer"
+            },
+            "return_tree": {
+              "description": "Default true: wait for the screen to settle and return the fresh tree. false returns immediately without one.",
+              "type": "boolean"
+            },
+            "submit": {
+              "description": "Trigger the field's IME action after typing.",
+              "type": "boolean"
+            },
+            "text": {
+              "description": "Text to enter. Optional when submit is true.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_type"
+      },
+      {
+        "description": "Scroll by direction (\"down\" reveals content further down), optionally inside the scrollable node_id. With until_text it keeps scrolling until that text is visible (found:true, match.node_id), the list ends (reached_end) or max_scrolls / the 12s budget runs out (budget_exhausted); text inside input fields does not count. Or swipe between screen coordinates with x1,y1,x2,y2.",
+        "inputSchema": {
+          "properties": {
+            "direction": {
+              "description": "Default down.",
+              "enum": [
+                "down",
+                "up",
+                "left",
+                "right"
+              ],
+              "type": "string"
+            },
+            "duration_ms": {
+              "description": "Coordinate swipe duration (default 300, max 3000).",
+              "type": "integer"
+            },
+            "exact": {
+              "description": "With until_text: require an exact match (case-insensitive) instead of a substring match. Default false.",
+              "type": "boolean"
+            },
+            "max_scrolls": {
+              "description": "With until_text: default 8, max 25.",
+              "type": "integer"
+            },
+            "node_id": {
+              "description": "Scrollable node from the latest tree. Default: the largest one.",
+              "type": "integer"
+            },
+            "return_tree": {
+              "description": "Default true: wait for the screen to settle and return the fresh tree. false returns immediately without one.",
+              "type": "boolean"
+            },
+            "until_text": {
+              "description": "Stop as soon as this text (or description) is visible.",
+              "type": "string"
+            },
+            "x1": {
+              "description": "Coordinate swipe start x; use with y1, x2, y2 instead of direction.",
+              "type": "integer"
+            },
+            "x2": {
+              "type": "integer"
+            },
+            "y1": {
+              "type": "integer"
+            },
+            "y2": {
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_scroll"
+      },
+      {
+        "description": "Wait up to timeout_ms until every given condition holds, then return the screen: text is visible, text_gone is no longer visible, package is the foreground app. Set exact:true to require exact (case-insensitive) text matching instead of substring matching. matched:false with budget_exhausted:true means it timed out. Use this instead of polling phone_get_tree. Text inside input fields does not count.",
+        "inputSchema": {
+          "properties": {
+            "exact": {
+              "description": "Require an exact match (case-insensitive) for text / text_gone instead of a substring match. Default false.",
+              "type": "boolean"
+            },
+            "package": {
+              "description": "Package that must be in the foreground.",
+              "type": "string"
+            },
+            "return_tree": {
+              "description": "Default true. false returns only matched / waited_ms.",
+              "type": "boolean"
+            },
+            "text": {
+              "description": "Text or description that must be visible.",
+              "type": "string"
+            },
+            "text_gone": {
+              "description": "Text or description that must have disappeared.",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Default 5000, max 10000.",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_wait"
+      },
+      {
+        "description": "System action: back, home, recents, notifications (open the shade) or wake. wake reports honestly whether the screen came on and cannot unlock a locked phone.",
+        "inputSchema": {
+          "properties": {
+            "action": {
+              "enum": [
+                "back",
+                "home",
+                "recents",
+                "notifications",
+                "wake"
+              ],
+              "type": "string"
+            },
+            "return_tree": {
+              "description": "Default true: wait for the screen to settle and return the fresh tree. false returns immediately without one.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        "name": "phone_global_action"
+      },
+      {
+        "description": "List installed launchable apps (name and package), optionally filtered by query.",
+        "inputSchema": {
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_list_apps"
+      },
+      {
+        "description": "Launch an app by package or display name (e.g. \"com.android.chrome\" or \"Chrome\") and wait for it: launched tells whether it reached the foreground. Wakes the screen first; a locked phone gives not_sent / device_locked, several matching apps give ambiguous_app with candidates, and an app covered by Sensitive App Guard gives blocked_app.",
+        "inputSchema": {
+          "properties": {
+            "app": {
+              "type": "string"
+            },
+            "return_tree": {
+              "description": "Default true: wait for the screen to settle and return the fresh tree. false returns immediately without one.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "app"
+          ],
+          "type": "object"
+        },
+        "name": "phone_open_app"
+      },
+      {
+        "description": "Open an http(s) URL with the phone's default handler and return the resulting screen. App schemes (e.g. geo: or spotify:) need allow_deep_link:true; intent:, file: and content: URLs are always refused.",
+        "inputSchema": {
+          "properties": {
+            "allow_deep_link": {
+              "description": "Allow a non-http(s) app scheme.",
+              "type": "boolean"
+            },
+            "return_tree": {
+              "description": "Default true: wait for the screen to settle and return the fresh tree. false returns immediately without one.",
+              "type": "boolean"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "type": "object"
+        },
+        "name": "phone_open_url"
+      },
+      {
+        "description": "Recent notifications, captured in real time even with the screen off (chat messages included). Replyable ones carry a reply_key bound to that conversation. Notifications from apps covered by Sensitive App Guard are left out.",
+        "inputSchema": {
+          "properties": {
+            "limit": {
+              "description": "Default 30, max 100.",
+              "type": "integer"
+            },
+            "only_replyable": {
+              "type": "boolean"
+            },
+            "package_filter": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_notifications"
+      },
+      {
+        "description": "Reply through a notification's inline reply (RemoteInput) without opening the app or the screen. If the reply_key no longer names the same conversation the result is not_sent / notification_changed or notification_gone: read phone_notifications again. The same message to the same conversation within 60s is refused (duplicate_suspected) unless allow_duplicate. Pass a unique operation_id so a retry returns the first result instead of sending twice; an id is yours alone and stands for one message, so reusing it for another message gives not_sent / operation_id_conflict. app_acknowledged tells whether the app updated its notification within 2s of delivery.",
+        "inputSchema": {
+          "properties": {
+            "allow_duplicate": {
+              "description": "Send even if this exact message just went to the same conversation.",
+              "type": "boolean"
+            },
+            "message": {
+              "type": "string"
+            },
+            "operation_id": {
+              "description": "Idempotency key chosen by the caller.",
+              "type": "string"
+            },
+            "reply_key": {
+              "description": "From phone_notifications.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reply_key",
+            "message"
+          ],
+          "type": "object"
+        },
+        "name": "phone_reply_notification"
+      }
+    ]
+  }
+}
