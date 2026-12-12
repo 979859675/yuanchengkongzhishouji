@@ -195,8 +195,9 @@ html[lang="ko"] .lead-2{font-size:17px}
 .screen-in{width:360px;height:780.45px;transform:scale(.727778);transform-origin:0 0;position:relative;font-family:var(--app);font-size:14px;line-height:1.3}
 .cam{position:absolute;z-index:5;top:12px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#050506;box-shadow:inset 0 0 0 2px #15171A}
 .app{position:absolute;inset:0;display:none;flex-direction:column}
-.stage[data-app="wa-dm"] .app-wa,.stage[data-app="wa-group"] .app-wa,.stage[data-app="kt-dm"] .app-kt,.stage[data-app="kt-group"] .app-kt,.stage[data-app="lock"] .app-lock,.stage[data-app="food"] .app-food{display:flex}
-.stage:not([data-app$="-dm"]) .v-dm,.stage:not([data-app$="-group"]) .v-group{display:none!important}
+.stage[data-app="wa-group"] .app-wa,.stage[data-app="kt-group"] .app-kt,.stage[data-app="lock"] .app-lock,
+.stage:is([data-app="food"],[data-app="cart"],[data-app="offers"],[data-app="chosen"],[data-app="total"]) .app-food,
+.stage:is([data-app="home"],[data-app="booking"],[data-app="details"],[data-app="search"]) .story-app{display:flex}
 .sb{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:2px 22px 0 24px;font:500 14px/1 var(--sans);letter-spacing:.01em}
 .sb svg{font-size:15px}
 .sb .pod{font-size:15px;margin-left:2px}
@@ -269,38 +270,48 @@ html[lang="ko"] .lead-2{font-size:17px}
 .kt-send{position:relative;width:38px;height:38px;flex:none;border-radius:14px;background:#FEE500;color:#191919;display:grid;place-items:center;font-size:21px}
 .app-kt .gest{background:#fff}
 
-/* Food delivery (a made-up app) */
-.app-food{background:#F5F4F1;color:#16181B}
-.app-food .sb{background:#fff}
-.fd-bar{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 18px 0 16px;background:#fff}
-.fd-bar svg{font-size:24px}
-.fd-bar b{flex:1;font-weight:600;font-size:19px}
+/* Delivery history. Photos by Brad and Mike on Unsplash:
+   https://unsplash.com/photos/mF20019SRwg and https://unsplash.com/photos/PxJ9zkM2wdA */
+.app-food{--accent:#087D40;--action:#101010;background:white;color:#111;letter-spacing:-.02em}
+.fd-bar,.fd-row,.fd-total,.fd-tabs{display:flex;align-items:center;justify-content:space-between}
+.fd-bar{padding:8px 18px;font-size:25px}
+.fd-bar svg{font-size:23px}
 .fd-cart{position:relative;display:grid}
-.fd-badge{position:absolute;right:-7px;top:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#E8462B;color:#fff;font:600 11px/17px var(--app);font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
-.fd-tabs{flex:none;display:flex;gap:8px;padding:6px 16px 14px;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.06)}
-.fd-tabs span{padding:7px 14px;border-radius:999px;box-shadow:inset 0 0 0 1px #E2E1DC;font-size:13.5px;font-weight:500;color:#5A5E66}
-.fd-tabs .on{background:#16181B;color:#fff;box-shadow:none}
-.fd-list{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px 14px}
-.fd-card{background:#fff;border-radius:18px;padding:14px 14px 14px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-.fd-top{display:flex;gap:12px;align-items:center}
-.fd-pic{width:54px;height:54px;flex:none;border-radius:14px}
-.fd-pic.pizza{background:radial-gradient(circle at 36% 40%,#B3261E 0 4px,transparent 4.6px),radial-gradient(circle at 63% 56%,#B3261E 0 4px,transparent 4.6px),radial-gradient(circle at 44% 68%,#B3261E 0 3.4px,transparent 4px),radial-gradient(circle at 60% 33%,#B3261E 0 3px,transparent 3.6px),radial-gradient(circle,#F4BE55 0 19px,#D8862F 19.6px 23px,transparent 23.6px),#FCE8CF}
-.fd-pic.bowl{background:radial-gradient(circle at 40% 42%,#5E9C4A 0 3px,transparent 3.6px),radial-gradient(circle at 58% 52%,#5E9C4A 0 3px,transparent 3.6px),radial-gradient(circle at 50% 36%,#E9D7B5 0 4px,transparent 4.6px),radial-gradient(circle,#C98A4B 0 17px,#F7F3EC 17.6px 22px,transparent 22.6px),#E6EEE2}
-.fd-name{display:flex;flex-direction:column;gap:3px;min-width:0}
-.fd-name b{font-weight:600;font-size:16px}
-.fd-name span{font-size:12.5px;color:#6B6F76}
-.fd-items{margin:12px 0 12px;font-size:14px;line-height:1.5;color:#3A3E45}
-.fd-row{display:flex;align-items:center;justify-content:space-between}
-.fd-price{font-weight:600;font-size:16px}
-.fd-btn{position:relative;display:grid;height:38px;padding:0 18px;border-radius:19px;background:#1F7A4D;color:#fff;font-weight:600;font-size:14px}
-.fd-btn>span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:5px}
-.fd-btn svg{font-size:17px}
-.fd-btn .fd-re{opacity:0}
-.fd-btn.off{background:#fff;color:#16181B;box-shadow:inset 0 0 0 1.5px #DAD9D3}
-.app-food .gest{background:#F5F4F1}
+.fd-badge{position:absolute;right:-7px;top:-6px;width:17px;border-radius:50%;background:var(--accent);color:white;font:700 11px/17px var(--app);text-align:center;box-shadow:0 0 0 2px white}
+.fd-tabs{border-bottom:1px solid #eee;padding:0 18px;justify-content:start;gap:22px;color:#666;font-weight:600}
+.fd-tabs span{padding:10px 0}
+.fd-tabs .on{color:var(--action);box-shadow:inset 0 -3px}
+.fd-list{flex:1;overflow:hidden}
+.fd-card{padding:16px 18px}
+.fd-card+.fd-card{border-top:1px solid #eee}
+.fd-photo{position:relative;height:108px;border-radius:12px;background:center/cover url(assets/pizza.webp)}
+.fd-card+.fd-card .fd-photo{background-image:url(assets/burger.webp)}
+.fd-photo span{position:absolute;left:10px;bottom:9px;background:white;border-radius:16px;padding:4px 9px;font-size:12px;font-weight:600}
+.fd-photo span::before{content:"✓";margin-right:4px;color:var(--accent)}
+.fd-row{margin-top:10px}
+.fd-name{font-size:18px;font-weight:700}
+.fd-name::after{content:"›";margin-left:6px}
+.fd-date,.fd-items{font-size:13px;color:#595959}
+.fd-items{margin-top:3px}
+.fd-price,.fd-btn{font-weight:600;font-size:15px}
+.fd-btn{position:relative;display:grid;place-items:center;min-width:106px;height:36px;border-radius:20px;background:#EEE}
+.fd-btn>span{grid-area:1/1;display:flex;align-items:center;gap:5px}
+.fd-btn .fd-in{display:none}
+.fd-in{color:var(--accent)}
+.fd-total{position:absolute;bottom:82px;left:16px;right:16px;background:var(--action);color:white;padding:0 16px;height:52px;border-radius:10px;font-size:16px;font-weight:600;box-shadow:0 0 0 10px white,0 -10px 18px 8px #ffffffed}
+.fd-total span{display:flex;align-items:center;gap:8px}
+.fd-total svg{font-size:20px}
+html:lang(ko) .app-food{--accent:#007BB8;--action:#007DBB;background:#F3F5F7;color:#20232B}
+html:lang(ko) .app-food .sb,html:lang(ko) .fd-bar,html:lang(ko) .fd-tabs,html:lang(ko) .fd-card{background:white}
+html:lang(ko) .fd-bar{font-size:19px}
+html:lang(ko) .fd-tabs{padding:0;gap:0}
+html:lang(ko) .fd-tabs span{flex:1;text-align:center}
+html:lang(ko) .fd-card{margin-top:8px;border:0;padding:13px 18px}
+html:lang(ko) .fd-photo{border-radius:6px}
+html:lang(ko) .fd-btn{background:white;border:1px solid #D3D9DF;color:var(--accent);border-radius:6px}
+html:lang(ko) .fd-total{border-radius:6px}
 
 /* Lock screen */
-.app-lock{background:linear-gradient(165deg,#22303A 0%,#141C23 42%,#0C1014 100%);color:#fff}
 .lk-top{padding:26px 26px 22px;font-family:var(--sans)}
 .lk-date{font-size:16px;font-weight:500;color:#DCE3EA}
 .lk-clock{margin-top:2px;font-size:76px;line-height:1;font-weight:400;letter-spacing:-.02em}
@@ -334,11 +345,8 @@ html[lang="ko"] .l-en,html:not([lang="ko"]) .l-ko{display:none}
 .ctl-halo .ctl-run{padding:16px}
 .ctl-run i{position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;background:conic-gradient(from 0deg,rgba(128,199,255,0) 0deg,rgba(46,144,255,.75) 34deg,#CFE8FF 50deg,rgba(128,199,255,0) 55deg 360deg);transform:rotate(200deg)}
 .ctl-tag{position:absolute;left:50%;top:712px;height:32px;display:flex;align-items:center;gap:8px;padding:0 14px 0 12px;border-radius:16px;background:rgba(11,18,32,.88);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 1.5px 0 rgba(0,0,0,.16);color:#F3F7FF;font:500 12.5px/1 var(--app);letter-spacing:.01em;white-space:nowrap;transform:translateX(-50%)}
-.stage[data-scene="apps"] .ctl-tag{top:670px}
 .ctl-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:#5AB0FF}
 .cur{position:absolute;left:50%;top:50%;z-index:7;width:0;height:0;pointer-events:none;opacity:.45;--sx:-150px;--sy:-320px;--fx:-157px}
-.wa-btn .cur{--fx:-177px}
-.cur.c-one{--sx:-130px;--sy:230px}
 .cur svg{position:absolute;left:1.2px;top:1.2px;width:20px;height:20px;overflow:visible;transform-origin:-1.2px -1.2px}
 .cur .ink{fill:none;stroke:#06101F;stroke-width:5;stroke-linejoin:round}
 .cur .rim{fill:none;stroke:#fff;stroke-width:3.5;stroke-linejoin:round}
@@ -349,40 +357,19 @@ html[lang="ko"] .l-en,html:not([lang="ko"]) .l-ko{display:none}
 @keyframes step{from{opacity:0;transform:translateY(10px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
 @keyframes ctl-spin{to{transform:rotate(560deg)}}
 @keyframes ctl-in{from{opacity:0}}
-@keyframes ctl-tag{from{top:720px;opacity:0}to{top:712px;opacity:1}}
-@keyframes ctl-tag-lift{0%{top:720px;opacity:0;animation-timing-function:cubic-bezier(.2,.7,.2,1)}32%{top:712px;opacity:1}73%{top:712px;animation-timing-function:cubic-bezier(.2,.7,.2,1)}100%{top:670px;opacity:1}}
-@keyframes cur-path-b{0%{transform:translate(var(--sx),var(--sy));opacity:0;animation-timing-function:cubic-bezier(.3,0,.2,1)}10%{opacity:1}19%{transform:none}85%{opacity:1}100%{transform:none;opacity:.45}}
-@keyframes fd-old{0%,93%{opacity:1}100%{opacity:0}}
-@keyframes fd-new{0%,93%{opacity:0}100%{opacity:1}}
-@keyframes fd-bg{0%,93%{background:#E8462B}100%{background:#1F7A4D}}
-@keyframes cur-path{0%{transform:translate(var(--sx),var(--sy));opacity:0;animation-timing-function:cubic-bezier(.3,0,.2,1)}7%{opacity:1}13%{transform:translate(var(--fx),0)}32%{transform:translate(var(--fx),0);animation-timing-function:cubic-bezier(.3,0,.2,1)}45%{transform:none}89%{opacity:1}100%{transform:none;opacity:.45}}
 @keyframes cur-press{0%{transform:none}28%,47%{transform:scale(.7);animation-timing-function:cubic-bezier(.34,1.6,.64,1)}100%{transform:none}}
 @keyframes cur-fill{0%,100%{fill:#2E86FF}28%,47%{fill:#8FC6FF}}
 @keyframes cur-burst{0%{transform:scale(.1);opacity:.62}33%{transform:scale(.55);opacity:.62;animation-timing-function:cubic-bezier(.2,.6,.35,1)}100%{transform:none;opacity:0}}
 @keyframes live-pulse{0%,100%{box-shadow:0 0 0 0 rgba(76,194,90,.55)}65%{box-shadow:0 0 0 7px rgba(76,194,90,0)}}
-@keyframes nudge-x{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
 @keyframes hit-pulse{0%,100%{opacity:.55}50%{opacity:1}}
 @keyframes panel-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes rise-in{from{transform:translateY(18px)}to{transform:none}}
 @media (prefers-reduced-motion:no-preference){
-  .stage.play [data-step]{animation:step .7s var(--ease) both;animation-delay:calc(var(--d,0)*1ms)}
   html:not(.og) .ctl-run i{animation:ctl-spin 3.2s linear infinite}
-  .stage.play .ctl{animation:ctl-in .18s 300ms both}
-  .stage.play .ctl-tag{animation:ctl-tag 260ms 300ms var(--ease) both}
-  .stage.play[data-scene="apps"] .ctl-tag{animation:ctl-tag-lift 820ms 300ms linear both}
-  .stage.play .cur.c-one{animation:cur-path-b 1300ms 1500ms linear both}
-  .stage.play .fd-re{animation:fd-old 2050ms linear both}
-  .stage.play .fd-in{animation:fd-new 2050ms linear both}
-  .stage.play .fd-btn:not(.off){animation:fd-bg 2050ms linear both}
-  .stage.play .cur{animation:cur-path 1900ms 900ms linear both}
-  .stage.play .cur svg{animation:cur-press 320ms 1750ms linear both}
-  .stage.play .cur .body{animation:cur-fill 320ms 1750ms linear both}
-  .stage.play .cur-burst{animation:cur-burst 450ms 1750ms linear both}
   html:not(.og) .live b::before{animation:live-pulse 2.2s ease-out infinite}
-  html:not(.og) .lens-via svg{animation:nudge-x 2.4s ease-in-out infinite}
   html:not(.og) .lp-hit::after{animation:hit-pulse 3s ease-in-out infinite}
   html:not(.og) .lp-row.lp-hit::after{animation-delay:1.5s}
-  .pp.in,.kit-read.in{animation:panel-in .24s var(--ease) both}
+  .pp.in{animation:panel-in .24s var(--ease) both}
   .rise{animation:rise-in .55s var(--ease) both}
   .shot,.mode,.sec-ui,.flow-agents,.flow-phone,.step-ic{transition:transform .28s var(--ease),border-color .22s ease,box-shadow .28s var(--ease)}
   .setup figure:hover .shot{transform:translateY(-4px);border-color:var(--stroke-2)}
@@ -461,7 +448,7 @@ h3{font-size:18px;line-height:1.35;font-weight:600;letter-spacing:-.005em}
 .modes-foot svg{font-size:18px;color:var(--hint)}
 
 /* tools: phone -> tree */
-.lens{margin-top:56px;display:grid;grid-template-columns:240px auto minmax(0,1fr);gap:28px;align-items:center}
+.lens{margin-top:26px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:center}
 .lens-phone{border-radius:28px;border:2px solid #3A3E45;background:#0E1013;padding:16px 12px 18px;font-family:var(--app);color:#E3E6EA}
 .lp-title{padding:4px 8px 12px;font-size:20px}
 .lp-box{position:relative;border-radius:12px}
@@ -477,9 +464,6 @@ h3{font-size:18px;line-height:1.35;font-weight:600;letter-spacing:-.005em}
 .lp-row i{width:28px;height:28px;flex:none;border-radius:50%;background:#1D2A3A;display:grid;place-items:center;font-size:15px;color:#8AB4F8}
 .lp-row b{display:block;font-weight:400;font-size:13.5px;line-height:1.3}
 .lp-row div span{display:block;font-size:12px;line-height:1.35;color:#9AA4B0}
-.lens-via{display:grid;justify-items:center;gap:10px}
-.lens-via code{padding:5px 11px;border-radius:8px;background:var(--green-bg);box-shadow:inset 0 0 0 1px var(--green-stroke);font-size:13px;color:var(--green);white-space:nowrap}
-.lens-via svg{font-size:24px;color:var(--green)}
 .lens-out{min-width:0}
 .tree{border:1px solid var(--stroke);border-radius:16px;background:#0F1114;overflow:hidden}
 .tree-bar{display:flex;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--stroke);font:13px var(--mono);color:var(--hint)}
@@ -493,7 +477,7 @@ h3{font-size:18px;line-height:1.35;font-weight:600;letter-spacing:-.005em}
 .o-unk{background:var(--surface-2);color:var(--dim)}
 
 /* tools: the 13, grouped */
-.kit-wrap{margin-top:64px}
+.kit-wrap{margin-top:36px}
 .kit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
 .kit h3{display:flex;align-items:center;gap:9px;padding-bottom:12px;border-bottom:1px solid var(--stroke);font-size:16px}
 .kit h3 svg{font-size:18px;color:var(--green)}
@@ -596,7 +580,7 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
   .stage{justify-self:center}
   .stage-body{grid-template-columns:360px 280px;gap:24px}
   .flow{grid-template-columns:minmax(0,260px) minmax(0,1fr) 230px}
-  .lens{grid-template-columns:220px auto minmax(0,1fr);gap:20px}
+  .lens{grid-template-columns:240px minmax(0,1fr);gap:20px}
   .kit{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 24px}
   .start{grid-template-columns:minmax(0,1fr);gap:44px}
   .sec-card,.sec-card.wide{grid-column:span 6}
@@ -615,7 +599,6 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
   .flow-phone{width:250px}
   .lens{grid-template-columns:minmax(0,1fr);justify-items:center;gap:18px}
   .lens-phone{width:240px}
-  .lens-via svg{transform:rotate(90deg)}
   .lens-out{width:100%}
 }
 @media (max-width:760px){
@@ -637,8 +620,7 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
   .tab .logo{width:16px;height:16px}
   .stage-body{grid-template-columns:minmax(0,1fr);justify-items:center;gap:22px}
   .agents{width:100%;max-width:360px;height:auto}
-  .agent{height:auto;min-height:420px}
-  .ui-muse{min-height:444px}
+  .agent{height:auto;min-height:492px}
   section{padding:72px 0}
   .head h2{font-size:31px}
   html[lang="ko"] .head h2{font-size:27px}
@@ -653,11 +635,7 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
   .mode{padding:20px}
   .modes-foot{align-items:flex-start}
   .modes-foot svg{margin-top:2px}
-  .kit-wrap{margin-top:44px;display:flex;flex-direction:column}
-  .kit{grid-template-columns:minmax(0,1fr);gap:28px}
-  .kit-chips{flex-direction:row;flex-wrap:wrap}
   .tool{height:40px}
-  .kit-read{order:-1;position:sticky;top:12px;z-index:2;margin:0 0 24px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:68px;padding:12px 16px;box-shadow:0 14px 24px -14px rgba(0,0,0,.9)}
   .sec-card,.sec-card.wide{grid-column:auto}
   .sec-ui{padding:20px 16px;min-height:0}
   .ui-code{font-size:32px}
@@ -669,6 +647,263 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
   .copy{justify-content:center;height:44px}
   .final{margin-top:64px}
   .final .btn{flex:1 1 auto}
+}
+
+/* Timed walkthroughs */
+.stage [hidden],html.og .transport,html.og .scene-controls{display:none!important}
+.transport{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.rotation,.replay{height:34px;width:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--dim);font-size:20px;line-height:1}
+.transport button:hover{color:white}
+.rotation::before{content:"";border:6px solid transparent;border-left:10px solid currentColor;margin-right:-8px}
+.playing .rotation::before{width:4px;height:12px;border:solid currentColor;border-width:0 3px;margin:0}
+.call-name{font-size:13px;color:var(--green);padding-left:6px;flex:1}
+.clock{font:12px var(--mono);color:var(--dim)}
+.track{width:100%;height:2px;background:var(--stroke-2)}
+.meter{height:100%;background:var(--green);transform-origin:left}
+.stage-body{position:relative}
+.signal,.story-app>div:not(.sb,.gest),.details,.checkout,.sheet,.applied,.cur{display:none}
+.stage:not([data-view=lock]) .muse-thread small,.muse-thread:has(.m-a:not([hidden])) small{display:none}
+.muse-thread small{color:var(--dim);padding:10px}
+.delivery-icon{display:block;width:42px;height:42px;border-radius:50%;flex:none}
+.story-app{background:#f6f6f6;color:#202028;font-size:16px}
+.story-app .gest,.app-food .gest{margin-top:auto}
+[data-view=home] .story-app .launcher,[data-view=booking] .story-app .booking,[data-view=details] .story-app .booking,[data-view=details] .details,[data-view=search] .story-app .search-chat{display:block}
+.story-head{display:flex;align-items:center;gap:16px;background:white;padding:16px;font-weight:700;font-size:20px}
+.booking-tabs{display:flex;justify-content:space-around;background:white;color:#797979}
+.booking-tabs span{padding:14px}
+.booking-tabs span:first-child{color:#ea573d;box-shadow:inset 0 -3px}
+.ticket{background:white;box-shadow:0 2px 8px #0001;padding:18px;position:relative;overflow:hidden;margin:14px;border-radius:13px}
+.ticket>b{font-size:14px;color:#c3421f;background:#fff0e8;padding:6px 10px;border-radius:8px}
+.ticket h3,.checkout h3{font-size:22px;margin:18px 0 10px}
+.ticket p,.found p{margin:5px 0;color:#65656a;font-size:14px}
+.more-book{margin-top:23px;border:1px solid #ddd;padding:12px;border-radius:8px;text-align:center}
+[data-view=details] .more-book{display:none}
+.map-card{margin-top:12px;background:white;border-radius:10px;overflow:hidden;padding-bottom:10px;color:#252936;border:1px solid #eee}
+.map-card>*:not(.map-road){display:block;padding:2px 10px;font-size:13px}
+.map-card small{color:#2374b2}
+.map-road{height:100px;background:#edf0ed url(assets/android/neighborhood.svg) center/cover;display:grid;place-items:center;margin-bottom:6px}
+.ticket .map-road{height:154px}
+.map-road i{width:24px;height:24px;border:7px solid #e64b39;background:white;border-radius:50% 50% 0 50%;transform:rotate(45deg)}
+.search-chat{background:white;flex:1}
+.search-query,.found{margin:12px 16px;display:flex;gap:12px;align-items:center}
+.search-query{background:#f1f2f4;border-radius:12px;padding:14px}
+.search-chat>p{font-size:13px;margin:30px 16px;color:#666}
+.wa-field .draft,.kt-field .draft{white-space:normal;font-size:14px}
+.kt-field{height:auto;min-height:38px;padding-block:8px}
+.stage[data-view=sent] .ctl-tag{top:605px}
+.wa-n{color:#974a19}
+.stage:not([data-view=food]) .app-food>:is(.fd-bar,.fd-tabs,.fd-list,.fd-total,.tab-rail){display:none}
+.stage:not([data-view=food]) .checkout{display:block}
+.checkout{background:white;flex:1;padding:0 20px;font-size:16px}
+.checkout .story-head{padding-left:0;border-bottom:1px solid #eee}
+.basket-item{display:flex;gap:12px;align-items:center;padding:4px 0 22px;border-bottom:1px solid #eee;margin-bottom:12px}
+.basket-item i{background:center/cover url(assets/pizza.webp);width:82px;height:76px;border-radius:10px;flex:none}
+.basket-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0}
+.offers b,.saving{color:var(--accent)}
+.due{border-top:1px solid #ddd;margin-top:12px;padding-top:20px;font-weight:600}
+.due s{color:#70727c;font-size:14px;margin-right:10px;font-weight:400}
+.final-price{font-size:22px;font-variant-numeric:tabular-nums}
+[data-view=total] .available{display:none}
+[data-view=total] .applied{display:inline-flex;align-items:center;gap:6px}
+.saving{font-weight:600;font-size:15px;background:#f0f7fa;padding:14px;border-radius:9px}
+.review,.apply{padding:16px;background:var(--action);border-radius:10px;color:white;text-align:center;font-weight:600}
+.review{position:absolute;bottom:90px;left:18px;right:18px}
+.stage:is([data-view=offers],[data-view=chosen]) .sheet{display:flex;position:absolute;inset:0;background:#0006;align-items:flex-end}
+.sheet-body{background:white;border-radius:26px 26px 0 0;padding:12px 20px 100px;width:100%}
+.offer{padding:18px 16px;border:1px solid #dadce1;border-radius:12px;margin:14px 0;display:flex;justify-content:space-between;font-size:15px}
+[data-view=chosen] .best{color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+[data-view=chosen] .best::before{content:"✓"}
+[data-view=offers] .apply{background:#858991}
+[data-tap]{position:relative}
+.cur.tap{display:block;opacity:0;--sx:-66px;--sy:-120px}
+@keyframes pointer-move{0%{transform:translate(var(--sx),var(--sy));opacity:0}15%,85%{opacity:1}60%,100%{transform:none}100%{opacity:0}}
+@keyframes transfer{0%{opacity:0;transform:translateX(0)}20%,80%{opacity:1}100%{opacity:0;transform:translateX(100%)}}
+@keyframes hide-dots{to{visibility:hidden}}
+@keyframes sheet-in{from{transform:translateY(100%)}}
+@keyframes open-app{from{transform:translateY(70px) scale(.86);opacity:.15}}
+@media(prefers-reduced-motion:no-preference){
+  .play [data-at],.play .details,.play .saving{animation:step .42s var(--ease) both}
+  .play .app:not(.app-lock),.play .booking,.play .search-chat,.play .checkout{animation:open-app .36s var(--ease) backwards}
+  .play .search-query [data-at]{animation:none}
+  .play .found{animation:step .36s .9s both}
+  .play[data-view=details] .ticket{animation:scroll-ticket .6s var(--ease) both}
+  @keyframes scroll-ticket{from{transform:translateY(0)}to{transform:translateY(-40px)}}
+  .play[data-view=details] .booking{overflow:hidden}
+  .play[data-view=details] .booking-tabs{visibility:hidden}
+  .play .sheet-body{animation:sheet-in .4s var(--ease) both}
+  .play .cur.tap{animation:pointer-move 1.1s var(--delay) both}
+  .cur.tap .cur-burst{animation:cur-burst .34s calc(var(--delay) + .74s) both}
+  .cur.tap svg{animation:cur-press .32s calc(var(--delay) + .67s) both}
+  .cur.tap .body{animation:cur-fill .32s calc(var(--delay) + .67s) both}
+  .play .signal{display:block;position:absolute;right:280px;width:24px;top:50%;height:1px;background:var(--green-stroke)}
+  .signal i{position:absolute;inset:0;animation:transfer .65s both}
+  .signal.back i{animation-name:transfer-back}
+  @keyframes transfer-back{0%{opacity:0;transform:translateX(100%)}25%,75%{opacity:1}100%{opacity:0;transform:none}}
+  .signal i::before{content:"";position:absolute;top:-2px;left:-2px;width:5px;height:5px;background:var(--green);border-radius:50%;box-shadow:0 0 9px var(--green)}
+  .stage.away *,.stage.away *::after{animation-play-state:paused!important}
+}
+@media(max-width:760px){
+  .scene-controls .tab{padding:0 3px;text-align:center}
+  .stage .signal{display:none}
+  .transport{gap:4px}
+  .call-name,.clock{font-size:11px}
+  .stage.play .agent{min-height:0;height:145px;padding:10px}
+  .stage.play .agent::before{display:block;text-align:center;font-size:11px;font-weight:600;line-height:1.3}
+  .stage.play .ui-muse::before{content:"Muse"}
+  .stage.play .ui-dots::before{content:"Dots";padding-bottom:4px}
+  .stage.play .ui-grok::before{content:"Grok Bot"}
+  .stage.play :is(.muse-head,.muse-comp,.dots-bar,.dots-who,.dots-rail,.dots-comp,.grok-time,.grok-comp,.grok-bar){display:none}
+  .stage.play :is(.dots-chat,.muse-panel){margin:0;padding:8px;border-radius:12px}
+  .stage.play :is(.dots-thread,.muse-thread,.grok-thread){padding:0;justify-content:center}
+  .stage.play [data-at]:has(~ [data-at]:not([hidden])):is(.m-a,.m-u,.m-card,.d-a,.d-u,.g-u,.g-a){display:none}
+  .stage.play :is(.m-a,.m-u,.d-a,.d-u,.g-u,.g-a){max-width:100%;font-size:13px}
+  .stage-body{gap:12px;margin-top:10px}
+}
+@media(max-width:480px){.scene-controls .logo{display:none}}
+@media(prefers-reduced-motion:reduce){.transport{display:none}}
+
+/* Android surfaces. Local assets and their sources are listed in assets/android/credits.txt. */
+.example{font:500 11px var(--app);border:1px solid var(--stroke-2);border-radius:6px;padding:3px 6px;color:var(--dim)}
+.sb .r{align-items:center}
+.sb .r::after{content:"83%";font-size:12px;font-weight:500}
+.stage[data-view=home] .story-app,.app-lock{background:linear-gradient(#07182d73,#172f490d 50%,#0b203b8c),url(assets/android/wall.webp) center/cover;color:#fff}
+.app-lock{background-image:linear-gradient(#15203599,#1019294d 65%,#1418288c),url(assets/android/wall.webp)}
+.launcher{padding:14px 18px;text-shadow:0 1px 4px #071c38aa;font-size:16px}
+.glance{padding:8px 6px;font-weight:500}
+.glance small{display:block;margin-top:3px;font-size:15px}
+.pixel-clock{width:170px;height:170px;margin:19px auto 0;filter:drop-shadow(0 2px 6px #15233d18)}
+.launch-grid,.dock{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;row-gap:19px}
+.launch-grid{margin:45px -4px 0;font-weight:500;font-size:12.5px}
+.launch-grid i:not(.cur){display:block;margin:0 auto 6px;width:52px}
+.launcher img,.delivery-icon img,.story-head img,.fd-bar img{border-radius:50%;box-shadow:0 1px 3px #14243922}
+.dock{justify-items:center;margin:51px -4px 16px}
+.google-bar{display:flex;align-items:center;gap:17px;border-radius:30px;padding:0 18px 0 12px;height:52px;color:#233348;background:#f8fafff5;font-size:22px}
+.google-bar img{width:33px;height:33px;margin-right:auto;box-shadow:none}
+.stage[data-view=home] .ctl-tag{top:530px}
+.lk-top{padding:44px 26px 30px}
+.lk-clock{font-size:84px;letter-spacing:-4px}
+.nt{background:#18202ce8;backdrop-filter:blur(12px);padding:17px 15px}
+.nt-av>i,.found i:not(.cur),.wa-av,.kt-av{background:center/cover url(assets/android/wall.webp)}
+.kt-av.b{background:center 72%/cover url(assets/android/dinner.webp)}
+.delivery-icon img{width:42px;height:42px}
+.lk-foot{display:flex;justify-content:space-between;padding:0 22px 16px;color:white;font-size:12px}
+.lk-foot i{display:grid;place-items:center;border-radius:50%;width:48px;height:48px;background:#192433ad}
+.lk-foot svg{font-size:22px;margin:auto}
+.lk-foot div svg{margin-bottom:6px}
+.story-head img,.fd-bar img{width:28px;height:28px;border-radius:8px}
+.story-head img{margin-left:auto}
+.story-head{font-size:18px}
+.booking{--book-color:#da3743}
+html:lang(ko) .booking{--book-color:#ff4920}
+.booking-tabs span:first-child{color:var(--book-color)}
+.venue-photo{margin:-18px -18px 19px;height:126px;background:linear-gradient(transparent 40%,#180e0a99),center 60%/cover url(assets/android/dinner.webp);display:flex;align-items:flex-end;padding:12px 18px;font-size:13px;color:#fff}
+.ticket h3{margin:12px 0 6px;font-size:20px}
+.ticket>b{color:var(--book-color);font-size:12px;padding:4px 8px}
+.more-book{background:var(--book-color);border:none;color:white;font-weight:600;font-size:15px;margin-top:16px}
+.ticket .map-road{height:134px}
+.book-tip{margin:0 14px;background:white;padding:16px;border-radius:13px;display:flex;align-items:center;gap:10px;font-size:14px}
+.book-tip p{margin:3px 0 0;color:#727272;font-size:12px}
+.book-tip i{margin-left:auto;background:var(--book-color);width:32px;border-radius:20px;padding:2px}
+.book-tip i::before{display:block;content:"";margin-left:auto;width:15px;height:15px;background:white;border-radius:50%}
+[data-view=details] .book-tip,[data-view=details] .tab-rail{display:none}
+[data-view=details] .venue-photo{height:94px}
+[data-view=details] .ticket{margin-top:-16px}
+.stage[data-view=details] .ctl-tag{top:683px}
+.stage[data-view=booking] .ctl-tag{top:641px}
+.tab-rail{position:absolute;inset:auto 0 21px;display:flex;justify-content:space-around;align-items:center;height:57px;background:white;border-top:1px solid #e4e5e7;color:#969ba2;font-size:23px}
+.tab-rail svg:nth-child(3){color:var(--book-color,var(--action))}
+.search-query b{margin-left:auto;color:#83878b}
+.filters{color:#65686e;font-size:14px;word-spacing:12px;padding:10px 16px;border-bottom:1px solid #eee}
+.filters b{display:inline-block;border-radius:20px;background:#e1f7e8;color:#11643b;padding:5px 14px}
+html:lang(ko) .filters b{color:#222;background:#fee500}
+.found i:not(.cur){margin:0;width:52px;height:52px;border-radius:20px}
+.found{border-bottom:1px solid #eee;padding-bottom:15px}
+.found::after{margin-left:auto;content:"11:53";color:#878787;font-size:12px}
+.wa-in+.wa-in .wa-n{color:#7d49a2}
+.kt-out,.wa-out{word-break:keep-all}
+.wa-chat{background:radial-gradient(circle at 9px 9px,transparent 4px,#99897513 4px 5px,transparent 5px) 0 0/38px 38px}
+.app-wa .gest{background:#f6f5f2}
+.ime{display:none;position:absolute;bottom:0;left:0;right:0;height:265px;z-index:2;background:#e6e9f2;border-radius:15px 15px 0 0;padding:0 5px;color:#202630;font:18px var(--app)}
+.stage:is([data-view=chat],[data-view=search]) .ime{display:block}
+.ime div{display:flex;justify-content:center;gap:4px;height:44px;padding:3px 0}
+.ime span{width:calc(10% - 4px);display:grid;place-items:center;background:white;border-radius:6px}
+.ime div:first-child{justify-content:space-around;align-items:center;font-size:15px}
+.ime div:first-child span{background:none}
+.ime div:nth-child(4) :is(:first-child,:last-child),.ime div:last-child :is(:first-child,:last-child){width:14%;background:#cbd5e7}
+.ime div:last-child span{font-size:14px}
+.ime div:last-child span:nth-child(4){flex:1}
+.ime div:last-child span:last-child{background:#adcafa;font-size:22px}
+.ime::after{content:"";display:block;margin:26px auto 0;width:110px;height:4px;border-radius:4px;background:#222}
+[data-view=chat] :is(.app-wa,.app-kt){padding-bottom:265px}
+[data-view=chat] :is(.app-wa,.app-kt) .gest{display:none}
+.stage:is([data-view=search],[data-view=chat]) .ctl-tag{top:352px}
+[data-view=chat] .draft::after,.search-query>span::after,[data-preview=type] .lp-search::after{content:"";display:inline-block;height:15px;vertical-align:middle;border-right:2px solid #287eea}
+[data-view=food] .ctl-tag{top:672px}
+.fd-card .fd-photo{height:96px}
+.fd-card .fd-photo span{font-size:11px}
+.fd-list{padding-bottom:60px}
+.destination{display:flex;align-items:center;color:#626871;gap:10px;border-bottom:1px solid #e8e9ed;padding:15px 0;font-size:13px}
+.destination b,.destination svg{font-size:15px;color:#161b21}
+.checkout h3{font-size:20px;margin-top:14px}
+.basket-item{padding-bottom:15px;align-items:flex-start;font-size:14px}
+.basket-item span{margin-top:4px}
+.quantity{display:table;margin:-59px 0 26px 95px;font-size:13px;background:#f2f3f5;padding:6px 10px;border-radius:16px;font-weight:500}
+.basket-row{padding:12px 0}
+.handle{width:36px;height:4px;border-radius:8px;background:#d7d9dc;margin:0 auto 12px}
+.offer{align-items:center;gap:10px;padding:22px 14px}
+.offer::before{content:"";width:18px;height:18px;border:1px solid #ccc;border-radius:50%;font-size:12px;display:grid;place-items:center}
+.offer b{margin-right:auto}
+[data-view=chosen] .best::before{background:var(--accent);color:white;border-color:transparent}
+.coupon-note{color:#707782;font-size:13px;margin:14px 0 22px}
+@media(prefers-reduced-motion:no-preference){
+  .play .ime{animation:sheet-in .26s var(--ease)}
+  .play .launcher{animation:open-app .3s var(--ease)}
+  .play[data-view=booking] .booking{transform-origin:14% 70%;animation-name:launch-window}
+  .play[data-view=search] .search-chat{transform-origin:38% 70%;animation-name:launch-window}
+  .play[data-view=food] .app-food{transform-origin:62% 60%;animation-name:launch-window}
+  @keyframes launch-window{from{transform:scale(.2);opacity:.2;border-radius:72px}}
+}
+@media(max-width:400px){.example{font-size:10px;padding:2px 3px}.transport{gap:3px}.clock{font-size:10px}.call-name{padding-left:0}}
+
+/* Local tool simulator */
+.lens-phone{height:322px;position:relative;overflow:hidden}
+.lens-phone.changed .lp-settings{display:none}
+.lens:not([data-preview=tree]) .lp-id,.lens:not([data-preview=tree]) .lp-box::after{display:none}
+.lp-result .lp-search{margin-bottom:14px}
+.lp-result .lp-row{margin:4px 0}
+[data-preview=reply] .lp-result .lp-row:last-child{background:var(--green-bg);border-radius:14px}
+[data-preview=global] .lp-result .lp-title{font-size:38px}
+.tree pre{min-height:155px}
+#sample-result{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--green)}
+@keyframes flash{from{opacity:.85}to{opacity:0}}
+@keyframes launch{from{transform:translateY(80px) scale(.55);opacity:0}}
+@keyframes capture{0%{filter:brightness(3)}60%{transform:scale(.84);opacity:.65}}
+@keyframes scroll-list{from{transform:translateY(110px);opacity:0}}
+@keyframes set-field{from{visibility:hidden;width:0}to{visibility:visible;width:auto}}
+@keyframes tap-node{0%{transform:translate(70px,84px)}65%{transform:none}85%{transform:scale(.72)}100%{opacity:0}}
+@media (prefers-reduced-motion:no-preference){
+  .run .tree,.run .lp-settings,.run .lp-result{animation:panel-in .3s var(--ease) both}
+  .run[data-preview=shot] .lp-settings{animation:capture .75s var(--ease)}
+  .run[data-preview=shot] .lp-settings::after{content:"";position:absolute;inset:0;background:white;animation:flash .45s both}
+  .run[data-preview=open] .lp-result{animation:launch .45s var(--ease)}
+  .run[data-preview=click] .tree{animation-delay:.72s}
+  .run[data-preview=scroll] .lp-row{animation:scroll-list .64s var(--ease) both}
+  .run[data-preview=type] .lp-search span{animation:set-field 0s .5s backwards}
+  .run[data-preview=type] .lp-row{animation:panel-in .25s .7s both}
+  .run[data-preview=wait] .lp-row,.run[data-preview=wait] .tree{animation:panel-in .3s 1.2s both}
+  .run[data-preview=reply] .lp-row:last-child{animation:panel-in .3s .55s both}
+  .run[data-preview=click] .lp-settings{display:block!important;position:absolute;inset:16px 12px;background:#0E1013;z-index:1;animation:hide-dots 0s .72s forwards}
+  .run[data-preview=click] .lp-hit.lp-row::before{content:"";position:absolute;left:40%;top:50%;width:17px;height:17px;background:var(--blue);border:2px solid white;border-radius:50%;animation:tap-node .72s both}
+  .run[data-preview=click] .lp-result{animation-delay:.72s}
+}
+@media(max-width:760px){
+  .kit-wrap{margin-top:24px;display:flex;flex-wrap:wrap;gap:6px}
+  .kit h3{display:none}
+  .kit,.kit>div,.kit-chips{display:contents}
+  .kit-wrap .tool{font-size:11px;height:34px;padding:0 7px}
+  .kit-read{width:100%;flex-direction:column;align-items:flex-start;gap:2px;min-height:86px;margin:6px 0 0;font-size:14px}
+  .lens{margin-top:20px}
+  .tree pre{min-height:0}
 }
 
 /* ---------- OG card: index.html?og=1 rendered at 1280x640 ---------- */
@@ -762,8 +997,8 @@ html.og .stage-body{margin:0}
   <nav class="nav" aria-label="Primary">
     <a class="brand" href="#top"><img src="assets/droidpod-icon.png" alt="" width="30" height="30">DroidPod</a>
     <div class="nav-links">
-      <a href="#how" data-i18n="nav_how">How it works</a>
       <a href="#tools" data-i18n="nav_tools">Tools</a>
+      <a href="#how" data-i18n="nav_how">How it works</a>
       <a href="#security" data-i18n="nav_sec">Security</a>
       <a href="https://github.com/HyunSeob/droidpod" rel="noopener">GitHub</a>
       <div class="lang" role="group" aria-label="Language">
@@ -800,40 +1035,48 @@ html.og .stage-body{margin:0}
     </div>
 
     <div class="stage" id="stage" data-scene="reply" data-app="lock">
-      <div class="tabs" role="tablist" aria-label="What your agent can do" data-i18n-label="tabs_label">
-        <button class="tab" type="button" role="tab" id="tab-reply" data-scene="reply" aria-selected="true" aria-controls="demo"><span class="logo logo-muse"><svg aria-hidden="true"><use href="#i-muse"/></svg></span><span data-i18n="tab_reply">Alerts &amp; replies</span></button>
-        <button class="tab" type="button" role="tab" id="tab-apps" data-scene="apps" aria-selected="false" aria-controls="demo" tabindex="-1"><span class="logo logo-dots"><svg aria-hidden="true"><use href="#i-dots"/></svg></span><span data-i18n="tab_apps">Use real apps</span></button>
-        <button class="tab" type="button" role="tab" id="tab-order" data-scene="order" aria-selected="false" aria-controls="demo" tabindex="-1"><span class="logo logo-bot"><svg aria-hidden="true"><use href="#i-bot"/></svg></span><span data-i18n="tab_order">Order food</span></button>
+      <div class="scene-controls">
+        <div class="tabs" role="tablist" aria-label="What your agent can do" data-i18n-label="tabs_label">
+        <button class="tab" type="button" role="tab" id="tab-reply" data-scene="reply" aria-selected="true" aria-controls="demo"><span class="logo logo-muse"><svg aria-hidden="true"><use href="#i-muse"/></svg></span><span data-i18n="tab_reply">Reply to family</span></button>
+        <button class="tab" type="button" role="tab" id="tab-apps" data-scene="apps" aria-selected="false" aria-controls="demo" tabindex="-1"><span class="logo logo-dots"><svg aria-hidden="true"><use href="#i-dots"/></svg></span><span data-i18n="tab_apps">Share a booking</span></button>
+        <button class="tab" type="button" role="tab" id="tab-order" data-scene="order" aria-selected="false" aria-controls="demo" tabindex="-1"><span class="logo logo-bot"><svg aria-hidden="true"><use href="#i-bot"/></svg></span><span data-i18n="tab_order">Find a coupon</span></button>
       </div>
 
+      </div>
+      <div class="transport">
+        <button class="rotation" type="button" aria-label="Pause" aria-controls="demo"></button>
+        <button class="replay" type="button" aria-label="Replay scene" data-i18n-label="replay" aria-controls="demo">↻</button>
+        <span class="call-name"></span><small class="example"><span class="l-en">Demo</span><span class="l-ko">데모</span></small><span class="clock"></span>
+        <div class="track"><div class="meter"></div></div>
+      </div>
       <div class="stage-body" id="demo" role="tabpanel" aria-labelledby="tab-reply">
         <div class="agents">
 
           <!-- Muse -->
-          <div class="agent ui-muse" role="img" aria-label="Muse chat: Muse tells you Mina just messaged, you ask it to say you are running late, and it answers from the notification while the phone stays locked." data-i18n-label="aria_muse">
+          <div class="agent ui-muse" role="img" aria-label="Muse combines two notifications and replies while the phone stays locked." data-i18n-label="aria_muse">
             <div class="muse-panel">
               <div class="muse-head"><img class="muse-av" src="assets/brands/muse-avatar.webp" alt="" width="54" height="54"><div class="muse-pill">Muse</div></div>
-              <div class="muse-thread">
-                <div class="m-a" data-step style="--d:300" data-i18n="mu_alert">Mina just messaged you on WhatsApp: “Still on for lunch at noon?”</div>
-                <div class="m-u" data-step style="--d:1000" data-i18n="mu_user">Tell her I’m running 10 min late</div>
-                <div class="m-card" data-step style="--d:1700"><img src="assets/droidpod-icon.png" alt="" width="38" height="38"><div><b>DroidPod</b><span data-i18n="mu_card">Replied from the notification</span></div></div>
-                <div class="m-a" data-step style="--d:2200" data-i18n="mu_agent">Sent. I answered right from the notification, so your phone stayed locked.</div>
+              <div class="muse-thread"><small data-i18n="watch">Watching for new alerts…</small>
+                <div class="m-a" data-at="4.3" data-i18n="mu_alert">Family’s asking about dinner. Your delivery is due at 6:40. Suggest 7?</div>
+                <div class="m-u" data-at="8" data-i18n="mu_user">Yes, tell them 7 and that food’s on the way.</div>
+                <div class="m-card" data-at="12"><img src="assets/droidpod-icon.png" alt="" width="38" height="38"><div><b>DroidPod</b><span data-i18n="mu_card">Replied from the notification</span></div></div>
+                <div class="m-a" data-at="12.8" data-i18n="mu_agent">Sent to Family. Your phone stayed locked.</div>
               </div>
               <div class="muse-comp"><svg aria-hidden="true"><use href="#m-add"/></svg><span data-i18n="mu_ph">Message</span><svg class="mic" aria-hidden="true"><use href="#m-mic"/></svg><svg aria-hidden="true"><use href="#m-wave"/></svg></div>
             </div>
           </div>
 
           <!-- Dots -->
-          <div class="agent ui-dots" role="img" aria-label="A dot in ChatGPT: you ask it to message the family chat, and it opens the app on your phone and types the message." data-i18n-label="aria_dots">
+          <div class="agent ui-dots" role="img" aria-label="Dots finds a reservation and sends the time, address and map to the family chat." data-i18n-label="aria_dots">
             <div class="win-bar dots-bar"><span class="lights"><i></i><i></i><i></i></span><svg aria-hidden="true"><use href="#m-back"/></svg><svg class="off" aria-hidden="true"><use href="#m-fwd"/></svg><span class="sp"></span><svg aria-hidden="true"><use href="#m-edit"/></svg><svg aria-hidden="true"><use href="#m-more"/></svg></div>
             <div class="dots-main">
               <div class="dots-rail"><span class="on"><svg aria-hidden="true"><use href="#m-home"/></svg></span><span><svg aria-hidden="true"><use href="#m-folder"/></svg></span><span><svg aria-hidden="true"><use href="#m-history"/></svg></span><hr><span><svg aria-hidden="true"><use href="#m-apps"/></svg></span><span class="gpt"><svg aria-hidden="true"><use href="#i-openai"/></svg></span></div>
               <div class="dots-chat">
                 <div class="dots-who"><img src="assets/brands/dots-felipe.webp" alt="" width="50" height="50"><span>Felipe</span></div>
                 <div class="dots-thread">
-                  <div class="d-u" data-step style="--d:0" data-i18n="do_user">Tell the family chat dinner is booked for 7 at Hansik Table.</div>
-                  <div class="d-a" data-step style="--d:500" data-i18n="do_a1">On it. I opened KakaoTalk on your phone and found the Family chat.</div>
-                  <div class="d-a" data-step style="--d:1000" data-i18n="do_a2">Typing the message now. I’ll send it and confirm once it’s delivered.</div>
+                  <div class="d-u" data-at="0" data-i18n="do_user">Find yesterday’s booking for tonight. Send the time and address to Family.</div>
+                  <div class="d-a" data-at="5.8" data-i18n="do_a1">Hansik Table, 7 PM for four. I’ll include a map.</div>
+                  <div class="d-a" data-at="18.9" data-i18n="do_a2">Sent the time, address and map to Family on WhatsApp.</div>
                 </div>
                 <div class="dots-comp"><svg aria-hidden="true"><use href="#m-add"/></svg><span data-i18n="do_ph">Send a message</span><svg aria-hidden="true"><use href="#m-mic"/></svg><i class="go"><svg aria-hidden="true"><use href="#m-up"/></svg></i></div>
               </div>
@@ -841,84 +1084,135 @@ html.og .stage-body{margin:0}
           </div>
 
           <!-- Grok Bot -->
-          <div class="agent ui-grok" role="img" aria-label="Grok Bot: you ask it to reorder your usual pizza, it opens the delivery app on your phone, taps Reorder and asks before placing the order." data-i18n-label="aria_grok">
+          <div class="agent ui-grok" role="img" aria-label="Grok Bot compares coupons, checks the total with delivery and asks before ordering." data-i18n-label="aria_grok">
             <div class="grok-bar"><span class="lights"><i></i><i></i><i></i></span><span class="grok-pill"><span class="logo logo-bot"><svg aria-hidden="true"><use href="#i-bot"/></svg></span>Phone Bot</span><span class="grok-share"><span data-i18n="gr_share">Share</span></span></div>
             <div class="grok-time" data-i18n="gr_time">Thursday 11:54 AM</div>
             <div class="grok-thread">
-              <div class="g-u" data-step style="--d:0" data-i18n="gr_user">Reorder my usual pizza for lunch.</div>
-              <div class="g-a" data-step style="--d:600" data-i18n="gr_a1">Opening your delivery app. Your usual from Slice House is a large pepperoni with garlic dip.</div>
-              <div class="g-a" data-step style="--d:2100" data-i18n="gr_a2">It’s in your cart for $24.50, arriving in about 30 min. Should I place the order?</div>
+              <div class="g-u" data-at="0" data-i18n="gr_user">Reorder my usual pizza. Look for coupons and keep it under $25 with delivery.</div>
+              <div class="g-a" data-at="6.8" data-i18n="gr_a1">It’s $26.50 with delivery. I found two offers.</div>
+              <div class="g-a" data-at="15" data-i18n="gr_a2">The $5 coupon beats free delivery. Total $21.50, ETA 30 min. Place the order?</div>
             </div>
-            <div class="grok-comp"><i class="plus"><svg aria-hidden="true"><use href="#m-add"/></svg></i><span data-i18n="gr_draft">Yes, place it.</span><i class="go"><svg aria-hidden="true"><use href="#m-up"/></svg></i></div>
+            <div class="grok-comp"><i class="plus"><svg aria-hidden="true"><use href="#m-add"/></svg></i><span data-i18n="gr_draft">Message</span><i class="go"><svg aria-hidden="true"><use href="#m-up"/></svg></i></div>
           </div>
         </div>
 
+        <div class="signal" aria-hidden="true"><i></i></div>
         <!-- Android phone -->
         <div class="phone" role="img" aria-label="An Android phone running DroidPod, showing the app your agent is using." data-i18n-label="aria_phone">
           <div class="bezel"><div class="screen"><div class="screen-in">
-            <span class="cam"></span>
+            <div class="ime" aria-hidden="true"></div>
+            <span class="cam"></span><i class="cur" aria-hidden="true"><b class="cur-burst"></b><svg viewBox="0 0 20 20"><path class="ink" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="rim" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="body" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/></svg></i>
             <div class="ctl" aria-hidden="true"><div class="ctl-halo"><div class="ctl-run"><i></i></div></div><div class="ctl-run"><i></i></div><div class="ctl-edge"></div><span class="ctl-tag"><span><span class="t-apps">Dots</span><span class="t-order">Grok Bot</span> is controlling</span></span></div>
 
-            <!-- WhatsApp -->
+            <!-- Android launcher, booking and chat search -->
+            <div class="app story-app">
+              <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
+              <div class="launcher">
+                <div class="glance"><span data-i18n="today">Thursday, December 10</span><small>☀  <span class="l-en">41°F</span><span class="l-ko">5°C</span></small></div>
+                <svg class="pixel-clock" viewBox="0 0 176 176" aria-hidden="true">
+                  <polygon fill="#dce9ff" points="88.0,4.0 90.2,4.2 92.4,4.9 94.5,5.9 96.5,7.2 98.4,8.7 100.3,10.2 102.2,11.7 104.0,12.9 105.8,13.9 107.7,14.6 109.6,14.9 111.7,15.0 113.9,14.8 116.2,14.5 118.6,14.1 121.0,13.8 123.5,13.7 125.8,13.8 128.0,14.4 130.0,15.3 131.8,16.5 133.3,18.2 134.6,20.1 135.7,22.3 136.7,24.5 137.6,26.8 138.4,29.0 139.4,31.0 140.4,32.7 141.7,34.3 143.3,35.6 145.0,36.6 147.0,37.6 149.2,38.4 151.5,39.3 153.7,40.3 155.9,41.4 157.8,42.7 159.5,44.2 160.7,46.0 161.6,48.0 162.2,50.2 162.3,52.5 162.2,55.0 161.9,57.4 161.5,59.8 161.2,62.1 161.0,64.3 161.1,66.4 161.4,68.3 162.1,70.2 163.1,72.0 164.3,73.8 165.8,75.7 167.3,77.6 168.8,79.5 170.1,81.5 171.1,83.6 171.8,85.8 172.0,88.0 171.8,90.2 171.1,92.4 170.1,94.5 168.8,96.5 167.3,98.4 165.8,100.3 164.3,102.2 163.1,104.0 162.1,105.8 161.4,107.7 161.1,109.6 161.0,111.7 161.2,113.9 161.5,116.2 161.9,118.6 162.2,121.0 162.3,123.5 162.2,125.8 161.6,128.0 160.7,130.0 159.5,131.8 157.8,133.3 155.9,134.6 153.7,135.7 151.5,136.7 149.2,137.6 147.0,138.4 145.0,139.4 143.3,140.4 141.7,141.7 140.4,143.3 139.4,145.0 138.4,147.0 137.6,149.2 136.7,151.5 135.7,153.7 134.6,155.9 133.3,157.8 131.8,159.5 130.0,160.7 128.0,161.6 125.8,162.2 123.5,162.3 121.0,162.2 118.6,161.9 116.2,161.5 113.9,161.2 111.7,161.0 109.6,161.1 107.7,161.4 105.8,162.1 104.0,163.1 102.2,164.3 100.3,165.8 98.4,167.3 96.5,168.8 94.5,170.1 92.4,171.1 90.2,171.8 88.0,172.0 85.8,171.8 83.6,171.1 81.5,170.1 79.5,168.8 77.6,167.3 75.7,165.8 73.8,164.3 72.0,163.1 70.2,162.1 68.3,161.4 66.4,161.1 64.3,161.0 62.1,161.2 59.8,161.5 57.4,161.9 55.0,162.2 52.5,162.3 50.2,162.2 48.0,161.6 46.0,160.7 44.2,159.5 42.7,157.8 41.4,155.9 40.3,153.7 39.3,151.5 38.4,149.2 37.6,147.0 36.6,145.0 35.6,143.3 34.3,141.7 32.7,140.4 31.0,139.4 29.0,138.4 26.8,137.6 24.5,136.7 22.3,135.7 20.1,134.6 18.2,133.3 16.5,131.8 15.3,130.0 14.4,128.0 13.8,125.8 13.7,123.5 13.8,121.0 14.1,118.6 14.5,116.2 14.8,113.9 15.0,111.7 14.9,109.6 14.6,107.7 13.9,105.8 12.9,104.0 11.7,102.2 10.2,100.3 8.7,98.4 7.2,96.5 5.9,94.5 4.9,92.4 4.2,90.2 4.0,88.0 4.2,85.8 4.9,83.6 5.9,81.5 7.2,79.5 8.7,77.6 10.2,75.7 11.7,73.8 12.9,72.0 13.9,70.2 14.6,68.3 14.9,66.4 15.0,64.3 14.8,62.1 14.5,59.8 14.1,57.4 13.8,55.0 13.7,52.5 13.8,50.2 14.4,48.0 15.3,46.0 16.5,44.2 18.2,42.7 20.1,41.4 22.3,40.3 24.5,39.3 26.8,38.4 29.0,37.6 31.0,36.6 32.7,35.6 34.3,34.3 35.6,32.7 36.6,31.0 37.6,29.0 38.4,26.8 39.3,24.5 40.3,22.3 41.4,20.1 42.7,18.2 44.2,16.5 46.0,15.3 48.0,14.4 50.2,13.8 52.5,13.7 55.0,13.8 57.4,14.1 59.8,14.5 62.1,14.8 64.3,15.0 66.4,14.9 68.3,14.6 70.2,13.9 72.0,12.9 73.8,11.7 75.7,10.2 77.6,8.7 79.5,7.2 81.5,5.9 83.6,4.9 85.8,4.2"/>
+                  <path d="M88 88L85 45" stroke="#213855" stroke-width="15" stroke-linecap="round"/>
+                  <path d="M88 88L52 39" stroke="#6385b0" stroke-width="9" stroke-linecap="round"/>
+                  <circle cx="88" cy="88" r="5" fill="#213855"/><circle cx="143" cy="118" r="5" fill="#476993"/>
+                </svg>
+                <div class="launch-grid">
+                  <div><i><img alt="" width="52" height="52" src="assets/android/gmail.webp"></i>Gmail</div>
+                  <div><i><img alt="" width="52" height="52" src="assets/android/maps.webp"></i><span class="l-en">Maps</span><span class="l-ko">지도</span></div>
+                  <div><i><img alt="" width="52" height="52" src="assets/android/play.webp"></i>YouTube</div>
+                  <div><i><img alt="" width="52" height="52" src="assets/android/photo.webp"></i><span class="l-en">Photos</span><span class="l-ko">포토</span></div>
+                  <div data-tap="book"><i><img class="l-en" alt="" width="52" height="52" src="assets/android/table.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/catch.webp"></i><span data-i18n="book">OpenTable</span></div>
+                  <div data-tap="chat"><i><img class="l-en" alt="" width="52" height="52" src="assets/android/whatsapp.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/kakao.webp"></i><span data-i18n="messenger">WhatsApp</span></div>
+                  <div data-tap="food"><i><img class="l-en" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/eats.webp"></i><span data-i18n="delivery">Uber Eats</span></div>
+                  <div><i><img src="assets/droidpod-icon.png" alt="" width="52" height="52"></i>DroidPod</div>
+                </div>
+                <div class="dock"><img alt="" width="52" height="52" src="assets/android/dial.webp"><img alt="" width="52" height="52" src="assets/android/messages.webp"><img alt="" width="52" height="52" src="assets/android/chrome.webp"><img alt="" width="52" height="52" src="assets/android/camera.webp"></div>
+                <div class="google-bar"><img alt="" width="52" height="52" src="assets/android/google.webp"><svg aria-hidden="true"><use href="#m-mic"/></svg><svg aria-hidden="true"><use href="#m-camera"/></svg></div>
+              </div>
+              <div class="booking">
+                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="trips">My reservations</span><img class="l-en" alt="" width="52" height="52" src="assets/android/table.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/catch.webp"></div>
+                <div class="booking-tabs"><span data-i18n="upcoming">Upcoming · 1</span><span data-i18n="past">Past visits</span></div>
+                <div class="ticket" data-tap="ticket">
+                  <div class="venue-photo"><span><span class="l-en">Korean · Bukchon</span><span class="l-ko">한식 · 북촌</span></span></div>
+                  <b><span data-i18n="confirmed">Confirmed</span></b>
+                  <h3><span data-i18n="venue">Hansik Table</span></h3><span data-i18n="booking_date">Thu, Dec 10 · 7:00 PM</span><p><span data-i18n="people">Table for 4</span></p>
+                  <div class="details"><div class="map-card"><div class="map-road"><i></i></div><b><span data-i18n="venue">Hansik Table</span></b><span data-i18n="address">12, Bukchon-ro, Seoul</span><small>maps.google.com</small></div><p><span data-i18n="note">Please arrive by 7:10 PM.</span></p></div>
+                  <div class="more-book"><span data-i18n="details">View reservation</span> ›</div>
+                </div>
+                <div class="book-tip"><svg aria-hidden="true"><use href="#m-bell"/></svg><div><b><span class="l-en">Reservation reminder</span><span class="l-ko">예약 알림 받기</span></b><p><span class="l-en">We’ll remind you an hour before dinner.</span><span class="l-ko">방문 1시간 전에 알려드려요.</span></p></div><i></i></div>
+                <div class="tab-rail"><svg aria-hidden="true"><use href="#m-home"/></svg><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-event"/></svg><svg aria-hidden="true"><use href="#m-person"/></svg></div>
+              </div>
+              <div class="search-chat">
+                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="search">Search chats</span><img class="l-en" alt="" width="52" height="52" src="assets/android/whatsapp.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/kakao.webp"></div>
+                <div class="search-query"><svg aria-hidden="true"><use href="#m-search"/></svg><span><span data-at="11.1" data-i18n="family">Family</span></span><b data-at="11.1">×</b></div>
+                <div class="filters"><span class="l-en"><b>All</b> Unread Groups Photos</span><span class="l-ko"><b>전체</b> 친구 채팅방 메시지</span></div><p><span data-i18n="chats">Chats · 1</span></p>
+                <div class="found" data-tap="family"><i></i><div><b><span data-i18n="family">Family</span> · 4</b><p><span data-i18n="mom">Mom</span> · <span data-i18n="mom_q">Where should we meet?</span></p></div></div>
+              </div>
+              <div class="gest"></div>
+            </div>
             <div class="app app-wa">
               <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
-              <div class="wa-bar">
-                <svg aria-hidden="true"><use href="#m-back"/></svg>
-                <span class="wa-av"><svg class="v v-dm" aria-hidden="true"><use href="#m-person"/></svg><svg class="v v-group" aria-hidden="true"><use href="#m-group"/></svg></span>
-                <div class="wa-who"><b class="v v-dm">Mina</b><span class="v v-dm">online</span><b class="v v-group" lang="ko">가족</b><span class="v v-group" lang="ko">아빠, 엄마, 준, 나</span></div>
-                <svg aria-hidden="true"><use href="#m-video"/></svg><svg aria-hidden="true"><use href="#m-call"/></svg><svg aria-hidden="true"><use href="#m-more"/></svg>
-              </div>
+              <div class="wa-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><span class="wa-av"></span><div class="wa-who"><b>Family</b><span>Dad, Mom, Jun, You</span></div><svg aria-hidden="true"><use href="#m-video"/></svg><svg aria-hidden="true"><use href="#m-call"/></svg><svg aria-hidden="true"><use href="#m-more"/></svg></div>
               <div class="wa-chat">
-                <div class="wa-day v v-dm">Today</div>
-                <div class="wa-in v v-dm">Still on for lunch at noon?<span class="wa-t">11:52 AM</span></div>
-                <div class="wa-out v v-dm" data-step style="--d:1100">Running 10 min late, see you soon!<span class="wa-t">11:54 AM<svg aria-hidden="true"><use href="#m-doneall"/></svg></span></div>
-                <div class="wa-day v v-group" lang="ko">오늘</div>
-                <div class="wa-g v v-group" lang="ko"><span class="wa-av"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div class="wa-in"><span class="wa-n" style="color:#C2410C">아빠</span>오늘 저녁 몇 시야?<span class="wa-t">오후 6:02</span></div></div>
-                <div class="wa-g v v-group" lang="ko"><span class="wa-av"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div class="wa-in"><span class="wa-n" style="color:#7E22CE">엄마</span>식당 예약은 했어?<span class="wa-t">오후 6:03</span></div></div>
+                <div class="wa-day">Today</div>
+                <div class="wa-in"><b class="wa-n">Dad</b><span data-i18n="dad_q">What time is dinner tonight?</span><span class="wa-t">11:52 AM</span></div>
+                <div class="wa-in"><b class="wa-n">Mom</b><span data-i18n="mom_q">Where should we meet?</span><span class="wa-t">11:53 AM</span></div>
+                <div class="wa-out" data-at="18.6"><span data-i18n="family_message">Tonight at 7, Hansik Table · 4 people. 12, Bukchon-ro, Seoul.</span><div class="map-card"><div class="map-road"><i></i></div><b><span data-i18n="venue">Hansik Table</span></b><span data-i18n="address">12, Bukchon-ro, Seoul</span><small>maps.google.com</small></div><span class="wa-t">11:54 AM<svg aria-hidden="true"><use href="#m-doneall"/></svg></span></div>
               </div>
-              <div class="wa-input">
-                <div class="wa-field"><svg aria-hidden="true"><use href="#m-mood"/></svg><span class="v v-dm">Message</span><span class="v v-group draft" lang="ko" data-step style="--d:1100">7시에 한식당 예약했어요!</span><svg class="clip" aria-hidden="true"><use href="#m-attach"/></svg><svg class="v v-dm" aria-hidden="true"><use href="#m-camera"/></svg></div>
-                <span class="wa-btn"><svg class="v v-dm" aria-hidden="true"><use href="#m-mic"/></svg><svg class="v v-group" aria-hidden="true"><use href="#m-send"/></svg><i class="cur v v-group" aria-hidden="true"><b class="cur-burst"></b><svg viewBox="0 0 20 20"><path class="ink" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="rim" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="body" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/></svg></i></span>
-              </div>
+              <div class="wa-input"><div class="wa-field"><svg aria-hidden="true"><use href="#m-mood"/></svg><span class="draft"></span><svg aria-hidden="true"><use href="#m-attach"/></svg></div><span class="wa-btn"><svg aria-hidden="true"><use href="#m-send"/></svg></span></div>
               <div class="gest"></div>
             </div>
-
-            <!-- KakaoTalk -->
             <div class="app app-kt">
               <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
-              <div class="kt-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><b class="v v-dm" lang="ko">미나</b><b class="v v-group">Family<i>4</i></b><span class="sp"></span><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-menu"/></svg></div>
+              <div class="kt-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><b>가족<i>4</i></b><span class="sp"></span><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-menu"/></svg></div>
               <div class="kt-chat">
-                <div class="kt-day v v-dm" lang="ko"><svg aria-hidden="true"><use href="#m-event"/></svg>2026년 12월 10일 목요일</div>
-                <div class="kt-row v v-dm" lang="ko"><span class="kt-av"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div><div class="kt-name">미나</div><div class="kt-line"><div class="kt-in">오늘 12시 점심 맞지?</div><span class="kt-t">오전 11:52</span></div></div></div>
-                <div class="kt-me v v-dm" lang="ko" data-step style="--d:1100"><span class="kt-meta"><span class="kt-t">오전 11:54</span></span><div class="kt-out">응! 10분 정도 늦을 것 같아</div></div>
-                <div class="kt-day v v-group"><svg aria-hidden="true"><use href="#m-event"/></svg>Thursday, December 10, 2026</div>
-                <div class="kt-row v v-group"><span class="kt-av"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div><div class="kt-name">Dad</div><div class="kt-line"><div class="kt-in">What time is dinner tonight?</div><span class="kt-t">6:02 PM</span></div></div></div>
-                <div class="kt-row v v-group"><span class="kt-av b"><svg aria-hidden="true"><use href="#m-person"/></svg></span><div><div class="kt-name">Mom</div><div class="kt-line"><div class="kt-in">Did anyone book a table?</div><span class="kt-t">6:03 PM</span></div></div></div>
+                <div class="kt-day"><svg aria-hidden="true"><use href="#m-event"/></svg>2026년 12월 10일 목요일</div>
+                <div class="kt-row"><span class="kt-av"></span><div><div class="kt-name"><span data-i18n="dad">Dad</span></div><div class="kt-line"><div class="kt-in"><span data-i18n="dad_q">What time is dinner tonight?</span></div><span class="kt-t">오전 11:52</span></div></div></div>
+                <div class="kt-row"><span class="kt-av b"></span><div><div class="kt-name"><span data-i18n="mom">Mom</span></div><div class="kt-line"><div class="kt-in"><span data-i18n="mom_q">Where should we meet?</span></div><span class="kt-t">오전 11:53</span></div></div></div>
+                <div class="kt-me" data-at="18.6"><span class="kt-t">오전 11:54</span><div class="kt-out"><span data-i18n="family_message">Tonight at 7, Hansik Table · 4 people. 12, Bukchon-ro, Seoul.</span><div class="map-card"><div class="map-road"><i></i></div><b><span data-i18n="venue">Hansik Table</span></b><span data-i18n="address">12, Bukchon-ro, Seoul</span><small>maps.google.com</small></div></div></div>
               </div>
-              <div class="kt-input">
-                <svg aria-hidden="true"><use href="#m-add"/></svg>
-                <div class="kt-field"><span class="v v-dm ph" lang="ko">메시지 입력</span><span class="v v-group" data-step style="--d:1100">Dinner at 7, Hansik Table!</span><svg aria-hidden="true"><use href="#m-mood"/></svg></div>
-                <span class="kt-hash v v-dm">#</span>
-                <span class="kt-send v v-group"><svg aria-hidden="true"><use href="#m-up"/></svg><i class="cur v v-group" aria-hidden="true"><b class="cur-burst"></b><svg viewBox="0 0 20 20"><path class="ink" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="rim" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="body" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/></svg></i></span>
-              </div>
+              <div class="kt-input"><svg aria-hidden="true"><use href="#m-add"/></svg><div class="kt-field"><span class="draft"></span><svg aria-hidden="true"><use href="#m-mood"/></svg></div><span class="kt-send"><svg aria-hidden="true"><use href="#m-up"/></svg></span></div>
               <div class="gest"></div>
             </div>
-
-            <!-- Food delivery (generic) -->
+            <!-- Order history and checkout simulation -->
             <div class="app app-food">
               <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
-              <div class="fd-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><b data-i18n="fd_title">Your orders</b><span class="fd-cart"><svg aria-hidden="true"><use href="#m-cart"/></svg><i class="fd-badge" data-step style="--d:1950">1</i></span></div>
+              <div class="fd-bar"><img class="l-en" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/eats.webp"><b data-i18n="fd_title">Your orders</b><span class="fd-cart"><svg aria-hidden="true"><use href="#m-cart"/></svg><i class="fd-badge" data-at="4.3">1</i></span></div>
               <div class="fd-tabs"><span class="on" data-i18n="fd_tab1">Past orders</span><span data-i18n="fd_tab2">Favorites</span></div>
               <div class="fd-list">
                 <div class="fd-card">
-                  <div class="fd-top"><i class="fd-pic pizza"></i><div class="fd-name"><b data-i18n="fd_r1">Slice House</b><span data-i18n="fd_m1">Fri, Dec 5 · Delivered</span></div></div>
-                  <div class="fd-items" data-i18n="fd_i1">1× Large pepperoni pizza<br>1× Garlic dip</div>
-                  <div class="fd-row"><span class="fd-price" data-i18n="fd_p1">$24.50</span><span class="fd-btn"><span class="fd-re" data-i18n="fd_re">Reorder</span><span class="fd-in"><svg aria-hidden="true"><use href="#m-check"/></svg><span data-i18n="fd_in">In cart</span></span><i class="cur c-one" aria-hidden="true"><b class="cur-burst"></b><svg viewBox="0 0 20 20"><path class="ink" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="rim" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="body" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/></svg></i></span></div>
+                  <div class="fd-photo"><span data-i18n="fd_done">Delivered</span></div>
+                  <div class="fd-row"><span class="fd-name" data-i18n="fd_r1">Slice House</span><span class="fd-date" data-i18n="fd_m1">Dec 5 · 12:18 PM</span></div>
+                  <div class="fd-items" data-i18n="fd_i1">Large pepperoni pizza · Garlic dip</div>
+                  <div class="fd-row"><span class="fd-price" data-i18n="fd_p1">$24.50</span><span class="fd-btn" data-tap="pizza"><span class="fd-re" data-i18n="fd_re">Reorder</span><span class="fd-in"><svg aria-hidden="true"><use href="#m-check"/></svg><span data-i18n="fd_in">Added</span></span></span></div>
                 </div>
                 <div class="fd-card">
-                  <div class="fd-top"><i class="fd-pic bowl"></i><div class="fd-name"><b data-i18n="fd_r2">Pho Garden</b><span data-i18n="fd_m2">Mon, Dec 1 · Delivered</span></div></div>
-                  <div class="fd-items" data-i18n="fd_i2">1× Beef pho<br>2× Spring rolls</div>
-                  <div class="fd-row"><span class="fd-price" data-i18n="fd_p2">$19.80</span><span class="fd-btn off"><span data-i18n="fd_re">Reorder</span></span></div>
+                  <div class="fd-photo"><span data-i18n="fd_done">Delivered</span></div>
+                  <div class="fd-row"><span class="fd-name" data-i18n="fd_r2">Parkside Burgers</span><span class="fd-date" data-i18n="fd_m2">Dec 1 · 6:42 PM</span></div>
+                  <div class="fd-items" data-i18n="fd_i2">Cheeseburger · Fries</div>
+                  <div class="fd-row"><span class="fd-price" data-i18n="fd_p2">$19.80</span><span class="fd-btn"><span data-i18n="fd_re">Reorder</span></span></div>
+                </div>
+              </div>
+              <div class="tab-rail"><svg aria-hidden="true"><use href="#m-home"/></svg><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-history"/></svg><svg aria-hidden="true"><use href="#m-person"/></svg></div>
+              <div class="fd-total" data-at="4.3"><span><svg aria-hidden="true"><use href="#m-cart"/></svg><b data-i18n="fd_view">View cart</b></span><b data-i18n="fd_p1">$24.50</b></div>
+              <div class="checkout">
+                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="cart">Your cart</span><img class="l-en" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/eats.webp"></div>
+                <div class="destination"><svg aria-hidden="true"><use href="#m-home"/></svg><b><span class="l-en">Home</span><span class="l-ko">우리집</span></b><span class="l-en">Contactless delivery</span><span class="l-ko">문 앞에 놓아주세요</span> ›</div>
+                <h3><span data-i18n="fd_r1">Slice House</span></h3>
+                <div class="basket-item"><i></i><span data-i18n="fd_i1">Large pepperoni pizza · Garlic dip</span></div>
+                <div class="quantity">−　 1　 +</div>
+                <div class="basket-row"><span data-i18n="food_price">Items</span><span data-i18n="fd_p1">$24.50</span></div>
+                <div class="basket-row"><span data-i18n="delivery_fee">Delivery</span><span data-i18n="fee">$2.00</span></div>
+                <div class="basket-row offers" data-tap="offers"><span data-i18n="coupon">Promotions</span><b class="available"><span data-i18n="available">2 available ›</span></b><b class="applied"><span data-i18n="discount">−$5.00</span></b></div>
+                <div class="basket-row due"><span data-i18n="due">Total</span><div><s class="applied"><span data-i18n="subtotal">$26.50</span></s><strong class="final-price">$26.50</strong></div></div>
+                <div class="saving applied"><svg aria-hidden="true"><use href="#m-check"/></svg><span data-i18n="saved">Saved $5 · 30 min delivery</span></div>
+                <div class="review"><span data-i18n="review">Review order</span></div>
+                <div class="sheet">
+                  <div class="sheet-body"><div class="handle"></div>
+                    <h3><span data-i18n="choose">Choose a promotion</span></h3>
+                    <div class="offer"><b><span data-i18n="free">Free delivery</span></b><span data-i18n="free_amount">Save $2.00</span></div>
+                    <div class="offer best" data-tap="best"><b><span data-i18n="pizza_offer">Pizza special</span></b><span data-i18n="big_amount">Save $5.00</span></div>
+                    <p class="coupon-note"><span class="l-en">Only one promotion per order.</span><span class="l-ko">주문당 쿠폰 1장만 사용할 수 있어요.</span></p><div class="apply" data-tap="apply"><span data-i18n="apply">Apply coupon</span></div>
+                  </div>
                 </div>
               </div>
               <div class="gest"></div>
@@ -926,13 +1220,13 @@ html.og .stage-body{margin:0}
 
             <!-- Lock screen -->
             <div class="app app-lock">
-              <div class="sb"><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
-              <div class="lk-top"><div class="lk-date" data-i18n="lk_date">Thu, Dec 10</div><div class="lk-clock">11:54</div></div>
+              <div class="sb"><span><span class="l-en">Mobile</span><span class="l-ko">SKT</span></span><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
+              <div class="lk-top"><div class="lk-date" data-i18n="lk_date">Thu, Dec 10</div><div class="lk-clock">18:12</div></div>
               <div class="lk-list">
-                <div class="nt" data-step style="--d:0"><span class="nt-av"><i><svg aria-hidden="true"><use href="#m-person"/></svg></i><span class="logo logo-wa l-en"><svg aria-hidden="true"><use href="#i-wa"/></svg></span><span class="logo logo-kt l-ko"><svg aria-hidden="true"><use href="#i-kt"/></svg></span></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n1">Mina</b><span data-i18n="lk_m1">WhatsApp · now</span></div><div class="nt-text" data-i18n="lk_t1">Still on for lunch at noon?</div><div class="nt-text nt-you" data-step style="--d:1700"><b data-i18n="lk_you">You</b><span data-i18n="lk_r1">Running 10 min late, see you soon!</span></div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
-                <div class="nt"><span class="nt-av"><i><svg aria-hidden="true"><use href="#m-person"/></svg></i><span class="logo logo-kt"><svg aria-hidden="true"><use href="#i-kt"/></svg></span></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n2">Jun</b><span data-i18n="lk_m2">KakaoTalk · 2m</span></div><div class="nt-text" data-i18n="lk_t2">Your package came. I left it at your door.</div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
+                <div class="nt" data-at="0"><span class="nt-av"><i></i><span class="logo logo-wa l-en"><svg aria-hidden="true"><use href="#i-wa"/></svg></span><span class="logo logo-kt l-ko"><svg aria-hidden="true"><use href="#i-kt"/></svg></span></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n1">Family</b><span data-i18n="lk_m1">WhatsApp · now</span></div><div class="nt-text" data-i18n="lk_t1">Dad: What time are we eating?</div><div class="nt-text nt-you" data-at="12"><b data-i18n="lk_you">You</b><span data-i18n="lk_r1">Food’s on the way. Let’s eat at 7!</span></div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
+                <div class="nt" data-at="2"><span class="delivery-icon"><img class="l-en" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/eats.webp"></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n2">Slice House</b><span data-i18n="lk_m2">Uber Eats · now</span></div><div class="nt-text" data-i18n="lk_t2">On the way · Arriving at 6:40 PM</div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
               </div>
-              <div class="lk-foot"><svg aria-hidden="true"><use href="#m-lock"/></svg></div>
+              <div class="lk-foot"><i><svg aria-hidden="true"><use href="#m-home"/></svg></i><div><svg aria-hidden="true"><use href="#m-lock"/></svg><span class="l-en">Swipe up to unlock</span><span class="l-ko">밀어서 잠금 해제</span></div><i><svg aria-hidden="true"><use href="#m-camera"/></svg></i></div>
               <div class="gest"></div>
             </div>
           </div></div></div>
@@ -942,26 +1236,84 @@ html.og .stage-body{margin:0}
   </div>
 </section>
 
-<section id="setup" class="band">
+<section id="tools" class="band">
   <div class="wrap">
     <div class="head">
-      <h2 data-i18n="su_h">Set it up once. Then leave it in a drawer.</h2>
-      <p data-i18n="su_p">It keeps running through reboots, updates and a dark screen.</p>
+      <h2 data-i18n="tl_h">13 tools made for agents</h2>
+      <p data-i18n="tl_p">Pick a tool to try it on a simulated Android phone. No device connected.</p>
     </div>
-    <div class="setup">
-      <figure>
-        <div class="shot"><img src="screenshots/droidpod-live.png" width="1080" height="1900" loading="lazy" alt="DroidPod Home screen: Live banner, 6-digit pairing code, MCP URL, Revoke All and the sensitive app switch" data-i18n-alt="su_1_alt"></div>
-        <figcaption><h3 data-i18n="su_1_t">Install one app</h3><p data-i18n="su_1_p">Complete five checks, including Tailscale sign-in.</p></figcaption>
-      </figure>
-      <figure>
-        <div class="shot"><img src="screenshots/oauth-consent.png" width="440" height="680" loading="lazy" alt="Browser consent page asking for the 6-digit pairing code shown in the DroidPod app" data-i18n-alt="su_2_alt"></div>
-        <figcaption><h3 data-i18n="su_2_t">Pair with six digits</h3><p data-i18n="su_2_p">Type the code on the phone. No account, no password.</p></figcaption>
-      </figure>
-      <figure>
-        <div class="shot"><img src="screenshots/droidpod-settings.png" width="1080" height="2190" loading="lazy" alt="DroidPod Settings screen: Public Funnel or Tailnet Only switch, hostname and notification webhook" data-i18n-alt="su_3_alt"></div>
-        <figcaption><h3 data-i18n="su_3_t">Stay in charge</h3><p data-i18n="su_3_p">Pause, revoke or go private. One tap each.</p></figcaption>
-      </figure>
+
+    <div class="kit-wrap">
+    <div class="kit">
+      <div>
+        <h3><svg aria-hidden="true"><use href="#m-phone"/></svg><span data-i18n="kt_1">Screen</span><span class="n">4</span></h3>
+        <div class="kit-chips">
+          <button type="button" class="tool" data-tool="tree" aria-pressed="true">phone_get_tree</button>
+          <button type="button" class="tool" data-tool="shot" aria-pressed="false">phone_screenshot</button>
+          <button type="button" class="tool" data-tool="wait" aria-pressed="false">phone_wait</button>
+          <button type="button" class="tool" data-tool="status" aria-pressed="false">phone_status</button>
+        </div>
+      </div>
+      <div>
+        <h3><svg aria-hidden="true"><use href="#m-keyboard"/></svg><span data-i18n="kt_2">Input</span><span class="n">4</span></h3>
+        <div class="kit-chips">
+          <button type="button" class="tool" data-tool="click" aria-pressed="false">phone_click</button>
+          <button type="button" class="tool" data-tool="type" aria-pressed="false">phone_type</button>
+          <button type="button" class="tool" data-tool="scroll" aria-pressed="false">phone_scroll</button>
+          <button type="button" class="tool" data-tool="global" aria-pressed="false">phone_global_action</button>
+        </div>
+      </div>
+      <div>
+        <h3><svg aria-hidden="true"><use href="#m-apps"/></svg><span data-i18n="kt_3">Apps</span><span class="n">3</span></h3>
+        <div class="kit-chips">
+          <button type="button" class="tool" data-tool="open" aria-pressed="false">phone_open_app</button>
+          <button type="button" class="tool" data-tool="url" aria-pressed="false">phone_open_url</button>
+          <button type="button" class="tool" data-tool="apps" aria-pressed="false">phone_list_apps</button>
+        </div>
+      </div>
+      <div>
+        <h3><svg aria-hidden="true"><use href="#m-bell"/></svg><span data-i18n="kt_4">Notifications</span><span class="n">2</span></h3>
+        <div class="kit-chips">
+          <button type="button" class="tool" data-tool="notif" aria-pressed="false">phone_notifications</button>
+          <button type="button" class="tool" data-tool="reply" aria-pressed="false">phone_reply_notification</button>
+        </div>
+      </div>
     </div>
+    <p class="kit-read" aria-live="polite"><code id="tool-name">phone_get_tree</code><span id="tool-desc">The current screen as a compact text tree</span></p>
+    </div>
+    <div class="lens" data-preview="tree">
+      <div class="lens-phone" lang="en" role="img" aria-label="The Android Settings screen, with the search bar, the list and the Network row outlined and numbered 7001, 7002 and 7004." data-i18n-label="lens_alt">
+        <div class="lp-settings">
+        <div class="lp-title">Settings</div>
+        <div class="lp-box lp-hit lp-search"><svg aria-hidden="true"><use href="#m-search"/></svg>Search settings<span class="lp-id">7001</span></div>
+        <div class="lp-box lp-list">
+          <span class="lp-id">7002</span>
+          <div class="lp-box lp-hit lp-row"><i><svg aria-hidden="true"><use href="#m-wifi"/></svg></i><div><b>Network &amp; internet</b><span>Mobile, Wi-Fi, hotspot</span></div><span class="lp-id">7004</span></div>
+          <div class="lp-row"><i><svg aria-hidden="true"><use href="#m-link"/></svg></i><div><b>Connected devices</b><span>Bluetooth, pairing</span></div></div>
+          <div class="lp-row"><i><svg aria-hidden="true"><use href="#m-apps"/></svg></i><div><b>Apps</b><span>Recent apps, default apps</span></div></div>
+        </div>
+        </div>
+        <div class="lp-result"></div>
+      </div>
+      <div class="lens-out">
+        <div class="tree">
+          <div class="tree-bar"><span id="sample-name">phone_get_tree</span><span data-i18n="sample">Example</span></div>
+          <pre id="sample-result" hidden></pre>
+<pre tabindex="0"><span class="k">screen:</span> package=com.android.settings screen_on=true is_locked=false
+<span class="c">windows: system com.android.systemui | app com.android.settings active</span>
+<span class="id">[7001]</span> LinearLayout <span class="s">"Search settings"</span> #search_action_bar click
+<span class="id">[7002]</span> ScrollView #main_content_scrollable_container scroll
+<span class="id">[7004]</span> LinearLayout <span class="s">"Network &amp; internet | Mobile, Wi-Fi, hotspot"</span> click</pre>
+        </div>
+        <ul class="outcomes">
+          <li><code class="o-sent">sent</code><span data-i18n="oc_1">Delivered once</span></li>
+          <li><code class="o-not">not_sent</code><span data-i18n="oc_2">Nothing reached the phone</span></li>
+          <li><code class="o-unk">unknown</code><span data-i18n="oc_3">Check before retrying</span></li>
+        </ul>
+      </div>
+    </div>
+
+
   </div>
 </section>
 
@@ -1048,84 +1400,7 @@ html.og .stage-body{margin:0}
   </div>
 </section>
 
-<section id="tools" class="band">
-  <div class="wrap">
-    <div class="head">
-      <h2 data-i18n="tl_h">13 tools made for agents</h2>
-      <p data-i18n="tl_p">Screens come back as compact text, and every action reports whether it landed.</p>
-    </div>
-
-    <div class="lens">
-      <div class="lens-phone" lang="en" role="img" aria-label="The Android Settings screen, with the search bar, the list and the Network row outlined and numbered 7001, 7002 and 7004." data-i18n-label="lens_alt">
-        <div class="lp-title">Settings</div>
-        <div class="lp-box lp-hit lp-search"><svg aria-hidden="true"><use href="#m-search"/></svg>Search settings<span class="lp-id">7001</span></div>
-        <div class="lp-box lp-list">
-          <span class="lp-id">7002</span>
-          <div class="lp-box lp-hit lp-row"><i><svg aria-hidden="true"><use href="#m-wifi"/></svg></i><div><b>Network &amp; internet</b><span>Mobile, Wi-Fi, hotspot</span></div><span class="lp-id">7004</span></div>
-          <div class="lp-row"><i><svg aria-hidden="true"><use href="#m-link"/></svg></i><div><b>Connected devices</b><span>Bluetooth, pairing</span></div></div>
-          <div class="lp-row"><i><svg aria-hidden="true"><use href="#m-apps"/></svg></i><div><b>Apps</b><span>Recent apps, default apps</span></div></div>
-        </div>
-      </div>
-      <div class="lens-via"><code>phone_get_tree</code><svg aria-hidden="true"><use href="#m-fwd"/></svg></div>
-      <div class="lens-out">
-        <div class="tree">
-          <div class="tree-bar"><span>phone_get_tree</span><span>nodes=12</span></div>
-<pre tabindex="0"><span class="k">screen:</span> package=com.android.settings screen_on=true is_locked=false
-<span class="c">windows: system com.android.systemui | app com.android.settings active</span>
-<span class="id">[7001]</span> LinearLayout <span class="s">"Search settings"</span> #search_action_bar click
-<span class="id">[7002]</span> ScrollView #main_content_scrollable_container scroll
-<span class="id">[7004]</span> LinearLayout <span class="s">"Network &amp; internet | Mobile, Wi-Fi, hotspot"</span> click</pre>
-        </div>
-        <ul class="outcomes">
-          <li><code class="o-sent">sent</code><span data-i18n="oc_1">Delivered once</span></li>
-          <li><code class="o-not">not_sent</code><span data-i18n="oc_2">Nothing reached the phone</span></li>
-          <li><code class="o-unk">unknown</code><span data-i18n="oc_3">Check before retrying</span></li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="kit-wrap">
-    <div class="kit">
-      <div>
-        <h3><svg aria-hidden="true"><use href="#m-phone"/></svg><span data-i18n="kt_1">Screen</span><span class="n">4</span></h3>
-        <div class="kit-chips">
-          <button type="button" class="tool" data-tool="tree" aria-pressed="true">phone_get_tree</button>
-          <button type="button" class="tool" data-tool="shot" aria-pressed="false">phone_screenshot</button>
-          <button type="button" class="tool" data-tool="wait" aria-pressed="false">phone_wait</button>
-          <button type="button" class="tool" data-tool="status" aria-pressed="false">phone_status</button>
-        </div>
-      </div>
-      <div>
-        <h3><svg aria-hidden="true"><use href="#m-keyboard"/></svg><span data-i18n="kt_2">Input</span><span class="n">4</span></h3>
-        <div class="kit-chips">
-          <button type="button" class="tool" data-tool="click" aria-pressed="false">phone_click</button>
-          <button type="button" class="tool" data-tool="type" aria-pressed="false">phone_type</button>
-          <button type="button" class="tool" data-tool="scroll" aria-pressed="false">phone_scroll</button>
-          <button type="button" class="tool" data-tool="global" aria-pressed="false">phone_global_action</button>
-        </div>
-      </div>
-      <div>
-        <h3><svg aria-hidden="true"><use href="#m-apps"/></svg><span data-i18n="kt_3">Apps</span><span class="n">3</span></h3>
-        <div class="kit-chips">
-          <button type="button" class="tool" data-tool="open" aria-pressed="false">phone_open_app</button>
-          <button type="button" class="tool" data-tool="url" aria-pressed="false">phone_open_url</button>
-          <button type="button" class="tool" data-tool="apps" aria-pressed="false">phone_list_apps</button>
-        </div>
-      </div>
-      <div>
-        <h3><svg aria-hidden="true"><use href="#m-bell"/></svg><span data-i18n="kt_4">Notifications</span><span class="n">2</span></h3>
-        <div class="kit-chips">
-          <button type="button" class="tool" data-tool="notif" aria-pressed="false">phone_notifications</button>
-          <button type="button" class="tool" data-tool="reply" aria-pressed="false">phone_reply_notification</button>
-        </div>
-      </div>
-    </div>
-    <p class="kit-read" aria-live="polite"><code id="tool-name">phone_get_tree</code><span id="tool-desc">The current screen as a compact text tree</span></p>
-    </div>
-  </div>
-</section>
-
-<section id="security">
+<section id="security" class="band">
   <div class="wrap">
     <div class="head">
       <h2 data-i18n="sc_h">Locked down by default</h2>
@@ -1178,6 +1453,29 @@ html.og .stage-body{margin:0}
         <h3 data-i18n="sc_4_t">Pause and Revoke All</h3>
         <p data-i18n="sc_4_p">Pause survives reboots. Revoke All deletes every token at once.</p>
       </article>
+    </div>
+  </div>
+</section>
+
+<section id="setup">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i18n="su_h">Set it up once. Then leave it in a drawer.</h2>
+      <p data-i18n="su_p">It keeps running through reboots, updates and a dark screen.</p>
+    </div>
+    <div class="setup">
+      <figure>
+        <div class="shot"><img src="screenshots/droidpod-live.png" width="1080" height="1900" loading="lazy" alt="DroidPod Home screen: Live banner, 6-digit pairing code, MCP URL, Revoke All and the sensitive app switch" data-i18n-alt="su_1_alt"></div>
+        <figcaption><h3 data-i18n="su_1_t">Install one app</h3><p data-i18n="su_1_p">Complete five checks, including Tailscale sign-in.</p></figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><img src="screenshots/oauth-consent.png" width="440" height="680" loading="lazy" alt="Browser consent page asking for the 6-digit pairing code shown in the DroidPod app" data-i18n-alt="su_2_alt"></div>
+        <figcaption><h3 data-i18n="su_2_t">Pair with six digits</h3><p data-i18n="su_2_p">Type the code on the phone. No account, no password.</p></figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><img src="screenshots/droidpod-settings.png" width="1080" height="2190" loading="lazy" alt="DroidPod Settings screen: Public Funnel or Tailnet Only switch, hostname and notification webhook" data-i18n-alt="su_3_alt"></div>
+        <figcaption><h3 data-i18n="su_3_t">Stay in charge</h3><p data-i18n="su_3_p">Pause, revoke or go private. One tap each.</p></figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -1236,6 +1534,76 @@ html.og .stage-body{margin:0}
 (function(){
   "use strict";
   var KO={
+    aria_muse:"Muse가 두 알림을 종합해 폰을 잠근 채 가족방에 답장합니다.",
+    aria_dots:"Dots가 예약 앱에서 시간과 주소를 찾아 가족방에 지도와 함께 보냅니다.",
+    aria_grok:"Grok Bot이 쿠폰을 비교하고 배달비를 포함한 금액을 확인한 뒤 주문 승인을 기다립니다.",
+    tab_reply:"가족방 답장",
+    tab_apps:"예약 공유",
+    tab_order:"쿠폰 찾기",
+    mu_alert:"가족방에서 저녁 시간을 물어봤어요. 음식은 6시 40분에 도착한대요. 7시 어때요?",
+    mu_user:"응, 7시에 먹자고 해줘. 음식도 오고 있다고.",
+    mu_card:"알림에서 바로 답장함",
+    mu_agent:"가족방에 보냈어요. 폰은 계속 잠겨 있어요.",
+    do_user:"어제 예약한 식당 찾아서 시간과 주소를 가족방에 보내줘.",
+    do_a1:"한식당에 오늘 저녁 7시, 4명으로 예약돼 있어요. 지도도 첨부할게요.",
+    do_a2:"카톡 가족방에 예약 시간과 주소, 지도 링크를 보냈어요.",
+    gr_user:"늘 먹던 피자 다시 주문해줘. 쿠폰 써서 배달비까지 3만 원 안으로 맞춰줘.",
+    gr_a1:"배달비를 더하면 34,500원이에요. 쓸 수 있는 쿠폰이 두 장 있어요.",
+    gr_a2:"무료배달보다 5천 원 할인이 더 커요. 총 29,500원, 배달은 30분 걸려요. 주문할까요?",
+    gr_draft:"메시지 입력",
+    lk_n1:"가족",
+    lk_t1:"아빠: 오늘 저녁 몇 시에 먹어?",
+    lk_r1:"음식 오고 있어요. 7시에 먹어요!",
+    lk_n2:"슬라이스 하우스",
+    lk_m2:"쿠팡이츠 · 지금",
+    lk_t2:"배달 중 · 오후 6시 40분 도착 예정",
+    lk_m1:"카카오톡 · 지금",
+    watch:"새 알림을 확인하고 있어요…",
+    replay:"처음부터 다시 보기",
+    family:"가족",
+    family_message:"오늘 저녁 7시 한식당, 4명 예약했어요. 서울 종로구 북촌로 12예요.",
+    address:"서울 종로구 북촌로 12",
+    venue:"한식당",
+    booking_date:"12월 10일 목요일 · 오후 7:00",
+    people:"4명 · 테이블석",
+    dad_q:"오늘 저녁 몇 시야?",
+    mom_q:"어디로 가면 돼?",
+    dad:"아빠",
+    mom:"엄마",
+    today:"12월 10일 목요일",
+    book:"캐치테이블",
+    messenger:"카카오톡",
+    delivery:"쿠팡이츠",
+    camera:"카메라",
+    trips:"나의 예약",
+    upcoming:"방문 예정 1",
+    past:"지난 예약",
+    confirmed:"예약 확정",
+    note:"오후 7시 10분까지 입장해 주세요.",
+    details:"예약 상세 보기",
+    search:"채팅방 검색",
+    chats:"채팅방 1",
+    fd_p1:"32,500원",
+    fee:"2,000원",
+    discount:"−5,000원",
+    subtotal:"34,500원",
+    cart:"장바구니",
+    fd_r1:"슬라이스 하우스",
+    fd_i1:"페퍼로니 피자 (L) 1개 · 갈릭 디핑 소스 1개",
+    food_price:"주문 금액",
+    delivery_fee:"배달비",
+    coupon:"할인 쿠폰",
+    available:"사용 가능 2장 ›",
+    due:"결제 예정 금액",
+    saved:"5,000원 할인 · 30분 후 도착 예정",
+    review:"주문서 확인",
+    choose:"할인 쿠폰 선택",
+    free:"배달비 무료",
+    free_amount:"2,000원 할인",
+    pizza_offer:"피자 전용 쿠폰",
+    big_amount:"5,000원 할인",
+    apply:"쿠폰 적용하기",
+    sample:"실행 예시",pause:"일시정지",play:"재생",
     nav_how:"작동 방식",nav_tools:"도구",nav_sec:"보안",nav_dl:"다운로드",
     h1:"AI 에이전트에게<br>진짜 폰을 쥐여 주세요",
     lead:"서랍 속 안드로이드 폰을 Muse, Dots, Grok Bot에 바로 연결하세요. 카카오톡과 WhatsApp 답장, 앱 조작, 알림 전달을 에이전트가 직접 합니다.",
@@ -1243,24 +1611,13 @@ html.og .stage-body{margin:0}
     lead2:"APK 하나면 됩니다. PC도, 서버도, 루팅도 필요 없습니다.",
     cta_dl:"APK 다운로드",cta_gh:"GitHub에서 보기",cta_docs:"문서 읽기",
     fine:"무료 오픈소스 · Android 9 이상 (arm64)",works:"연결할 수 있는 에이전트",
-    tabs_label:"에이전트가 할 수 있는 일",tab_reply:"알림·답장",tab_apps:"앱 직접 조작",tab_order:"음식 주문",
-    aria_muse:"Muse 대화: 미나에게 메시지가 왔다고 알려 주고, 늦는다고 전해 달라고 하자 폰을 잠근 채 알림에서 바로 답장합니다.",
-    aria_dots:"ChatGPT의 dot: 가족 채팅방에 메시지를 부탁하자 폰에서 앱을 열고 메시지를 입력합니다.",
-    aria_grok:"Grok Bot: 늘 먹던 피자를 다시 주문해 달라고 하자 폰에서 배달 앱을 열어 재주문을 누르고, 주문 전에 확인을 받습니다.",
+    tabs_label:"에이전트가 할 수 있는 일",
     aria_phone:"DroidPod가 실행 중인 안드로이드 폰. 에이전트가 쓰고 있는 앱이 보입니다.",
-    mu_alert:"미나 님이 카카오톡으로 “오늘 12시 점심 맞지?”라고 보냈어요.",mu_user:"10분 늦는다고 전해줘",mu_card:"알림에서 바로 답장함",
-    mu_agent:"보냈어요. 알림에서 바로 답장해서 폰은 잠긴 그대로예요.",mu_ph:"메시지",
-    do_user:"가족 채팅방에 7시에 한식당 예약했다고 전해줘.",
-    do_a1:"네. 폰에서 WhatsApp을 열고 가족 채팅방을 찾았어요.",
-    do_a2:"지금 메시지를 입력하고 있어요. 전송되면 바로 알려 드릴게요.",do_ph:"메시지 보내기",
-    gr_share:"공유",gr_time:"목요일 오전 11:54",gr_user:"늘 먹던 피자로 점심 다시 주문해줘.",
-    gr_a1:"배달 앱을 열게요. 늘 드시던 건 슬라이스 하우스의 페퍼로니 라지와 갈릭 디핑이에요.",
-    gr_a2:"장바구니에 담았어요. 32,500원이고 30분쯤 걸려요. 주문할까요?",gr_draft:"응, 주문해줘.",
-    fd_title:"주문 내역",fd_tab1:"지난 주문",fd_tab2:"즐겨찾기",fd_r1:"슬라이스 하우스",fd_m1:"12월 5일 (금) · 배달 완료",
-    fd_i1:"페퍼로니 피자 라지 1<br>갈릭 디핑 소스 1",fd_p1:"32,500원",fd_re:"재주문",fd_in:"담기 완료",
-    fd_r2:"포 가든",fd_m2:"12월 1일 (월) · 배달 완료",fd_i2:"소고기 쌀국수 1<br>스프링롤 2",fd_p2:"25,800원",
-    lk_date:"12월 10일 목요일",lk_n1:"미나",lk_m1:"카카오톡 · 지금",lk_t1:"오늘 12시 점심 맞지?",lk_you:"나",lk_r1:"10분 정도 늦을 것 같아!",
-    lk_n2:"준",lk_m2:"카카오톡 · 2분",lk_t2:"택배 왔길래 문 앞에 뒀어.",
+    mu_ph:"메시지",do_ph:"메시지 보내기",gr_share:"공유",gr_time:"목요일 오전 11:54",
+    fd_title:"주문 내역",fd_tab1:"과거 주문",fd_tab2:"찜한 가게",fd_done:"배달완료",fd_view:"장바구니 보기",fd_r1:"슬라이스 하우스",fd_m1:"12. 5. 오후 12:18",
+    fd_i1:"페퍼로니 피자 (L) 1개 · 갈릭 디핑 소스 1개",fd_p1:"32,500원",fd_re:"다시 주문",fd_in:"담았어요",
+    fd_r2:"파크사이드 버거",fd_m2:"12. 1. 오후 6:42",fd_i2:"치즈버거 1개 · 감자튀김 1개",fd_p2:"13,800원",
+    lk_date:"12월 10일 목요일",lk_you:"나",
     su_h:"한 번만 설정하고 서랍에 넣어 두세요",
     su_p:"재부팅이나 업데이트 뒤에도, 화면이 꺼져 있어도 계속 동작합니다.",
     su_1_alt:"DroidPod 홈 화면: Live 배너, 6자리 페어링 코드, MCP URL, Revoke All, 민감 앱 보호 스위치",
@@ -1280,7 +1637,7 @@ html.og .stage-body{margin:0}
     md_b1:"내 테일넷 기기만 접속",md_b2:"공개 리스너 없음",md_b_for:"내 기기에서 도는 에이전트용",
     md_foot:"Settings의 스위치 하나로 바꿉니다. 주소도, 연결된 에이전트도 그대로입니다.",
     tl_h:"에이전트를 위해 만든 도구 13개",
-    tl_p:"화면은 간결한 텍스트로 돌아오고, 모든 동작은 전달 여부를 알려 줍니다.",
+    tl_p:"도구를 눌러 가상 안드로이드 폰에서 체험해 보세요. 실제 기기에는 연결되지 않습니다.",
     lens_alt:"안드로이드 설정 화면. 검색창과 목록, 네트워크 항목에 7001, 7002, 7004 번호가 붙어 있습니다.",
     oc_1:"정확히 한 번 전달",oc_2:"폰에 닿지 않음",oc_3:"확인한 뒤 재시도",
     kt_1:"화면",kt_2:"입력",kt_3:"앱",kt_4:"알림",
@@ -1305,7 +1662,7 @@ html.og .stage-body{margin:0}
     ft:"MIT License © 2026 HyunSeob. DroidPod는 Tailscale(BSD-3-Clause)을 내장합니다. Muse, Dots, Grok Bot, Claude, ChatGPT, WhatsApp, 카카오톡은 각 소유자의 상표이며 DroidPod는 이들과 제휴 관계가 없습니다. 화면은 설명을 위한 예시입니다.",
     ft_rel:"릴리스",ft_iss:"이슈"
   };
-  var EN={copied:"Copied",
+  var EN={sample:"Example",pause:"Pause",play:"Play",copied:"Copied",
     t_tree:"The current screen as a compact text tree",t_click:"Tap by node, text, resource id or coordinates",t_type:"Type any Unicode text and submit it",
     t_scroll:"Scroll, swipe, or keep going until a text appears",t_wait:"Wait for a text or an app instead of polling",t_open:"Launch an app by name",t_url:"Open a link in the app that handles it",t_apps:"Installed apps by name and package",t_global:"Back, Home, Recents, the notification shade, or wake",
     t_notif:"Live notifications, with the screen on or off",t_reply:"Answer a message without opening the app",t_shot:"A picture for the screens text cannot describe",t_status:"Screen, lock and service health in one call"
@@ -1314,63 +1671,252 @@ html.og .stage-body{margin:0}
     en:{title:"DroidPod: give your AI agent a real Android phone"},
     ko:{title:"DroidPod: AI 에이전트에게 진짜 안드로이드 폰을"}
   };
-  var APP={reply:{en:"lock",ko:"lock"},apps:{en:"kt-group",ko:"wa-group"},order:{en:"food",ko:"food"}};
   var ORDER=["reply","apps","order"];
   var doc=document.documentElement, stage=document.getElementById("stage"), demo=document.getElementById("demo");
   var tabs=[].slice.call(stage.querySelectorAll(".tab"));
   var params=new URLSearchParams(location.search);
-  var lang="en", scene="reply", playTimer;
-
+  var lang="en", scene="reply";
+  var motion=window.matchMedia("(prefers-reduced-motion: reduce)");
+  var automatic=!params.has("scene"), visible=false;
   [].forEach.call(document.querySelectorAll("[data-i18n]"),function(el){var k=el.getAttribute("data-i18n");if(!(k in EN))EN[k]=el.innerHTML;});
   [].forEach.call(document.querySelectorAll("[data-i18n-label]"),function(el){EN[el.getAttribute("data-i18n-label")]=el.getAttribute("aria-label");});
   [].forEach.call(document.querySelectorAll("[data-i18n-alt]"),function(el){EN[el.getAttribute("data-i18n-alt")]=el.getAttribute("alt");});
 
   function t(k){var d=lang==="ko"?KO:EN;return k in d?d[k]:EN[k];}
 
-  function renderScene(play){
-    stage.setAttribute("data-scene",scene);
-    stage.setAttribute("data-app",APP[scene][lang]);
-    demo.setAttribute("aria-labelledby","tab-"+scene);
-    tabs.forEach(function(b){var on=b.getAttribute("data-scene")===scene;b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;});
-    clearTimeout(playTimer);stage.classList.remove("play");
-    if(play){void stage.offsetWidth;stage.classList.add("play");playTimer=setTimeout(function(){stage.classList.remove("play");},3200);}
+  // One clock drives the chat, phone screens, touch feedback and progress.
+  // Each cue starts at a time in seconds, with a screen, caption and optional tap.
+  var stories={
+    reply:{duration:16,cues:[
+      [0,"lock","Family message","가족방 메시지"],
+      [2,"lock","Delivery update","배달 알림 도착"],
+      [4,"lock","Reading both alerts","알림 두 개 확인 중"],
+      [8,"lock","Waiting for your reply","답장 내용 확인 중"],
+      [10.6,"lock","Replying from the notification","알림에서 답장 중"],
+      [12.5,"lock","Sent · Phone still locked","답장 완료 · 잠금 유지"]
+    ]},
+    apps:{duration:22,cues:[
+      [0,"home","Opening the booking app","예약 앱 열기","book"],
+      [2.2,"booking","Finding tonight’s booking","오늘 저녁 예약 찾기","ticket"],
+      [5,"details","Reading the address and time","주소와 예약 시간 확인 중"],
+      [8.5,"home","Opening WhatsApp","카카오톡 열기","chat"],
+      [10.5,"search","Finding the family chat","가족 채팅방 검색 중","family"],
+      [13.3,"chat","Focusing the message field","메시지 입력창 선택",null,"focus"],
+      [14.2,"chat","Booking details entered","예약 정보 입력 완료"],
+      [17.3,"chat","Sending to Family","가족방에 전송 중","send"],
+      [18.6,"sent","Sent · Family","가족방에 전송 완료"]
+    ]},
+    order:{duration:20,cues:[
+      [0,"home","Opening the delivery app","배달 앱 열기","food"],
+      [2,"food","Finding your usual pizza","지난 주문 확인 중","pizza"],
+      [4.5,"cart","Checking the delivery fee","배달비 포함 금액 확인 중","offers"],
+      [7.5,"offers","Comparing two offers","쿠폰 두 장 비교 중","best"],
+      [11,"chosen","Applying the larger discount","할인액이 큰 쿠폰 적용 중","apply"],
+      [13,"total","Checking the total","최종 금액 확인 중"],
+      [15.5,"total","Waiting for your approval","주문 승인 대기 중"]
+    ]}
+  };
+  var rotation=stage.querySelector(".rotation"), replay=stage.querySelector(".replay");
+  var elapsed=0, cueIndex=-1, frame=0, lastTick=null, paused=false;
+  var caption=stage.querySelector(".call-name"), cursor=stage.querySelector(".cur");
+  var progress=stage.querySelector(".meter"), clock=stage.querySelector(".clock");
+  var changing=Array.from(stage.querySelectorAll("[data-at]")), drafts=stage.querySelectorAll(".draft");
+  function renderKeyboard(){
+    var keyboard=stage.querySelector(".ime");
+    var rows=lang==="ko"?["ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ","ㅁㄴㅇㄹㅎㅗㅓㅏㅣ","⇧ㅋㅌㅊㅍㅠㅜㅡ⌫"]:["qwertyuiop","asdfghjkl","⇧zxcvbnm⌫"];
+    keyboard.replaceChildren();
+    function row(keys){
+      var line=document.createElement("div");
+      keys.forEach(function(key){
+        var cap=document.createElement("span");
+        cap.textContent=key;
+        line.append(cap);
+      });
+      keyboard.append(line);
+    }
+    row(["▦","☺","GIF","▤","⚙","⋯"]);
+    rows.forEach(function(keys){row(Array.from(keys));});
+    row(["?123",",","◎",lang==="ko"?"한국어":"English",".","↵"]);
   }
+
+  function drawStory(){
+    var story=stories[scene], cues=story.cues, index=0;
+    while(index+1<cues.length && elapsed>=cues[index+1][0])index++;
+    var cue=cues[index], view=cue[1];
+    if(index!==cueIndex){
+      cueIndex=index;
+      stage.dataset.view=view;
+      // phone_type sets the entire field in one operation, before the separate send tap.
+      var draft=view==="chat" && cue[5]!=="focus"?t("family_message"):"";
+      drafts.forEach(function(el){if(el.textContent!==draft)el.textContent=draft;});
+      stage.dataset.app=(view==="chat"||view==="sent")?(lang==="ko"?"kt-group":"wa-group"):view;
+      caption.textContent=cue[lang==="ko"?3:2];
+      cursor.classList.remove("tap");
+      if(cue[4] && !motion.matches){
+        var target=stage.querySelector('[data-tap="'+cue[4]+'"]');
+        if(cue[4]==="send")target=stage.querySelector(lang==="ko"?".kt-send":".wa-btn");
+        target.append(cursor);
+        cursor.style.setProperty("--delay",(cues[index+1][0]-elapsed-1.1)+"s");
+        void cursor.offsetWidth;
+        cursor.classList.add("tap");
+      }
+      stage.querySelector(".signal").classList.toggle("back",index%2===0);
+    }
+    changing.forEach(function(el){
+      var show=elapsed>=Number(el.dataset.at);
+      if(el.hidden===show)el.hidden=!show;
+    });
+    if(view==="total"){
+      var ratio=Math.min(1,(elapsed-13)/.8);
+      var total=lang==="ko"?(34500-Math.round(50*ratio)*100).toLocaleString("en-US")+"원":"$"+(26.5-5*ratio).toFixed(2);
+      var price=stage.querySelector(".final-price");
+      if(price.textContent!==total)price.textContent=total;
+    }
+    progress.style.transform="scaleX("+elapsed/story.duration+")";
+    var time="0:"+String(Math.floor(elapsed)).padStart(2,"0")+" / 0:"+story.duration;
+    if(clock.textContent!==time)clock.textContent=time;
+  }
+  function tick(now){
+    if(lastTick!==null)elapsed+=Math.max(0,now-lastTick)/1000;
+    lastTick=now;
+    if(elapsed>=stories[scene].duration){
+      if(automatic){
+        scene=ORDER[(ORDER.indexOf(scene)+1)%ORDER.length];
+        renderScene();
+        return;
+      }
+      elapsed=stories[scene].duration;
+      paused=true;
+    }
+    drawStory();
+    if(paused)syncPlayback();
+    else frame=requestAnimationFrame(tick);
+  }
+  function syncPlayback(){
+    cancelAnimationFrame(frame);
+    lastTick=null;
+    var running=visible && !document.hidden && !paused && !motion.matches && !params.has("og");
+    stage.classList.toggle("away",!running);
+    stage.classList.toggle("playing",!paused);
+    rotation.setAttribute("aria-label",t(paused?"play":"pause"));
+    if(running)frame=requestAnimationFrame(tick);
+  }
+  function renderScene(position=0){
+    stage.dataset.scene=scene;
+    demo.setAttribute("aria-labelledby","tab-"+scene);
+    tabs.forEach(function(b){var on=b.dataset.scene===scene;b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;});
+    var still=motion.matches||params.has("og");
+    elapsed=still?stories[scene].duration:position;
+    cueIndex=-1;
+    stage.querySelector(".final-price").textContent=t("subtotal");
+    changing.forEach(function(el){el.hidden=true;});
+    void stage.offsetWidth;
+    stage.classList.toggle("play",!still);
+    drawStory();
+    syncPlayback();
+  }
+  function selectScene(next){
+    scene=next;
+    automatic=false;
+    paused=false;
+    renderScene();
+  }
+  rotation.addEventListener("click",function(){
+    if(elapsed>=stories[scene].duration){
+      automatic=true;paused=false;renderScene();
+    }else{
+      paused=!paused;
+      syncPlayback();
+    }
+  });
+  replay.addEventListener("click",function(){paused=false;renderScene();});
+  stage.querySelector(".tabs").addEventListener("focusin",function(){automatic=false;});
 
   function applyLang(next,persist){
     lang=next==="ko"?"ko":"en";
-    doc.lang=lang;document.title=META[lang].title;
+    doc.lang=lang;renderKeyboard();document.title=META[lang].title;
     document.getElementById("lang-en").setAttribute("aria-pressed",String(lang==="en"));
     document.getElementById("lang-ko").setAttribute("aria-pressed",String(lang==="ko"));
     [].forEach.call(document.querySelectorAll("[data-i18n]"),function(el){el.innerHTML=t(el.getAttribute("data-i18n"));});
     [].forEach.call(document.querySelectorAll("[data-i18n-label]"),function(el){el.setAttribute("aria-label",t(el.getAttribute("data-i18n-label")));});
     [].forEach.call(document.querySelectorAll("[data-i18n-alt]"),function(el){el.setAttribute("alt",t(el.getAttribute("data-i18n-alt")));});
-    renderScene(false);renderTool();renderPrompt();
+    renderScene(elapsed);renderTool();renderPrompt();
     if(persist){try{localStorage.setItem("droidpod_lang",lang);}catch(e){}}
   }
 
   document.getElementById("lang-en").addEventListener("click",function(){applyLang("en",true);});
   document.getElementById("lang-ko").addEventListener("click",function(){applyLang("ko",true);});
   tabs.forEach(function(b){
-    b.addEventListener("click",function(){scene=b.getAttribute("data-scene");renderScene(true);});
+    b.addEventListener("click",function(){selectScene(b.getAttribute("data-scene"));});
     b.addEventListener("keydown",function(e){
       var i=ORDER.indexOf(scene),n=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:-9;
-      if(n===-9)return;e.preventDefault();scene=ORDER[(n+ORDER.length)%ORDER.length];renderScene(true);
+      if(n===-9)return;e.preventDefault();selectScene(ORDER[(n+ORDER.length)%ORDER.length]);
       document.getElementById("tab-"+scene).focus();
     });
   });
 
-  var toolBtns=[].slice.call(document.querySelectorAll(".tool")), tool="tree", toolRead=document.querySelector(".kit-read");
+  var toolBtns=[].slice.call(document.querySelectorAll(".tool")), tool="tree";
+  var lens=document.querySelector(".lens"), phone=lens.querySelector(".lens-phone");
+  var sample=document.getElementById("sample-result"), result=phone.querySelector(".lp-result");
+  // Fixed, local examples. Read-only tools leave the underlying screen intact.
+  var message=["person","Mina","Still on for lunch at noon?"];
+  var examples={
+    shot:{text:"Settings → PNG · 1080 × 2340"},
+    status:{text:"Screen on · Unlocked\nAccessibility connected\nNotification access enabled"},
+    wait:{title:"Notifications",rows:[message],text:"Wait for “Mina”\nMatch found · 1.2 s"},
+    click:{title:"Network & internet",rows:[["wifi","Internet","Home Wi-Fi"],["cell","SIMs","Mobile data"],["link","Hotspot & tethering","Off"]],text:"Tap [7004] · Network & internet\nsent"},
+    type:{title:"Search settings",query:"Bluetooth",rows:[["link","Bluetooth","Connected devices"],["tune","Bluetooth preferences","Connection preferences"]],text:"Type “Bluetooth” in search\nsent"},
+    scroll:{title:"Settings",rows:[["bell","Notifications","App notifications"],["batt","Battery","84%"],["folder","Storage","36 GB used"],["shield","Security","Screen lock"]],text:"Scroll down [7002]\nsent"},
+    global:{title:"11:54",rows:[["event","Thursday","December 10"],["home","Home","Personal profile"],["search","Search","Apps and web"]],text:"Home → Android launcher\nsent"},
+    open:{title:"Calendar",rows:[["event","Thu, Dec 10","Today"],["person","Lunch with Mina","12:00 – 13:00"],["group","Team sync","15:30 – 16:00"]],text:"Open Calendar\nsent"},
+    url:{title:"Browser",query:"hyunseob.github.io",rows:[["phone","DroidPod","Give your AI a real phone."],["download","Download APK","Android 9+"]],text:"Open https://hyunseob.github.io/droidpod/\nsent"},
+    apps:{text:"Calendar   com.android.calendar\nSettings   com.android.settings\nDroidPod   me.hyunseob.droidpod"},
+    notif:{title:"Notifications",rows:[message,["event","Calendar","Lunch in 6 minutes"]],text:"Mina · Still on for lunch at noon?\nReply available\n\nCalendar · Lunch in 6 minutes"},
+    reply:{title:"Notifications",rows:[message,["send","You","Running 10 min late!"]],text:"Reply to Mina · Running 10 min late!\nsent"}
+  };
   function renderTool(animate){
-    toolBtns.forEach(function(b){
-      var on=b.getAttribute("data-tool")===tool;b.setAttribute("aria-pressed",String(on));
-      if(on)document.getElementById("tool-name").textContent=b.textContent;
-    });
+    var current=toolBtns.find(function(b){return b.dataset.tool===tool;});
+    toolBtns.forEach(function(b){b.setAttribute("aria-pressed",String(b===current));});
+    document.getElementById("tool-name").textContent=current.textContent;
+    document.getElementById("sample-name").textContent=current.textContent;
     document.getElementById("tool-desc").textContent=t("t_"+tool);
-    if(animate&&toolRead){toolRead.classList.remove("in");void toolRead.offsetWidth;toolRead.classList.add("in");}
+    var ex=examples[tool]||{};
+    sample.hidden=tool==="tree";
+    sample.nextElementSibling.hidden=!sample.hidden;
+    sample.textContent=ex.text||"";
+    lens.dataset.preview=tool;
+    phone.setAttribute("aria-label",tool==="tree"?t("lens_alt"):t("t_"+tool));
+    phone.classList.toggle("changed",!!ex.title);
+    result.replaceChildren();
+    if(ex.title){
+      var title=document.createElement("div");
+      title.className="lp-title";title.textContent=ex.title;result.append(title);
+      if(ex.query){
+        var field=document.createElement("div");
+        field.className="lp-search";
+        var query=document.createElement("span");query.textContent=ex.query;
+        field.append(query);result.append(field);
+      }
+      ex.rows.forEach(function(row){
+        var line=document.createElement("div");
+        line.className="lp-row";
+        line.innerHTML='<i><svg aria-hidden="true"><use href="#m-'+row[0]+'"/></svg></i><div><b></b><span></span></div>';
+        line.querySelector("b").textContent=row[1];
+        line.querySelector("span").textContent=row[2];
+        result.append(line);
+      });
+    }
+    lens.classList.remove("run");
+    if(animate){
+      void lens.offsetWidth;
+      lens.classList.add("run");
+    }
   }
   toolBtns.forEach(function(b){
-    function pick(){if(tool===b.getAttribute("data-tool"))return;tool=b.getAttribute("data-tool");renderTool(true);}
-    b.addEventListener("click",pick);b.addEventListener("mouseenter",pick);
+    b.addEventListener("click",function(){
+      tool=b.dataset.tool;
+      renderTool(true);
+    });
   });
 
   var prompt=document.getElementById("prompt"), PORDER=["install","cli","try"], pcur="install";
@@ -1414,10 +1960,14 @@ html.og .stage-body{margin:0}
   applyLang(q==="ko"||q==="en"?q:(saved==="ko"?"ko":"en"),false);
 
   if(!doc.classList.contains("og")){
-    // Play the hero choreography once on load when motion is allowed.
-    if(!window.matchMedia||!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-      requestAnimationFrame(function(){renderScene(true);});
-    }
+    if("IntersectionObserver" in window){
+      new IntersectionObserver(function(entries){
+        visible=entries[0].intersectionRatio>=.22;
+        syncPlayback();
+      },{threshold:.22}).observe(stage);
+    }else{visible=true;syncPlayback();}
+    document.addEventListener("visibilitychange",syncPlayback);
+    motion.addEventListener("change",function(){paused=false;renderScene();});
     // Subtle scroll-triggered lift without ever hiding content at opacity: 0.
     if("IntersectionObserver" in window){
       var io=new IntersectionObserver(function(entries){

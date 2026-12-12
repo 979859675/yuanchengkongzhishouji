@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 174">
+  <defs>
+    <pattern id="block" width="68" height="48" patternUnits="userSpaceOnUse" patternTransform="rotate(13)">
+      <rect width="68" height="48" fill="#fff"/>
+      <path fill="#e8e7e4" d="M2 2h29v19H2zM33 2h32v19H33zM2 24h63v21H2z"/>
+      <path fill="#dcdad7" d="M6 6h20v11H6zM37 5h11v14H37zM52 6h10v10H52zM6 28h22v14H6zM34 26h13v12H34zM49 29h12v12H49z"/>
+    </pattern>
+  </defs>
+  <rect width="320" height="174" fill="url(#block)"/>
+  <path fill="#b4dfbc" d="M0 0h100L83 49 42 63 0 48zM256 145l36-49 28 8v70h-60z"/>
+  <g stroke-linejoin="round" fill="none">
+    <path stroke="white" stroke-width="7" d="M0 49l54 17 38-11 12-55M56 180l6-51 47-27 31-75L128 0M241 0l-6 42 85 25M208 180l23-113 9-25M0 105l45-8 78 23 85-21 112 25"/>
+    <path stroke="#fff" stroke-width="15" d="M198-10L165 68l-21 114M-10 132l72-5 88 16 173-15"/>
+    <path stroke="#ffdc96" stroke-width="9" d="M198-10L165 68l-21 114M-10 132l72-5 88 16 173-15"/>
+    <path stroke="#fa954f" stroke-width="3" d="M0 147l151 13 170-16"/>
+  </g>
+  <g font-family="sans-serif" text-anchor="middle" font-size="10" fill="#566065" stroke="#fff" stroke-width="2.6" paint-order="stroke">
+    <text x="55" y="35" fill="#488351">Bukchon</text><text x="265" y="78">Gye-dong</text>
+    <text x="91" y="93">Jeongdok</text><text x="185" y="139">Anguk</text>
+    <text x="163" y="40" transform="rotate(-66 163 40)">Bukchon-ro</text>
+  </g>
+  <circle cx="147" cy="157" r="7" fill="#eb772e" stroke="white"/><circle cx="95" cy="72" r="4" fill="#8185d4" stroke="white"/>
+  <circle cx="220" cy="50" r="5" fill="#fb925a" stroke="white"/><circle cx="197" cy="102" r="4" fill="#5793c2" stroke="white"/>
+</svg>

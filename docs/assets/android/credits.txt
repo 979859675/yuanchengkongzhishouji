@@ -1,0 +1,25 @@
+Android demo assets
+
+The screens and map are illustrative simulations. The venue, order and chat data are examples.
+App icons identify the apps depicted. The respective publishers own their marks.
+Source: the publishers' Google Play listings, retrieved December 13, 2026.
+
+catch.webp  https://play.google.com/store/apps/details?id=co.kr.catchtable.android.catchtable_app
+table.webp  https://play.google.com/store/apps/details?id=com.opentable
+eats.webp  https://play.google.com/store/apps/details?id=com.coupang.mobile.eats
+uber.webp  https://play.google.com/store/apps/details?id=com.ubercab.eats
+kakao.webp  https://play.google.com/store/apps/details?id=com.kakao.talk
+whatsapp.webp  https://play.google.com/store/apps/details?id=com.whatsapp
+dial.webp  https://play.google.com/store/apps/details?id=com.google.android.dialer
+messages.webp  https://play.google.com/store/apps/details?id=com.google.android.apps.messaging
+chrome.webp  https://play.google.com/store/apps/details?id=com.android.chrome
+camera.webp  https://play.google.com/store/apps/details?id=com.google.android.GoogleCamera
+photo.webp  https://play.google.com/store/apps/details?id=com.google.android.apps.photos
+maps.webp  https://play.google.com/store/apps/details?id=com.google.android.apps.maps
+gmail.webp  https://play.google.com/store/apps/details?id=com.google.android.gm
+play.webp  https://play.google.com/store/apps/details?id=com.google.android.youtube
+google.webp  https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox
+
+Photography (Unsplash License, https://unsplash.com/license)
+wall.webp    Henrique Ferreira  https://unsplash.com/photos/QjOiTg459jI
+dinner.webp  Anbinh Pho         https://unsplash.com/photos/wfa4EHNM_1k
