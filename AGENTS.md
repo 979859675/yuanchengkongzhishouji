@@ -28,6 +28,7 @@
 
 ## Build Commands
 - Tests: `cd tsfunnel && go vet ./... && go test -race ./...`, then `./android-app/test.sh` (app code that needs no Android SDK, on a plain JVM, plus the Go ↔ Java local link check; needs a JDK only).
+- Screen and service tests: `./android-app/test-robolectric.sh` runs the code that needs the Android framework (the activity, the services) on a plain JVM under Robolectric, with no emulator or device. It needs what `build.sh` needs plus Maven, which only downloads the test libraries listed in `android-app/test-robolectric/pom.xml`; none of them goes into the APK.
 - Go binary: `cd tsfunnel && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags="-s -w" -o libtsfunnel.so .`
 - APK: `./android-app/build.sh` (finds the SDK via `ANDROID_HOME` / `ANDROID_SDK_ROOT` and the JDK via `JAVA_HOME`, with macOS and Linux defaults; signs with `KEYSTORE_PATH` / `KEYSTORE_PASS` / `KEY_ALIAS` / `KEY_PASS`, or a local debug key).
 - Versions live in three places that the release workflow checks against the tag: `versionName` / `versionCode` in `AndroidManifest.xml` and `serverVersion` in `tsfunnel/mcp.go`.

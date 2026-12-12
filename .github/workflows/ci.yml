@@ -45,6 +45,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # The Robolectric test libraries, which Maven downloads.
+          cache: maven
+          cache-dependency-path: android-app/test-robolectric/pom.xml
 
       # App code that needs no Android SDK, and the Go <-> Java local link.
       - name: Test app code on the JVM
@@ -56,6 +59,10 @@ jobs:
 
       - name: Build APK (debug-signed)
         run: ./android-app/build.sh
+
+      # The activity and the services, run on the JVM under Robolectric.
+      - name: Test app screens and services on the JVM
+        run: ./android-app/test-robolectric.sh
 
       - uses: actions/upload-artifact@v7
         with:
