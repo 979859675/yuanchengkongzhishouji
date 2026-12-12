@@ -41,8 +41,8 @@ for clients inside your tailnet. The phone can also [forward notifications to a 
   <img src="docs/screenshots/oauth-consent.png" width="240" alt="Browser OAuth consent page asking for the 6-digit pairing code">
 </p>
 
-> **Status: early (v0.5.0).** It works end to end, but it has been verified on a single device
-> (see [Tested on](#tested-on)). Expect rough edges on other phones.
+> **Early release (v0.6.0).** Device testing is limited to [one phone](#tested-on).
+> Expect rough edges on other devices.
 
 ## Why
 
@@ -86,7 +86,7 @@ A spare phone is strongly recommended; see [Security and privacy](#security-and-
 
 ### 1. Install the APK
 
-> **v0.5.0 predates security fixes on main.** [Build from source](#build-from-source) or wait for a newer release before connecting a phone.
+> **Upgrading from v0.5.0?** Install v0.6.0 or later for security fixes.
 
 Download `droidpod-<version>.apk` from [Releases](https://github.com/HyunSeob/droidpod/releases) (check it
 against `SHA256SUMS.txt`), or [build it yourself](#build-from-source), and install it. Android will ask you
@@ -197,7 +197,7 @@ the phone. Any other URL is sent over the open internet.
 ```http
 POST /hook HTTP/1.1
 Content-Type: application/json
-User-Agent: DroidPod/0.5.0
+User-Agent: DroidPod/0.6.0
 X-DroidPod-Event: notification
 X-DroidPod-Signature: sha256=3f6c…  (only when a signing secret is set)
 
