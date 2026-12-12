@@ -61,6 +61,32 @@ final class Bridge {
         }
     }
 
+    /** Whether the service takes itself to be running: what onCreate sets and onDestroy clears. */
+    Bridge running(boolean running) {
+        ReflectionHelpers.setField(service, "running", running);
+        return this;
+    }
+
+    /** Starts the loop that launches tsfunnel and reads what it prints, as onCreate does. */
+    Bridge startSupervisor() {
+        ReflectionHelpers.callInstanceMethod(service, "startTsFunnelSupervisor");
+        return this;
+    }
+
+    /** Android reports a change of the network, as the service's network callback hears it. */
+    Bridge networkChanged(String reason, boolean force) {
+        ReflectionHelpers.callInstanceMethod(service, "scheduleNetworkPush",
+                ClassParameter.from(String.class, reason), ClassParameter.from(boolean.class, force));
+        return this;
+    }
+
+    /** What the service does once a change of the network has settled. */
+    Bridge pushNetwork(String reason, boolean force) {
+        ReflectionHelpers.callInstanceMethod(service, "pushNetworkSnapshot",
+                ClassParameter.from(String.class, reason), ClassParameter.from(boolean.class, force));
+        return this;
+    }
+
     private static boolean mutating(String action) {
         java.util.Set<String> set = ReflectionHelpers.getStaticField(BridgeService.class, "MUTATING");
         return set.contains(action);
