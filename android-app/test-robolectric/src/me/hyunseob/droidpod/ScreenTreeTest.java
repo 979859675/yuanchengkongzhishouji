@@ -189,7 +189,7 @@ public class ScreenTreeTest {
     public void whatIsLeftOut() throws Exception {
         Transcript log = new Transcript();
         A11y a = new A11y();
-        BridgeService.getPairingCode(TestApp.app());
+        Prefs.getPairingCode(TestApp.app());
 
         log.title("nothing on screen");
         log.text(a.capture("{}"));
@@ -252,7 +252,7 @@ public class ScreenTreeTest {
 
         a.clear();
         String own = BridgeService.PACKAGE;
-        BridgeService.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "s3cr3t-s3cr3t", "");
+        Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "s3cr3t-s3cr3t", "");
         Node droidpod = view(own, "FrameLayout", 0, 0, 320, 470).add(
                 view(own, "TextView", 0, 0, 320, 40).text("Pairing code"),
                 view(own, "TextView", 0, 40, 320, 80).text("123 456").desc("Pairing code 123456"),

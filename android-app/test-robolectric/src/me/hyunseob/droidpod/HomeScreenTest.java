@@ -18,7 +18,7 @@ public class HomeScreenTest {
     public void installedAndSetUp() {
         TestApp.reset();
         TestApp.allow(true, true, true, true);
-        TestApp.prefs().edit().putBoolean(BridgeService.KEY_SETUP_COMPLETED, true).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
     }
 
     private static void live() {
@@ -66,7 +66,7 @@ public class HomeScreenTest {
         s.state("Tailscale is back", e -> e.tsOnline = true).show("live again");
 
         s.note("preference: network mode is Tailnet Only");
-        TestApp.prefs().edit().putString(BridgeService.KEY_NETWORK_MODE, BridgeService.MODE_TAILNET).commit();
+        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
         s.refresh().show("live in Tailnet Only");
 
         s.state("signed out", e -> {
@@ -89,7 +89,7 @@ public class HomeScreenTest {
         }).show("HTTPS setup required (Tailnet Only)");
         s.tap("Configure");
         s.note("preference: network mode is Public Funnel");
-        TestApp.prefs().edit().putString(BridgeService.KEY_NETWORK_MODE, BridgeService.MODE_FUNNEL).commit();
+        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_FUNNEL).commit();
         s.state("Funnel is off for the tailnet", e -> {
             e.setupError = "Funnel is not enabled for this tailnet.";
             e.funnelHelpUrl = "https://login.tailscale.com/f/funnel?node=n1234";

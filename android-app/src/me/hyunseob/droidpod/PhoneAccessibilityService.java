@@ -103,7 +103,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         instance = this;
         overlay = new AgentOverlay(this);
         // Loads the pairing code so it is redacted from the first tree on.
-        BridgeService.getPairingCode(this);
+        Prefs.getPairingCode(this);
         // The system rebinds this service after boot, app updates and process
         // death, which makes it the most dependable place to bring the bridge back.
         if (!BridgeState.get().serviceRunning) {
@@ -139,7 +139,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     public void overlayActionStart(String callerName, String action) {
         AgentOverlay ov = overlay;
-        if (ov != null && BridgeService.showOverlayEnabled(this)) {
+        if (ov != null && Prefs.showOverlayEnabled(this)) {
             ov.onActionStart(callerName, action);
         }
     }
@@ -173,14 +173,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
      */
     private void aimCursor(int x, int y) throws BridgeException {
         AgentOverlay ov = overlay;
-        if (ov == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov == null || !Prefs.showOverlayEnabled(this)) return;
         if (ov.glideTo(x, y) > 0) recheckAfterGlide();
     }
 
     /** aimCursor for a whole node: its centre, or wherever in it the cursor already rests. */
     private void aimCursorAt(AccessibilityNodeInfo node, boolean keepIfInside) throws BridgeException {
         AgentOverlay ov = overlay;
-        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov == null || node == null || !Prefs.showOverlayEnabled(this)) return;
         Rect r = visibleBounds(node);
         if (r == null) return;
         long waited = keepIfInside ? ov.glideInto(r) : ov.glideTo(r.centerX(), r.centerY());
@@ -188,7 +188,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private void recheckAfterGlide() throws BridgeException {
-        if (BridgeService.isPaused(this)) {
+        if (Prefs.isPaused(this)) {
             throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");
         }
         guardScreen(true);
@@ -206,26 +206,26 @@ public class PhoneAccessibilityService extends AccessibilityService {
     /** The cursor presses at a point for as long as the real contact lasts. */
     private void cursorPress(int x, int y, long holdMs) {
         AgentOverlay ov = overlay;
-        if (ov != null && BridgeService.showOverlayEnabled(this)) ov.press(x, y, holdMs);
+        if (ov != null && Prefs.showOverlayEnabled(this)) ov.press(x, y, holdMs);
     }
 
     /** A click or long click delivered as a node action: press at the node's centre. */
     private void cursorPressNode(AccessibilityNodeInfo node, boolean longClick) {
         AgentOverlay ov = overlay;
-        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov == null || node == null || !Prefs.showOverlayEnabled(this)) return;
         Rect r = visibleBounds(node);
         if (r != null) ov.press(r.centerX(), r.centerY(), longClick ? AgentOverlay.NODE_LONG_HOLD_MS : TAP_MS);
     }
 
     private void cursorDrag(int x1, int y1, int x2, int y2, long durationMs) {
         AgentOverlay ov = overlay;
-        if (ov != null && BridgeService.showOverlayEnabled(this)) ov.drag(x1, y1, x2, y2, durationMs);
+        if (ov != null && Prefs.showOverlayEnabled(this)) ov.drag(x1, y1, x2, y2, durationMs);
     }
 
     /** A scroll delivered as a node action has no finger path; the cursor nudges the way it went. */
     private void cursorNudgeNode(AccessibilityNodeInfo node, String dir) {
         AgentOverlay ov = overlay;
-        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov == null || node == null || !Prefs.showOverlayEnabled(this)) return;
         Rect r = visibleBounds(node);
         if (r == null) return;
         int dx = "left".equals(dir) ? -1 : "right".equals(dir) ? 1 : 0;
@@ -523,7 +523,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private JSONArray windowsJson(List<AccessibilityWindowInfo> ws, int max) {
-        boolean guard = BridgeService.sensitiveGuardEnabled(this);
+        boolean guard = Prefs.sensitiveGuardEnabled(this);
         JSONArray arr = new JSONArray();
         for (AccessibilityWindowInfo w : ws) {
             if (arr.length() >= max) break;
@@ -585,7 +585,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         BridgeException e = BridgeException.notSent("obscured",
                 "Point (" + x + "," + y + ") is covered by a " + windowTypeName(type) + " window.");
         try {
-            e.put("covered_by", windowJson(top, BridgeService.sensitiveGuardEnabled(this)));
+            e.put("covered_by", windowJson(top, Prefs.sensitiveGuardEnabled(this)));
         } catch (Exception ignored) {
         }
         throw e.withScreen();
@@ -604,7 +604,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private String sensitiveOnScreen(List<AccessibilityWindowInfo> ws) {
-        boolean on = BridgeService.sensitiveGuardEnabled(this);
+        boolean on = Prefs.sensitiveGuardEnabled(this);
         // Every path that reads the screen comes through here first, so this
         // is where the per-node checks below learn the current setting.
         guardOn = on;
@@ -645,7 +645,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (s.isEmpty()) return s;
         CharSequence pkg = n.getPackageName();
         if (pkg == null || !BridgeService.PACKAGE.contentEquals(pkg)) return s;
-        return BridgeService.redactOwnSecrets(s);
+        return Prefs.redactOwnSecrets(s);
     }
 
     // A protected app's content also turns up outside its own windows, where
@@ -899,7 +899,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private int nextGen() {
         synchronized (genLock) {
             if (genNext < 0 || genNext >= genLimit) {
-                SharedPreferences sp = getSharedPreferences(BridgeService.PREFS, MODE_PRIVATE);
+                SharedPreferences sp = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
                 int base = sp.getInt(KEY_GEN_BASE, 1);
                 if (base < 1 || base >= GEN_MOD) base = 1;
                 genNext = base;

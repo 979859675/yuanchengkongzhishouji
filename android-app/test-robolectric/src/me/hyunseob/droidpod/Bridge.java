@@ -50,7 +50,7 @@ final class Bridge {
 
     JSONObject dispatch(String action, String params) {
         try {
-            return ReflectionHelpers.callInstanceMethod(service, "dispatch",
+            return ReflectionHelpers.callInstanceMethod(service.rpc, "dispatch",
                     ClassParameter.from(String.class, action),
                     ClassParameter.from(JSONObject.class, new JSONObject(params)),
                     ClassParameter.from(long.class, SystemClock.uptimeMillis() + 5000L),
@@ -69,32 +69,32 @@ final class Bridge {
 
     /** Starts the loop that launches tsfunnel and reads what it prints, as onCreate does. */
     Bridge startSupervisor() {
-        ReflectionHelpers.callInstanceMethod(service, "startTsFunnelSupervisor");
+        ReflectionHelpers.callInstanceMethod(service.supervisor, "startTsFunnelSupervisor");
         return this;
     }
 
     /** Android reports a change of the network, as the service's network callback hears it. */
     Bridge networkChanged(String reason, boolean force) {
-        ReflectionHelpers.callInstanceMethod(service, "scheduleNetworkPush",
+        ReflectionHelpers.callInstanceMethod(service.supervisor, "scheduleNetworkPush",
                 ClassParameter.from(String.class, reason), ClassParameter.from(boolean.class, force));
         return this;
     }
 
     /** What the service does once a change of the network has settled. */
     Bridge pushNetwork(String reason, boolean force) {
-        ReflectionHelpers.callInstanceMethod(service, "pushNetworkSnapshot",
+        ReflectionHelpers.callInstanceMethod(service.supervisor, "pushNetworkSnapshot",
                 ClassParameter.from(String.class, reason), ClassParameter.from(boolean.class, force));
         return this;
     }
 
     private static boolean mutating(String action) {
-        java.util.Set<String> set = ReflectionHelpers.getStaticField(BridgeService.class, "MUTATING");
+        java.util.Set<String> set = ReflectionHelpers.getStaticField(RpcDispatcher.class, "MUTATING");
         return set.contains(action);
     }
 
     private static String lastJournalEntry() {
         try {
-            JSONArray all = ReflectionHelpers.callStaticMethod(BridgeService.class, "journalJson");
+            JSONArray all = ReflectionHelpers.callStaticMethod(RpcDispatcher.class, "journalJson");
             return all.length() == 0 ? "(empty)" : all.getJSONObject(all.length() - 1).toString();
         } catch (Exception e) {
             throw new RuntimeException(e);

@@ -45,8 +45,8 @@ public class ContractTest {
 
     @Test
     public void toolActionsMatchTheContract() throws Exception {
-        Set<String> mutating = ReflectionHelpers.getStaticField(BridgeService.class, "MUTATING");
-        Set<String> overlay = ReflectionHelpers.getStaticField(BridgeService.class, "OVERLAY_ACTIONS");
+        Set<String> mutating = ReflectionHelpers.getStaticField(RpcDispatcher.class, "MUTATING");
+        Set<String> overlay = ReflectionHelpers.getStaticField(RpcDispatcher.class, "OVERLAY_ACTIONS");
         Set<String> inputs = new TreeSet<>();
         Set<String> onScreen = new TreeSet<>();
         for (String[] row : rows("tool-actions.txt", 4)) {
@@ -57,8 +57,8 @@ public class ContractTest {
             if (row[2].equals("yes")) inputs.add(action);
             if (!row[3].equals("none")) onScreen.add(action);
         }
-        assertEquals("the actions the app treats as inputs (BridgeService.MUTATING)", inputs, new TreeSet<>(mutating));
-        assertEquals("the actions the app shows the control indicator for (BridgeService.OVERLAY_ACTIONS)",
+        assertEquals("the actions the app treats as inputs (RpcDispatcher.MUTATING)", inputs, new TreeSet<>(mutating));
+        assertEquals("the actions the app shows the control indicator for (RpcDispatcher.OVERLAY_ACTIONS)",
                 onScreen, new TreeSet<>(overlay));
     }
 

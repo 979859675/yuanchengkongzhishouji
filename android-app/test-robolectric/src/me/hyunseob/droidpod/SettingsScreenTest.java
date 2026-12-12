@@ -18,7 +18,7 @@ public class SettingsScreenTest {
     public void installedSetUpAndLive() {
         TestApp.reset();
         TestApp.allow(true, true, true, true);
-        TestApp.prefs().edit().putBoolean(BridgeService.KEY_SETUP_COMPLETED, true).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
         BridgeState.update(e -> {
             e.funnelReady = true;
             e.mcpUrl = "https://droidpod.tail1234.ts.net/mcp";
@@ -78,14 +78,14 @@ public class SettingsScreenTest {
                 e.webhookLastOk = false;
             }).show("the last delivery, refused");
             s.note("preference: paused");
-            TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, true).commit();
+            TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
             s.refresh().show("paused, with a last delivery");
             s.state("no delivery yet", e -> {
                 e.webhookLast = "";
                 e.webhookLastOk = true;
             }).show("paused, nothing delivered");
             s.note("preference: not paused");
-            TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, false).commit();
+            TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, false).commit();
             s.refresh().show("active again");
 
             tsfunnel.answer("/control/webhook", 200, "{\"ok\":true,\"status\":204}").hold("/control/webhook");

@@ -226,7 +226,7 @@ public class NotificationBridgeService extends NotificationListenerService {
             if (recorded.has("reply_key")) n.put("reply_key", recorded.optString("reply_key"));
             // Pause, Sensitive App Guard and the package filter are applied in
             // there. What they hold back is not remembered as pushed.
-            if (BridgeService.dispatchNotificationWebhook(this, n)) {
+            if (Webhooks.dispatchNotificationWebhook(this, n)) {
                 synchronized (pushed) {
                     pushed.put(key, print);
                 }
@@ -364,7 +364,7 @@ public class NotificationBridgeService extends NotificationListenerService {
         int max = Math.max(1, Math.min(limit, 100));
         // Checked on every read, so the switch in the app takes effect at once
         // for notifications that were recorded before it was flipped.
-        boolean guard = BridgeService.sensitiveGuardEnabled(this);
+        boolean guard = Prefs.sensitiveGuardEnabled(this);
         JSONArray arr = new JSONArray();
         Set<String> seen = new HashSet<>();
         Set<String> seenKeys = new HashSet<>();
@@ -463,7 +463,7 @@ public class NotificationBridgeService extends NotificationListenerService {
             replyTargets.remove(sbnKey);
             throw BridgeException.notSent("notification_gone", "That notification is no longer active.");
         }
-        if (BridgeService.sensitiveGuardEnabled(this) && SensitiveApps.isSensitive(sbn.getPackageName())) {
+        if (Prefs.sensitiveGuardEnabled(this) && SensitiveApps.isSensitive(sbn.getPackageName())) {
             throw BridgeException.blockedApp(sbn.getPackageName());
         }
         ReplyTarget target = targetOf(sbn);

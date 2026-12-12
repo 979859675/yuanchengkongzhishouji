@@ -24,7 +24,7 @@ public class BridgeControlTest {
     private static void poll(Transcript log, FakeTsfunnel tsfunnel, String what, String statusJson) {
         log.step("tsfunnel reports " + what);
         if (tsfunnel != null) tsfunnel.status(statusJson);
-        BridgeService.pollControl(TestApp.app());
+        ControlClient.pollControl(TestApp.app());
         log.effects();
     }
 
@@ -54,12 +54,12 @@ public class BridgeControlTest {
 
             log.title("the pause flag follows the phone's preference");
             poll(log, tsfunnel, "that it is paused, the phone is not", "{\"paused\":true,\"client_count\":0}");
-            TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, true).commit();
+            TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
             log.step("the phone is paused");
             log.effects();
             poll(log, tsfunnel, "that it is not paused, the phone is", "{\"client_count\":0}");
             poll(log, tsfunnel, "that it is paused, as the phone is", "{\"paused\":true,\"client_count\":0}");
-            TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, false).commit();
+            TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, false).commit();
             log.step("the phone is resumed");
             log.effects();
 
@@ -82,7 +82,7 @@ public class BridgeControlTest {
 
     @Test
     public void tailscaleHealth() throws Exception {
-        TestApp.prefs().edit().putBoolean(BridgeService.KEY_SETUP_COMPLETED, true).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
         TestApp.allow(true, true, true, true);
         BridgeState.update(e -> {
             e.funnelReady = true;
@@ -137,25 +137,25 @@ public class BridgeControlTest {
             poll(withServer, tsfunnel.answer("/control/status", 500, "{\"ok\":false}"), "an error", "{}");
             tsfunnel.answer("/control/status", 500, "{\"ok\":false}");
             withServer.step("asked again");
-            BridgeService.pollControl(TestApp.app());
+            ControlClient.pollControl(TestApp.app());
             withServer.effects();
             oneClient.run();
             withServer.effects();
             tsfunnel.answer("/control/status", 200, "not json");
             withServer.step("tsfunnel answers with something that is not JSON");
-            BridgeService.pollControl(TestApp.app());
+            ControlClient.pollControl(TestApp.app());
             withServer.effects();
             oneClient.run();
             withServer.effects();
             tsfunnel.answer("/control/status", 200, "");
             withServer.step("tsfunnel answers with nothing");
-            BridgeService.pollControl(TestApp.app());
+            ControlClient.pollControl(TestApp.app());
             withServer.effects();
             oneClient.run();
             withServer.effects();
             tsfunnel.answer("/control/status", 200, "{\"paused\":true}").answer("/control/pause", 500, "{\"ok\":false}");
             withServer.step("tsfunnel is paused, the phone is not, and the pause call fails");
-            BridgeService.pollControl(TestApp.app());
+            ControlClient.pollControl(TestApp.app());
             withServer.effects();
             log.text(withServer.text());
         }
@@ -196,7 +196,7 @@ public class BridgeControlTest {
             BridgeState.update(e -> e.funnelReady = true);
             log.effects();
             for (String mode : new String[] {"funnel", "tailnet", "tailnet", "something else", "tailnet", "", "tailnet"}) {
-                log.step("set to \"" + mode + "\" (now " + BridgeService.networkMode(TestApp.app()) + ")");
+                log.step("set to \"" + mode + "\" (now " + Prefs.networkMode(TestApp.app()) + ")");
                 BridgeService.setNetworkMode(TestApp.app(), mode);
                 log.effects();
             }
@@ -205,19 +205,19 @@ public class BridgeControlTest {
             BridgeState.update(e -> e.funnelReady = true);
             log.effects();
             for (String mode : new String[] {"tailnet", "funnel", "funnel"}) {
-                log.step("set to \"" + mode + "\" (now " + BridgeService.networkMode(TestApp.app()) + ")");
+                log.step("set to \"" + mode + "\" (now " + Prefs.networkMode(TestApp.app()) + ")");
                 BridgeService.setNetworkMode(TestApp.app(), mode);
                 log.effects();
             }
             log.title("the switches that are only preferences");
             log.step("guard off, on; indicator off, on");
-            BridgeService.setSensitiveGuard(TestApp.app(), false);
+            Prefs.setSensitiveGuard(TestApp.app(), false);
             log.effects();
-            BridgeService.setSensitiveGuard(TestApp.app(), true);
+            Prefs.setSensitiveGuard(TestApp.app(), true);
             log.effects();
-            BridgeService.setShowOverlay(TestApp.app(), false);
+            Prefs.setShowOverlay(TestApp.app(), false);
             log.effects();
-            BridgeService.setShowOverlay(TestApp.app(), true);
+            Prefs.setShowOverlay(TestApp.app(), true);
             log.effects();
             Golden.check("control-pause-and-mode", log.text());
         }
@@ -255,46 +255,46 @@ public class BridgeControlTest {
             log.title("revoking one client");
             log.effects();
             tsfunnel.answer("/control/revoke", 200, "{\"ok\":true}");
-            call(log, "revoke c1, tsfunnel agrees", () -> BridgeService.revokeClient("c1"));
-            call(log, "revoke a client the phone does not list, tsfunnel agrees", () -> BridgeService.revokeClient("zz"));
+            call(log, "revoke c1, tsfunnel agrees", () -> ControlClient.revokeClient("c1"));
+            call(log, "revoke a client the phone does not list, tsfunnel agrees", () -> ControlClient.revokeClient("zz"));
             tsfunnel.answer("/control/revoke", 404, "{\"ok\":false,\"error\":\"unknown_client\"}");
-            call(log, "revoke c3, tsfunnel does not know it", () -> BridgeService.revokeClient("c3"));
+            call(log, "revoke c3, tsfunnel does not know it", () -> ControlClient.revokeClient("c3"));
             tsfunnel.answer("/control/revoke", 500, "{\"ok\":false,\"error\":\"store_failed\"}");
-            call(log, "revoke c2, tsfunnel fails", () -> BridgeService.revokeClient("c2"));
+            call(log, "revoke c2, tsfunnel fails", () -> ControlClient.revokeClient("c2"));
             tsfunnel.answer("/control/revoke", 500, "");
-            call(log, "revoke c2, tsfunnel fails without a body", () -> BridgeService.revokeClient("c2"));
+            call(log, "revoke c2, tsfunnel fails without a body", () -> ControlClient.revokeClient("c2"));
             tsfunnel.answer("/control/revoke", 200, "{\"ok\":false}");
-            call(log, "revoke c2, tsfunnel answers 200 but not ok", () -> BridgeService.revokeClient("c2"));
+            call(log, "revoke c2, tsfunnel answers 200 but not ok", () -> ControlClient.revokeClient("c2"));
 
             log.title("revoking everyone");
             three.run();
             log.effects();
             tsfunnel.answer("/control/revoke_all", 200, "{\"ok\":true,\"revoked_clients\":3}");
-            call(log, "tsfunnel agrees", () -> BridgeService.revokeAll());
+            call(log, "tsfunnel agrees", () -> ControlClient.revokeAll());
             three.run();
             log.effects();
             tsfunnel.answer("/control/revoke_all", 200, "{\"ok\":true}");
-            call(log, "tsfunnel agrees without a count", () -> BridgeService.revokeAll());
+            call(log, "tsfunnel agrees without a count", () -> ControlClient.revokeAll());
             three.run();
             log.effects();
             tsfunnel.answer("/control/revoke_all", 200, "{\"ok\":false,\"error\":\"store_failed\"}");
-            call(log, "tsfunnel answers 200 but not ok", () -> BridgeService.revokeAll());
+            call(log, "tsfunnel answers 200 but not ok", () -> ControlClient.revokeAll());
             tsfunnel.answer("/control/revoke_all", 500, "{\"ok\":false,\"error\":\"store_failed\"}");
-            call(log, "tsfunnel fails", () -> BridgeService.revokeAll());
+            call(log, "tsfunnel fails", () -> ControlClient.revokeAll());
 
             log.title("unlocking pairing");
-            call(log, "time left on the lock", () -> BridgeService.pairingLockRemainingMs());
+            call(log, "time left on the lock", () -> ControlClient.pairingLockRemainingMs());
             tsfunnel.answer("/control/pairing_unlock", 200, "{\"ok\":false,\"error\":\"store_failed\"}");
             call(log, "tsfunnel answers 200 but not ok", () -> {
-                BridgeService.unlockPairing();
+                ControlClient.unlockPairing();
                 return "nothing";
             });
             tsfunnel.answer("/control/pairing_unlock", 200, "{\"ok\":true}");
             call(log, "tsfunnel agrees", () -> {
-                BridgeService.unlockPairing();
+                ControlClient.unlockPairing();
                 return "nothing";
             });
-            call(log, "time left on the lock", () -> BridgeService.pairingLockRemainingMs());
+            call(log, "time left on the lock", () -> ControlClient.pairingLockRemainingMs());
             Golden.check("control-clients", log.text());
         }
     }
@@ -311,10 +311,10 @@ public class BridgeControlTest {
         });
         Transcript log = new Transcript();
         log.title("nothing listens on the control port");
-        call(log, "revoke c1", () -> BridgeService.revokeClient("c1"));
-        call(log, "revoke everyone", () -> BridgeService.revokeAll());
+        call(log, "revoke c1", () -> ControlClient.revokeClient("c1"));
+        call(log, "revoke everyone", () -> ControlClient.revokeAll());
         call(log, "unlock pairing", () -> {
-            BridgeService.unlockPairing();
+            ControlClient.unlockPairing();
             return "nothing";
         });
         Golden.check("control-clients-unreachable", log.text());
@@ -327,7 +327,7 @@ public class BridgeControlTest {
 
     private static void push(Transcript log, String what, JSONObject notification) {
         log.step(what);
-        log.text("  accepted: " + BridgeService.dispatchNotificationWebhook(TestApp.app(), notification));
+        log.text("  accepted: " + Webhooks.dispatchNotificationWebhook(TestApp.app(), notification));
         log.effects();
     }
 
@@ -344,7 +344,7 @@ public class BridgeControlTest {
                 e.webhookLast = "Last notification: 204 OK · 10:10";
                 e.webhookLastOk = false;
             });
-            BridgeService.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "s3cr3t-s3cr3t", "");
+            Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "s3cr3t-s3cr3t", "");
             log.effects();
             push(log, "a message from WhatsApp", notification("com.whatsapp", "Alice", "hi"));
             push(log, "a notification with no package", new JSONObject().put("title", "x"));
@@ -360,19 +360,19 @@ public class BridgeControlTest {
                     .put("reply_key", "k1"));
 
             log.step("Sensitive App Guard off");
-            BridgeService.setSensitiveGuard(TestApp.app(), false);
+            Prefs.setSensitiveGuard(TestApp.app(), false);
             log.effects();
             push(log, "a password manager's notification", notification("com.x8bit.bitwarden", "Bitwarden", "Vault unlocked"));
-            BridgeService.setSensitiveGuard(TestApp.app(), true);
+            Prefs.setSensitiveGuard(TestApp.app(), true);
 
             log.step("paused");
-            TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, true).commit();
+            TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
             log.effects();
             push(log, "a message from WhatsApp", notification("com.whatsapp", "Alice", "hi"));
-            TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, false).commit();
+            TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, false).commit();
 
             log.step("the filter is saved as \"com.whatsapp,  com.kakao.*\\n\"; no secret");
-            BridgeService.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "",
+            Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "",
                     "com.whatsapp,  com.kakao.*\n");
             log.effects();
             push(log, "WhatsApp", notification("com.whatsapp", "Alice", "hi"));
@@ -386,7 +386,7 @@ public class BridgeControlTest {
             push(log, "WhatsApp", notification("com.whatsapp", "Alice", "hi"));
 
             log.step("the webhook is switched off");
-            BridgeService.saveWebhook(TestApp.app(), "", "", "");
+            Prefs.saveWebhook(TestApp.app(), "", "", "");
             log.effects();
             push(log, "WhatsApp", notification("com.whatsapp", "Alice", "hi"));
             Golden.check("webhook-gate", log.text());
@@ -397,7 +397,7 @@ public class BridgeControlTest {
     public void webhookTest() throws Exception {
         try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
             Transcript log = new Transcript(tsfunnel);
-            BridgeService.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod", "s3cr3t-s3cr3t", "");
+            Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod", "s3cr3t-s3cr3t", "");
             log.rebase();
             log.title("Send Test, by what tsfunnel reports back");
             String[][] answers = {
@@ -411,7 +411,7 @@ public class BridgeControlTest {
             };
             for (String[] a : answers) {
                 tsfunnel.answer("/control/webhook", Integer.parseInt(a[1]), a[2]);
-                call(log, a[0], () -> BridgeService.sendTestWebhook(TestApp.app()));
+                call(log, a[0], () -> Webhooks.sendTestWebhook(TestApp.app()));
             }
             Golden.check("webhook-test", log.text());
         }
@@ -419,10 +419,10 @@ public class BridgeControlTest {
 
     @Test
     public void webhookTestWithoutTheServer() {
-        BridgeService.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod", "s3cr3t-s3cr3t", "");
+        Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod", "s3cr3t-s3cr3t", "");
         Transcript log = new Transcript();
         log.title("nothing listens on the control port");
-        call(log, "Send Test", () -> BridgeService.sendTestWebhook(TestApp.app()));
+        call(log, "Send Test", () -> Webhooks.sendTestWebhook(TestApp.app()));
         Golden.check("webhook-test-unreachable", log.text());
     }
 
@@ -440,31 +440,31 @@ public class BridgeControlTest {
         };
         for (String[] f : filters) {
             out.append("  ").append(f[0] == null ? "null" : ScreenDump.quote(f[0])).append(" | ").append(f[1]).append(" -> ")
-                    .append(BridgeService.matchesPackageFilter(f[0], f[1])).append('\n');
+                    .append(Webhooks.matchesPackageFilter(f[0], f[1])).append('\n');
         }
 
         out.append("== what counts as a webhook URL\n");
         for (String url : new String[] {"https://example.com/hook", "http://10.0.0.5:8080/hook", "HTTPS://EXAMPLE.COM",
             "example.com/hook", "https://", "https:///hook", "ftp://example.com/hook", "javascript:alert(1)", "",
             " https://example.com/hook", "https://user:pw@example.com/hook"}) {
-            out.append("  ").append(ScreenDump.quote(url)).append(" -> ").append(BridgeService.looksLikeWebhookUrl(url)).append('\n');
+            out.append("  ").append(ScreenDump.quote(url)).append(" -> ").append(Prefs.looksLikeWebhookUrl(url)).append('\n');
         }
 
         out.append("== what is blanked out of DroidPod's own screen (code 123456, webhook saved)\n");
-        BridgeService.getPairingCode(TestApp.app());
-        BridgeService.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "s3cr3t-s3cr3t", "");
+        Prefs.getPairingCode(TestApp.app());
+        Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "s3cr3t-s3cr3t", "");
         for (String text : new String[] {"123456", "Pairing code: 123456.", "123 456", "1 2 3 4 5 6", "123-456", "123.456",
             "123_456", "123 456", "123–456", "12 34 56 and 123456", "1234567", "0123456", "12345", "123/456",
             "123,456", "654321", "", "https://hooks.example.com/droidpod?token=t0k3n", "POST https://hooks.example.com/droidpod?token=t0k3n now",
             "https://hooks.example.com/droidpod", "secret s3cr3t-s3cr3t!", "S3CR3T-S3CR3T", "s3cr3t-s3cr3t123456"}) {
             out.append("  ").append(ScreenDump.quote(text)).append(" -> ")
-                    .append(ScreenDump.quote(BridgeService.redactOwnSecrets(text))).append('\n');
+                    .append(ScreenDump.quote(Prefs.redactOwnSecrets(text))).append('\n');
         }
-        out.append("  null -> ").append(BridgeService.redactOwnSecrets(null)).append('\n');
+        out.append("  null -> ").append(Prefs.redactOwnSecrets(null)).append('\n');
 
         out.append("== a webhook URL or secret of three characters is not blanked out\n");
-        BridgeService.saveWebhook(TestApp.app(), "abc", "xyz", "");
-        out.append("  ").append(ScreenDump.quote(BridgeService.redactOwnSecrets("abc xyz s3cr3t-s3cr3t"))).append('\n');
+        Prefs.saveWebhook(TestApp.app(), "abc", "xyz", "");
+        out.append("  ").append(ScreenDump.quote(Prefs.redactOwnSecrets("abc xyz s3cr3t-s3cr3t"))).append('\n');
 
         out.append("== days until the key expires\n");
         long now = System.currentTimeMillis() / 1000L;

@@ -56,8 +56,8 @@ public class BridgeSupervisorTest {
         Bridge b = new Bridge(log);
         b.service.getApplicationInfo().nativeLibraryDir = LIB.getPath();
         TestApp.prefs().edit()
-                .putString(BridgeService.KEY_HOSTNAME, "pixel")
-                .putString(BridgeService.KEY_AUTHKEY, "tskey-auth-example")
+                .putString(Prefs.KEY_HOSTNAME, "pixel")
+                .putString(Prefs.KEY_AUTHKEY, "tskey-auth-example")
                 .commit();
         Set<Thread> before = Thread.getAllStackTraces().keySet();
 
@@ -86,10 +86,10 @@ public class BridgeSupervisorTest {
 
         log.title("3 seconds later it is launched again, with what the settings say by then");
         TestApp.prefs().edit()
-                .putString(BridgeService.KEY_HOSTNAME, "pixel-two")
-                .remove(BridgeService.KEY_AUTHKEY)
-                .putString(BridgeService.KEY_NETWORK_MODE, BridgeService.MODE_TAILNET)
-                .putBoolean(BridgeService.KEY_PAUSED, true)
+                .putString(Prefs.KEY_HOSTNAME, "pixel-two")
+                .remove(Prefs.KEY_AUTHKEY)
+                .putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET)
+                .putBoolean(Prefs.KEY_PAUSED, true)
                 .commit();
         await("the second launch", () -> new File(RUN, "started.2").exists());
         log.effects();

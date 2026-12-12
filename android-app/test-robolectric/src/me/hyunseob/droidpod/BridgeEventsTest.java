@@ -68,7 +68,7 @@ public class BridgeEventsTest {
 
     @Test
     public void tailnetOnlyMode() {
-        TestApp.prefs().edit().putString(BridgeService.KEY_NETWORK_MODE, BridgeService.MODE_TAILNET).commit();
+        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
         Transcript log = new Transcript();
         Bridge b = new Bridge(log);
         log.title("Tailnet Only");
@@ -85,7 +85,7 @@ public class BridgeEventsTest {
 
     @Test
     public void connectionLostAndBack() {
-        TestApp.prefs().edit().putBoolean(BridgeService.KEY_SETUP_COMPLETED, true).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
         TestApp.allow(true, true, true, true);
         Transcript log = new Transcript();
         Bridge b = new Bridge(log);
@@ -141,7 +141,7 @@ public class BridgeEventsTest {
 
     @Test
     public void statusWhilePaused() {
-        TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, true).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
         Transcript log = new Transcript();
         Bridge b = new Bridge(log);
         log.title("paused: the ongoing notification says so, whatever the status is");
@@ -149,7 +149,7 @@ public class BridgeEventsTest {
         b.says("READY Funnel listening on " + BASE + "/mcp");
         b.says("TS_OFFLINE=status_error");
         log.step("the user resumes; the next status shows again");
-        TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, false).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, false).commit();
         log.effects();
         b.says("TS_ONLINE");
         Golden.check("events-paused", log.text());
@@ -171,7 +171,7 @@ public class BridgeEventsTest {
         alert(log, "the notice is dismissed", () -> BridgeService.dismissBackgroundKillNotice(TestApp.app()));
 
         alert(log, "setup finished, battery optimization still on",
-                () -> TestApp.prefs().edit().putBoolean(BridgeService.KEY_SETUP_COMPLETED, true).commit());
+                () -> TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit());
         alert(log, "a sign-in link while not live", () -> BridgeState.update(e -> e.authUrl = LOGIN));
         alert(log, "another sign-in link", () -> BridgeState.update(e -> e.authUrl = LOGIN + "x"));
         alert(log, "live, the link still stored", () -> BridgeState.update(e -> e.funnelReady = true));

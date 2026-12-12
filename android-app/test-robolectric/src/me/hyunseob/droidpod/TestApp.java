@@ -37,7 +37,7 @@ final class TestApp {
     }
 
     static SharedPreferences prefs() {
-        return app().getSharedPreferences(BridgeService.PREFS, Context.MODE_PRIVATE);
+        return app().getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE);
     }
 
     /** A fresh install: nothing granted, nothing stored, no service running. */
@@ -45,7 +45,7 @@ final class TestApp {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         Locale.setDefault(Locale.US);
         settle();
-        prefs().edit().clear().putString(BridgeService.KEY_PAIRING_CODE, PAIRING_CODE).commit();
+        prefs().edit().clear().putString(Prefs.KEY_PAIRING_CODE, PAIRING_CODE).commit();
         BridgeState.update(e -> {
             e.funnelReady = false;
             e.mcpUrl = "";
@@ -74,11 +74,11 @@ final class TestApp {
         });
         ReflectionHelpers.setStaticField(BridgeService.class, "lastAlertKey", "");
         ReflectionHelpers.setStaticField(BridgeService.class, "instance", null);
-        ReflectionHelpers.setStaticField(BridgeService.class, "webhookLastAt", -1L);
-        ReflectionHelpers.setStaticField(BridgeService.class, "busyWith", "");
-        ReflectionHelpers.setStaticField(BridgeService.class, "pairingCodePattern", null);
-        ReflectionHelpers.setStaticField(BridgeService.class, "webhookRedactions", new String[0]);
-        Collection<?> journal = ReflectionHelpers.getStaticField(BridgeService.class, "journal");
+        ReflectionHelpers.setStaticField(ControlClient.class, "webhookLastAt", -1L);
+        ReflectionHelpers.setStaticField(RpcDispatcher.class, "busyWith", "");
+        ReflectionHelpers.setStaticField(Prefs.class, "pairingCodePattern", null);
+        ReflectionHelpers.setStaticField(Prefs.class, "webhookRedactions", new String[0]);
+        Collection<?> journal = ReflectionHelpers.getStaticField(RpcDispatcher.class, "journal");
         synchronized (journal) {
             journal.clear();
         }
@@ -138,7 +138,8 @@ final class TestApp {
         }
         shadowOf(Looper.getMainLooper()).idle();
         for (String pool : new String[] {"controlPool", "webhookPool"}) {
-            ExecutorService executor = ReflectionHelpers.getStaticField(BridgeService.class, pool);
+            Class<?> owner = pool.equals("controlPool") ? ControlClient.class : Webhooks.class;
+            ExecutorService executor = ReflectionHelpers.getStaticField(owner, pool);
             try {
                 executor.submit(() -> { }).get(20, TimeUnit.SECONDS);
             } catch (Exception e) {

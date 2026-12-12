@@ -19,8 +19,8 @@ public class IncomingIntentTest {
 
     private static Intent open(String hostname, String authKey) {
         Intent i = new Intent(TestApp.app(), MainActivity.class);
-        if (hostname != null) i.putExtra(BridgeService.KEY_HOSTNAME, hostname);
-        if (authKey != null) i.putExtra(BridgeService.KEY_AUTHKEY, authKey);
+        if (hostname != null) i.putExtra(Prefs.KEY_HOSTNAME, hostname);
+        if (authKey != null) i.putExtra(Prefs.KEY_AUTHKEY, authKey);
         return i;
     }
 
@@ -55,7 +55,7 @@ public class IncomingIntentTest {
         log.title("the hostname that is already set, and nothing else");
         TestApp.reset();
         log.rebase();
-        s = Screen.launch(log, open(BridgeService.DEFAULT_HOSTNAME, null));
+        s = Screen.launch(log, open(Prefs.DEFAULT_HOSTNAME, null));
 
         log.title("a hostname with nothing usable in it");
         TestApp.reset();

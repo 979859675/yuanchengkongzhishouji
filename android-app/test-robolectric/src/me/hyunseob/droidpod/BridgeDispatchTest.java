@@ -106,7 +106,7 @@ public class BridgeDispatchTest {
         shadowOf(km).setKeyguardLocked(false);
 
         log.title("Sensitive App Guard off");
-        BridgeService.setSensitiveGuard(TestApp.app(), false);
+        Prefs.setSensitiveGuard(TestApp.app(), false);
         b.call("open_app", "{\"app\":\"com.x8bit.bitwarden\"}");
         Golden.check("rpc-open", log.text());
     }
@@ -130,7 +130,7 @@ public class BridgeDispatchTest {
         b.call("open_app", "{\"app\":\"com.x8bit.bitwarden\"}");
         b.call("open_app", "{\"app\":\"telegram\"}");
         log.title("Sensitive App Guard off");
-        BridgeService.setSensitiveGuard(TestApp.app(), false);
+        Prefs.setSensitiveGuard(TestApp.app(), false);
         b.call("open_app", "{\"app\":\"bitwarden\"}");
         Golden.check("rpc-installed-apps", log.text());
     }
@@ -155,7 +155,7 @@ public class BridgeDispatchTest {
         b.call("open_app", "{\"app\":\"com.x8bit.bitwarden\"}");
         b.call("open_url", "{\"url\":\"https://example.com/a\"}");
         TestApp.allow(true, false, false, true);
-        TestApp.prefs().edit().putString(BridgeService.KEY_NETWORK_MODE, BridgeService.MODE_TAILNET).commit();
+        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
         long now = System.currentTimeMillis() / 1000L;
         BridgeState.update(e -> {
             e.funnelReady = true;
@@ -169,7 +169,7 @@ public class BridgeDispatchTest {
         b.callPretty("status", "{}");
 
         log.title("key expired, offline, guard off");
-        BridgeService.setSensitiveGuard(TestApp.app(), false);
+        Prefs.setSensitiveGuard(TestApp.app(), false);
         BridgeState.update(e -> {
             e.funnelReady = false;
             e.tsOnline = false;
@@ -181,7 +181,7 @@ public class BridgeDispatchTest {
 
         log.title("the journal keeps the last five inputs");
         for (int i = 1; i <= 6; i++) b.call("click", "{\"node_id\":" + i + "}");
-        JSONArray journal = ReflectionHelpers.callStaticMethod(BridgeService.class, "journalJson");
+        JSONArray journal = ReflectionHelpers.callStaticMethod(RpcDispatcher.class, "journalJson");
         for (String line : Bridge.stable(journal.toString(2)).split("\n")) log.text("  " + line);
 
         log.title("status issues, every service enabled and every permission granted");
@@ -209,7 +209,7 @@ public class BridgeDispatchTest {
     }
 
     private static String issues(boolean accessibility, boolean listener, boolean battery, boolean notifications) {
-        JSONArray issues = ReflectionHelpers.callStaticMethod(BridgeService.class, "collectStatusIssues",
+        JSONArray issues = ReflectionHelpers.callStaticMethod(RpcDispatcher.class, "collectStatusIssues",
                 ClassParameter.from(boolean.class, accessibility), ClassParameter.from(boolean.class, listener),
                 ClassParameter.from(boolean.class, battery), ClassParameter.from(boolean.class, notifications));
         return issues.toString();
@@ -220,30 +220,30 @@ public class BridgeDispatchTest {
         Transcript log = new Transcript();
         Bridge b = new Bridge(log);
         log.title("paused: everything is refused except the consent page's code lookup");
-        TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, true).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
         log.effects();
         for (String action : new String[] {"status", "get_tree", "screenshot", "wait", "list_apps", "get_notifications",
             "click", "type", "scroll", "global_action", "open_app", "open_url", "reply_notification", "reboot"}) {
             b.call(action, "{}");
         }
         b.call("pairing_code", "{}");
-        TestApp.prefs().edit().putBoolean(BridgeService.KEY_PAUSED, false).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, false).commit();
         log.effects();
 
         log.title("another input is still running");
-        Lock inputLock = ReflectionHelpers.getStaticField(BridgeService.class, "inputLock");
+        Lock inputLock = ReflectionHelpers.getStaticField(RpcDispatcher.class, "inputLock");
         CountDownLatch locked = new CountDownLatch(1);
         CountDownLatch finish = new CountDownLatch(1);
         Thread other = new Thread(() -> {
             inputLock.lock();
             try {
-                ReflectionHelpers.setStaticField(BridgeService.class, "busyWith", "scroll");
+                ReflectionHelpers.setStaticField(RpcDispatcher.class, "busyWith", "scroll");
                 locked.countDown();
                 finish.await();
             } catch (InterruptedException e) {
                 // The test is over.
             } finally {
-                ReflectionHelpers.setStaticField(BridgeService.class, "busyWith", "");
+                ReflectionHelpers.setStaticField(RpcDispatcher.class, "busyWith", "");
                 inputLock.unlock();
             }
         });
