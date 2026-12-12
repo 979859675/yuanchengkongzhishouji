@@ -1,5 +1,12 @@
 package me.hyunseob.droidpod;
 
+import static me.hyunseob.droidpod.ScreenTree.boundsJson;
+import static me.hyunseob.droidpod.ScreenTree.clip;
+import static me.hyunseob.droidpod.ScreenTree.isPasswordNode;
+import static me.hyunseob.droidpod.ScreenTree.realText;
+import static me.hyunseob.droidpod.ScreenTree.shortResId;
+import static me.hyunseob.droidpod.ScreenTree.str;
+
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
@@ -22,7 +29,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.text.InputType;
 import android.util.Base64;
 import android.util.DisplayMetrics;
 import android.view.Display;
@@ -63,9 +69,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static final int FINISH_TOTAL_BUDGET_MS = 2200;
     /** A performAction() that fails only after this long may still have been delivered. */
     private static final int SLOW_ACTION_MS = 2000;
-    private static final int MAX_VISIT = 2000;
-    private static final long CAPTURE_BUDGET_MS = 2500;
-    private static final int MAX_DEPTH = 60;
+    static final int MAX_VISIT = 2000;
+    static final long CAPTURE_BUDGET_MS = 2500;
     /** Loops (wait, scroll-until) stop this long before the RPC deadline so a tree still fits. */
     private static final long TREE_RESERVE_MS = 1500;
     private static final long SCROLL_LOOP_BUDGET_MS = 12000;
@@ -98,7 +103,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         instance = this;
         overlay = new AgentOverlay(this);
         // Loads the pairing code so it is redacted from the first tree on.
-        BridgeService.getPairingCode(this);
+        Prefs.getPairingCode(this);
         // The system rebinds this service after boot, app updates and process
         // death, which makes it the most dependable place to bring the bridge back.
         if (!BridgeState.get().serviceRunning) {
@@ -134,7 +139,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     public void overlayActionStart(String callerName, String action) {
         AgentOverlay ov = overlay;
-        if (ov != null && BridgeService.showOverlayEnabled(this)) {
+        if (ov != null && Prefs.showOverlayEnabled(this)) {
             ov.onActionStart(callerName, action);
         }
     }
@@ -168,14 +173,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
      */
     private void aimCursor(int x, int y) throws BridgeException {
         AgentOverlay ov = overlay;
-        if (ov == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov == null || !Prefs.showOverlayEnabled(this)) return;
         if (ov.glideTo(x, y) > 0) recheckAfterGlide();
     }
 
     /** aimCursor for a whole node: its centre, or wherever in it the cursor already rests. */
     private void aimCursorAt(AccessibilityNodeInfo node, boolean keepIfInside) throws BridgeException {
         AgentOverlay ov = overlay;
-        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov == null || node == null || !Prefs.showOverlayEnabled(this)) return;
         Rect r = visibleBounds(node);
         if (r == null) return;
         long waited = keepIfInside ? ov.glideInto(r) : ov.glideTo(r.centerX(), r.centerY());
@@ -183,7 +188,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private void recheckAfterGlide() throws BridgeException {
-        if (BridgeService.isPaused(this)) {
+        if (Prefs.isPaused(this)) {
             throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");
         }
         guardScreen(true);
@@ -201,26 +206,26 @@ public class PhoneAccessibilityService extends AccessibilityService {
     /** The cursor presses at a point for as long as the real contact lasts. */
     private void cursorPress(int x, int y, long holdMs) {
         AgentOverlay ov = overlay;
-        if (ov != null && BridgeService.showOverlayEnabled(this)) ov.press(x, y, holdMs);
+        if (ov != null && Prefs.showOverlayEnabled(this)) ov.press(x, y, holdMs);
     }
 
     /** A click or long click delivered as a node action: press at the node's centre. */
     private void cursorPressNode(AccessibilityNodeInfo node, boolean longClick) {
         AgentOverlay ov = overlay;
-        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov == null || node == null || !Prefs.showOverlayEnabled(this)) return;
         Rect r = visibleBounds(node);
         if (r != null) ov.press(r.centerX(), r.centerY(), longClick ? AgentOverlay.NODE_LONG_HOLD_MS : TAP_MS);
     }
 
     private void cursorDrag(int x1, int y1, int x2, int y2, long durationMs) {
         AgentOverlay ov = overlay;
-        if (ov != null && BridgeService.showOverlayEnabled(this)) ov.drag(x1, y1, x2, y2, durationMs);
+        if (ov != null && Prefs.showOverlayEnabled(this)) ov.drag(x1, y1, x2, y2, durationMs);
     }
 
     /** A scroll delivered as a node action has no finger path; the cursor nudges the way it went. */
     private void cursorNudgeNode(AccessibilityNodeInfo node, String dir) {
         AgentOverlay ov = overlay;
-        if (ov == null || node == null || !BridgeService.showOverlayEnabled(this)) return;
+        if (ov == null || node == null || !Prefs.showOverlayEnabled(this)) return;
         Rect r = visibleBounds(node);
         if (r == null) return;
         int dx = "left".equals(dir) ? -1 : "right".equals(dir) ? 1 : 0;
@@ -243,10 +248,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
-    private static String str(CharSequence cs) {
-        return cs == null ? "" : cs.toString().trim();
-    }
-
     private static Integer optInt(JSONObject p, String key) {
         if (!p.has(key) || p.isNull(key)) return null;
         try {
@@ -264,32 +265,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private static boolean eq(String a, String b) {
         return a == null ? b == null : a.equals(b);
-    }
-
-    private static String clip(String s, int max) {
-        return s.length() > max ? s.substring(0, max) + "…" : s;
-    }
-
-    private static String shortClass(CharSequence cls) {
-        String c = cls == null ? "" : cls.toString();
-        int dot = c.lastIndexOf('.');
-        if (dot >= 0) c = c.substring(dot + 1);
-        return c.isEmpty() ? "View" : c;
-    }
-
-    private static String shortResId(String resId) {
-        if (resId == null) return "";
-        int slash = resId.indexOf('/');
-        return slash >= 0 ? resId.substring(slash + 1) : resId;
-    }
-
-    private static JSONArray boundsJson(Rect r) {
-        JSONArray a = new JSONArray();
-        a.put(r.left);
-        a.put(r.top);
-        a.put(r.right);
-        a.put(r.bottom);
-        return a;
     }
 
     private void refreshCache() {
@@ -548,7 +523,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private JSONArray windowsJson(List<AccessibilityWindowInfo> ws, int max) {
-        boolean guard = BridgeService.sensitiveGuardEnabled(this);
+        boolean guard = Prefs.sensitiveGuardEnabled(this);
         JSONArray arr = new JSONArray();
         for (AccessibilityWindowInfo w : ws) {
             if (arr.length() >= max) break;
@@ -610,7 +585,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         BridgeException e = BridgeException.notSent("obscured",
                 "Point (" + x + "," + y + ") is covered by a " + windowTypeName(type) + " window.");
         try {
-            e.put("covered_by", windowJson(top, BridgeService.sensitiveGuardEnabled(this)));
+            e.put("covered_by", windowJson(top, Prefs.sensitiveGuardEnabled(this)));
         } catch (Exception ignored) {
         }
         throw e.withScreen();
@@ -629,7 +604,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private String sensitiveOnScreen(List<AccessibilityWindowInfo> ws) {
-        boolean on = BridgeService.sensitiveGuardEnabled(this);
+        boolean on = Prefs.sensitiveGuardEnabled(this);
         // Every path that reads the screen comes through here first, so this
         // is where the per-node checks below learn the current setting.
         guardOn = on;
@@ -666,11 +641,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     /** Text read from DroidPod's own windows, with the pairing code and the webhook settings blanked out. */
-    private static String ownSafe(AccessibilityNodeInfo n, String s) {
+    static String ownSafe(AccessibilityNodeInfo n, String s) {
         if (s.isEmpty()) return s;
         CharSequence pkg = n.getPackageName();
         if (pkg == null || !BridgeService.PACKAGE.contentEquals(pkg)) return s;
-        return BridgeService.redactOwnSecrets(s);
+        return Prefs.redactOwnSecrets(s);
     }
 
     // A protected app's content also turns up outside its own windows, where
@@ -687,14 +662,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static volatile Set<String> hiddenTexts = Collections.emptySet();
 
     /** A node a protected app put into somebody else's window. It is left out of every tree and search. */
-    private static boolean isProtectedNode(AccessibilityNodeInfo n) {
+    static boolean isProtectedNode(AccessibilityNodeInfo n) {
         if (!guardOn) return false;
         CharSequence pkg = n.getPackageName();
         return pkg != null && SensitiveApps.isSensitive(pkg.toString());
     }
 
     /** Whether s, shown by the system UI, is text of a protected app's notification. */
-    private static boolean isProtectedText(AccessibilityNodeInfo n, String s) {
+    static boolean isProtectedText(AccessibilityNodeInfo n, String s) {
         Set<String> hidden = hiddenTexts;
         if (hidden.isEmpty() || s.isEmpty()) return false;
         CharSequence pkg = n.getPackageName();
@@ -864,210 +839,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
-    // ---------------------------------------------------------------- node model
-
-    static boolean isPasswordNode(AccessibilityNodeInfo n) {
-        if (n.isPassword()) return true;
-        int t = n.getInputType();
-        int cls = t & InputType.TYPE_MASK_CLASS;
-        int var = t & InputType.TYPE_MASK_VARIATION;
-        if (cls == InputType.TYPE_CLASS_TEXT) {
-            return var == InputType.TYPE_TEXT_VARIATION_PASSWORD
-                    || var == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-                    || var == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
-        }
-        if (cls == InputType.TYPE_CLASS_NUMBER) {
-            return var == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
-        }
-        return false;
-    }
-
-    /** Hint text is a placeholder, never content. */
-    private static boolean showsHint(AccessibilityNodeInfo n, String raw) {
-        if (n.isShowingHintText()) return true;
-        if (!n.isEditable() || raw.isEmpty()) return false;
-        return raw.equals(str(n.getHintText()));
-    }
-
-    /** The text a node really holds: empty while it shows its hint. Do not use on password nodes. */
-    private static String realText(AccessibilityNodeInfo n) {
-        CharSequence cs = n.getText();
-        String raw = cs == null ? "" : cs.toString();
-        return showsHint(n, raw.trim()) ? "" : raw;
-    }
-
-    /** One accessibility node, described once so the tree, selectors and fingerprints agree. */
-    private static final class N {
-        AccessibilityNodeInfo node;
-        final List<N> kids = new ArrayList<>(2);
-        final Rect b = new Rect();
-        String text = "";
-        String desc = "";
-        String hint = "";
-        String cls = "";
-        String resId = "";
-        boolean clickable, longClickable, editable, scrollable, checkable, checked;
-        boolean focused, selected, enabled, password, hasValue;
-        /** Folded into a clickable ancestor's line. */
-        boolean consumed;
-        /** Survives into the tree as a line of its own. */
-        boolean keep;
-        /** Its text was left out: it belongs to a protected app's notification. */
-        boolean hidden;
-        List<String> merged;
-        int order;
-
-        boolean interactive() {
-            return clickable || longClickable || editable || scrollable || checkable;
-        }
-
-        boolean labeled() {
-            return !text.isEmpty() || !desc.isEmpty() || !hint.isEmpty() || merged != null;
-        }
-    }
-
-    private static N describe(AccessibilityNodeInfo node) {
-        N n = new N();
-        n.node = node;
-        node.getBoundsInScreen(n.b);
-        n.cls = shortClass(node.getClassName());
-        n.resId = shortResId(node.getViewIdResourceName());
-        n.clickable = node.isClickable();
-        n.longClickable = node.isLongClickable();
-        n.editable = node.isEditable();
-        n.scrollable = node.isScrollable();
-        n.checkable = node.isCheckable();
-        n.checked = node.isChecked();
-        n.focused = node.isFocused();
-        n.selected = node.isSelected();
-        n.enabled = node.isEnabled();
-        n.password = isPasswordNode(node);
-
-        String raw = str(node.getText());
-        String hint = str(node.getHintText());
-        if (showsHint(node, raw)) {
-            n.hint = hint.isEmpty() ? raw : hint;
-            raw = "";
-        } else if (raw.isEmpty()) {
-            n.hint = hint;
-        }
-        if (n.password) {
-            // Never read a password back, not even its length.
-            n.hasValue = !raw.isEmpty();
-            raw = "";
-        }
-        String desc = str(node.getContentDescription());
-        if (isProtectedText(node, raw) || isProtectedText(node, desc) || isProtectedText(node, n.hint)) {
-            // One field gives the row away as a protected app's: none of it is read.
-            n.hidden = true;
-            n.hint = "";
-            return n;
-        }
-        n.text = ownSafe(node, raw);
-        n.hint = ownSafe(node, n.hint);
-        n.desc = ownSafe(node, desc);
-        return n;
-    }
-
-    /** Breadth-first, so a visit cap thins every subtree instead of dropping the last ones. */
-    private N buildTree(AccessibilityNodeInfo root, boolean[] truncated, int[] hidden) {
-        long deadline = now() + CAPTURE_BUDGET_MS;
-        N top = describe(root);
-        ArrayDeque<Object[]> queue = new ArrayDeque<>();
-        queue.add(new Object[] {top, 0});
-        int visited = 1;
-        while (!queue.isEmpty()) {
-            Object[] item = queue.poll();
-            N n = (N) item[0];
-            int depth = (Integer) item[1];
-            int cc = n.node.getChildCount();
-            if (cc == 0) continue;
-            if (depth >= MAX_DEPTH) {
-                truncated[0] = true;
-                continue;
-            }
-            for (int i = 0; i < cc; i++) {
-                if (visited >= MAX_VISIT || now() > deadline) {
-                    truncated[0] = true;
-                    return top;
-                }
-                AccessibilityNodeInfo c = n.node.getChild(i);
-                if (c == null || !c.isVisibleToUser()) continue;
-                visited++;
-                if (isProtectedNode(c)) {
-                    hidden[0]++;
-                    continue;
-                }
-                N k = describe(c);
-                if (k.hidden) hidden[0]++;
-                n.kids.add(k);
-                queue.add(new Object[] {k, depth + 1});
-            }
-        }
-        return top;
-    }
-
-    private static boolean collectLabels(N n, List<N> out, int max) {
-        for (N k : n.kids) {
-            if (k.interactive()) continue; // keeps its own line
-            if (!k.text.isEmpty() || !k.desc.isEmpty()) {
-                out.add(k);
-                if (out.size() > max) return false;
-            }
-            if (!collectLabels(k, out, max)) return false;
-        }
-        return true;
-    }
-
-    /**
-     * Folds the labels under a clickable row into that row, so "Wi-Fi" and its
-     * summary do not show up as extra lines an agent might try to click.
-     */
-    private static void mergeLabels(N n) {
-        if (n.clickable && !n.scrollable && !n.editable && !n.kids.isEmpty()) {
-            List<N> labels = new ArrayList<>();
-            // A clickable container with many labels is a screen, not a row.
-            if (collectLabels(n, labels, 6) && !labels.isEmpty()) {
-                List<String> pieces = new ArrayList<>();
-                for (N l : labels) {
-                    l.consumed = true;
-                    String piece = !l.text.isEmpty() ? l.text : l.desc;
-                    if (piece.equalsIgnoreCase(n.text) || piece.equalsIgnoreCase(n.desc)) continue;
-                    if (!pieces.contains(piece)) pieces.add(piece);
-                }
-                if (!pieces.isEmpty()) n.merged = pieces;
-            }
-        }
-        for (N k : n.kids) mergeLabels(k);
-    }
-
-    /**
-     * Decides which nodes become lines. A clickable wrapper with no label and no
-     * id adds nothing once something inside it is listed; web content (Gecko
-     * marks every element clickable) is mostly such wrappers.
-     *
-     * @return whether n or anything below it is kept
-     */
-    private static boolean selectLines(N n, boolean onlyInteractive) {
-        boolean below = false;
-        for (N k : n.kids) below |= selectLines(k, onlyInteractive);
-        // A few pixels peeking out from under a bar are not a usable target.
-        boolean self = !n.consumed && n.b.width() >= 6 && n.b.height() >= 6
-                && (!onlyInteractive || n.interactive() || n.labeled());
-        if (self && onlyInteractive && below && !n.labeled() && n.resId.isEmpty()
-                && !n.editable && !n.scrollable && !n.checkable && !n.focused) {
-            self = false;
-        }
-        n.keep = self;
-        return self || below;
-    }
-
-    private static void flatten(N n, List<N> out) {
-        n.order = out.size();
-        out.add(n);
-        for (N k : n.kids) flatten(k, out);
-    }
-
     // ---------------------------------------------------------------- generations
 
     private static final class Entry {
@@ -1094,7 +865,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             this.windowId = windowId;
         }
 
-        synchronized int idFor(N n) {
+        synchronized int idFor(ScreenTree.N n) {
             Integer known = index.get(n.node);
             if (known != null) return known;
             if (entries.size() >= IDS_PER_GEN - 1) return -1;
@@ -1128,7 +899,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private int nextGen() {
         synchronized (genLock) {
             if (genNext < 0 || genNext >= genLimit) {
-                SharedPreferences sp = getSharedPreferences(BridgeService.PREFS, MODE_PRIVATE);
+                SharedPreferences sp = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
                 int base = sp.getInt(KEY_GEN_BASE, 1);
                 if (base < 1 || base >= GEN_MOD) base = 1;
                 genNext = base;
@@ -1159,7 +930,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (root == null || root.getWindowId() != n.getWindowId()) {
             throw stale(nodeId, "its window is no longer the active window");
         }
-        N d = describe(n);
+        ScreenTree.N d = ScreenTree.describe(n);
         if (!d.cls.equals(e.cls) || !d.resId.equals(e.resId) || !d.desc.equals(e.desc)
                 || (!e.volatileText && !d.text.equals(e.text))) {
             throw stale(nodeId, "the view now shows different content");
@@ -1176,14 +947,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     public JSONObject captureScreen(JSONObject p) throws Exception {
         return capture(p).screen;
-    }
-
-    private static int tier(N n, int screenH) {
-        if (n.editable || n.focused) return 0;
-        boolean actionable = n.clickable || n.longClickable || n.checkable;
-        if (actionable && n.b.centerY() >= screenH * 3 / 4) return 1; // bottom bars: send, input, nav
-        if (actionable || n.scrollable) return 2;
-        return 3;
     }
 
     private Capture capture(JSONObject p) throws Exception {
@@ -1235,33 +998,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
         boolean[] truncated = {false};
         int[] hidden = {0};
-        N top = buildTree(root, truncated, hidden);
-        mergeLabels(top);
-        selectLines(top, onlyInteractive);
-        List<N> flat = new ArrayList<>();
-        flatten(top, flat);
-
-        List<N> kept = new ArrayList<>();
-        for (N n : flat) {
-            if (n.keep) kept.add(n);
-        }
+        List<ScreenTree.N> kept = ScreenTree.lines(root, onlyInteractive, truncated, hidden);
 
         int omitted = 0;
         if (kept.size() > limit) {
-            // Over the cap, text-only nodes go first, so a long chat cannot push
-            // the message box and send button out of the tree.
-            final int screenH = screenSize()[1];
-            List<N> ranked = new ArrayList<>(kept);
-            Collections.sort(ranked, (a, b) -> {
-                int ta = tier(a, screenH);
-                int tb = tier(b, screenH);
-                return ta != tb ? Integer.compare(ta, tb) : Integer.compare(a.order, b.order);
-            });
-            Set<N> chosen = new HashSet<>(ranked.subList(0, limit));
             omitted = kept.size() - limit;
-            List<N> trimmed = new ArrayList<>(limit);
-            for (N n : kept) if (chosen.contains(n)) trimmed.add(n);
-            kept = trimmed;
+            kept = ScreenTree.trim(kept, limit, screenSize()[1]);
             truncated[0] = true;
         }
 
@@ -1269,7 +1011,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         StringBuilder lines = new StringBuilder();
         JSONArray nodes = new JSONArray();
         int count = 0;
-        for (N n : kept) {
+        for (ScreenTree.N n : kept) {
             int id = g.idFor(n);
             if (id < 0) {
                 truncated[0] = true;
@@ -1278,9 +1020,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
             count++;
             if (compact) {
                 if (lines.length() > 0) lines.append('\n');
-                appendLine(lines, id, n);
+                ScreenTree.appendLine(lines, id, n);
             } else {
-                nodes.put(nodeJson(id, n));
+                nodes.put(ScreenTree.nodeJson(id, n));
             }
         }
         current = g;
@@ -1295,68 +1037,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
         return cap;
     }
 
-    private static String oneLine(String s, int max) {
-        return clip(s, max).replace("\n", "\\n").replace("\r", "");
-    }
-
-    private static String label(N n) {
-        if (n.merged == null) return n.text;
-        StringBuilder sb = new StringBuilder(n.text);
-        for (String piece : n.merged) {
-            if (sb.length() > 0) sb.append(" | ");
-            sb.append(piece);
-        }
-        return sb.toString();
-    }
-
-    /** [node_id] Class "text" desc="…" hint="…" #res_id flags [l,t,r,b] */
-    private static void appendLine(StringBuilder sb, int id, N n) {
-        sb.append('[').append(id).append("] ").append(n.cls);
-        String label = label(n);
-        if (!label.isEmpty()) sb.append(" \"").append(oneLine(label, 200)).append('"');
-        if (!n.desc.isEmpty() && !n.desc.equals(n.text)) {
-            sb.append(" desc=\"").append(oneLine(n.desc, 120)).append('"');
-        }
-        if (!n.hint.isEmpty()) sb.append(" hint=\"").append(oneLine(n.hint, 80)).append('"');
-        if (!n.resId.isEmpty()) sb.append(" #").append(n.resId);
-        if (n.clickable) sb.append(" click");
-        if (n.longClickable) sb.append(" long");
-        if (n.editable) sb.append(" edit");
-        if (n.scrollable) sb.append(" scroll");
-        if (n.checkable) sb.append(n.checked ? " checked" : " unchecked");
-        if (n.focused) sb.append(" focus");
-        if (n.selected) sb.append(" selected");
-        if (!n.enabled) sb.append(" disabled");
-        if (n.password) sb.append(n.hasValue ? " password(filled)" : " password");
-        sb.append(" [").append(n.b.left).append(',').append(n.b.top).append(',')
-                .append(n.b.right).append(',').append(n.b.bottom).append(']');
-    }
-
-    private static JSONObject nodeJson(int id, N n) throws Exception {
-        JSONObject o = new JSONObject();
-        o.put("id", id);
-        o.put("cls", n.cls);
-        String label = label(n);
-        if (!label.isEmpty()) o.put("text", clip(label, 300));
-        if (!n.desc.isEmpty()) o.put("desc", clip(n.desc, 300));
-        if (!n.hint.isEmpty()) o.put("hint", clip(n.hint, 120));
-        if (!n.resId.isEmpty()) o.put("res_id", n.resId);
-        if (n.clickable) o.put("clickable", true);
-        if (n.longClickable) o.put("long_clickable", true);
-        if (n.editable) o.put("editable", true);
-        if (n.scrollable) o.put("scrollable", true);
-        if (n.checkable) o.put("checked", n.checked);
-        if (n.focused) o.put("focused", true);
-        if (n.selected) o.put("selected", true);
-        if (!n.enabled) o.put("enabled", false);
-        if (n.password) o.put("password", true);
-        o.put("bounds", boundsJson(n.b));
-        return o;
-    }
-
     /** A selectable target, addressed by an id from the generation attached to the same result. */
     private JSONObject candidateJson(AccessibilityNodeInfo node, String matched) throws Exception {
-        N n = describe(node);
+        ScreenTree.N n = ScreenTree.describe(node);
         JSONObject o = new JSONObject();
         Generation g = current;
         int id = g == null ? -1 : g.idFor(n);

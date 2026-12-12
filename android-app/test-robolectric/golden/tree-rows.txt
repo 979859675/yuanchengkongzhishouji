@@ -1,0 +1,70 @@
+== a settings screen, as a client asks for it by default
+  {"format":"compact","package":"com.android.settings","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.android.settings","title":"Settings","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":19}
+    [1001] TextView "Settings" #action_bar_title [16,24,200,56]
+    [1002] ImageButton desc="Search settings" click [272,24,304,56]
+    [1003] RecyclerView #list scroll [0,64,320,470]
+    [1004] LinearLayout "Wi-Fi | Connected to Home" click [0,64,320,112]
+    [1005] LinearLayout "Bluetooth | Off" click [0,112,320,160]
+    [1006] Switch desc="Bluetooth" click unchecked [260,120,310,152]
+    [1007] LinearLayout "Display | Dark theme" click long [0,160,320,208]
+    [1008] LinearLayout "Battery icon | Battery" click disabled [0,208,320,256]
+    [1009] TextView "one" [0,256,40,270]
+    [1010] TextView "two" [40,256,80,270]
+    [1011] TextView "three" [80,256,120,270]
+    [1012] TextView "four" [120,256,160,270]
+    [1013] TextView "five" [160,256,200,270]
+    [1014] TextView "six" [200,256,240,270]
+    [1015] TextView "seven" [240,256,280,270]
+    [1016] Button "Advanced" click [16,310,120,346]
+    [1017] FrameLayout #footer click [0,352,320,400]
+    [1018] Button "Reset" click [16,358,120,394]
+    [1019] TextView "About phone" selected [16,410,200,430]
+== the same with every view that has a size
+  {"format":"compact","package":"com.android.settings","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.android.settings","title":"Settings","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":23}
+    [2001] FrameLayout [0,0,320,470]
+    [2002] TextView "Settings" #action_bar_title [16,24,200,56]
+    [2003] ImageButton desc="Search settings" click [272,24,304,56]
+    [2004] RecyclerView #list scroll [0,64,320,470]
+    [2005] LinearLayout "Wi-Fi | Connected to Home" click [0,64,320,112]
+    [2006] LinearLayout "Bluetooth | Off" click [0,112,320,160]
+    [2007] Switch desc="Bluetooth" click unchecked [260,120,310,152]
+    [2008] LinearLayout "Display | Dark theme" click long [0,160,320,208]
+    [2009] LinearLayout "Battery icon | Battery" click disabled [0,208,320,256]
+    [2010] LinearLayout click [0,256,320,304]
+    [2011] TextView "one" [0,256,40,270]
+    [2012] TextView "two" [40,256,80,270]
+    [2013] TextView "three" [80,256,120,270]
+    [2014] TextView "four" [120,256,160,270]
+    [2015] TextView "five" [160,256,200,270]
+    [2016] TextView "six" [200,256,240,270]
+    [2017] TextView "seven" [240,256,280,270]
+    [2018] FrameLayout click [0,304,320,352]
+    [2019] Button "Advanced" click [16,310,120,346]
+    [2020] FrameLayout #footer click [0,352,320,400]
+    [2021] Button "Reset" click [16,358,120,394]
+    [2022] TextView "About phone" selected [16,410,200,430]
+    [2023] View [16,450,200,466]
+== the same as JSON
+  {"format":"json","package":"com.android.settings","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.android.settings","title":"Settings","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":19}
+    {"id":3001,"cls":"TextView","text":"Settings","res_id":"action_bar_title","bounds":[16,24,200,56]}
+    {"id":3002,"cls":"ImageButton","desc":"Search settings","clickable":true,"bounds":[272,24,304,56]}
+    {"id":3003,"cls":"RecyclerView","res_id":"list","scrollable":true,"bounds":[0,64,320,470]}
+    {"id":3004,"cls":"LinearLayout","text":"Wi-Fi | Connected to Home","clickable":true,"bounds":[0,64,320,112]}
+    {"id":3005,"cls":"LinearLayout","text":"Bluetooth | Off","clickable":true,"bounds":[0,112,320,160]}
+    {"id":3006,"cls":"Switch","desc":"Bluetooth","clickable":true,"checked":false,"bounds":[260,120,310,152]}
+    {"id":3007,"cls":"LinearLayout","text":"Display | Dark theme","clickable":true,"long_clickable":true,"bounds":[0,160,320,208]}
+    {"id":3008,"cls":"LinearLayout","text":"Battery icon | Battery","clickable":true,"enabled":false,"bounds":[0,208,320,256]}
+    {"id":3009,"cls":"TextView","text":"one","bounds":[0,256,40,270]}
+    {"id":3010,"cls":"TextView","text":"two","bounds":[40,256,80,270]}
+    {"id":3011,"cls":"TextView","text":"three","bounds":[80,256,120,270]}
+    {"id":3012,"cls":"TextView","text":"four","bounds":[120,256,160,270]}
+    {"id":3013,"cls":"TextView","text":"five","bounds":[160,256,200,270]}
+    {"id":3014,"cls":"TextView","text":"six","bounds":[200,256,240,270]}
+    {"id":3015,"cls":"TextView","text":"seven","bounds":[240,256,280,270]}
+    {"id":3016,"cls":"Button","text":"Advanced","clickable":true,"bounds":[16,310,120,346]}
+    {"id":3017,"cls":"FrameLayout","res_id":"footer","clickable":true,"bounds":[0,352,320,400]}
+    {"id":3018,"cls":"Button","text":"Reset","clickable":true,"bounds":[16,358,120,394]}
+    {"id":3019,"cls":"TextView","text":"About phone","selected":true,"bounds":[16,410,200,430]}
+== any other format is the compact one
+  {"format":"compact","package":"com.android.settings","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.android.settings","title":"Settings","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":19}
+    (19 lines)

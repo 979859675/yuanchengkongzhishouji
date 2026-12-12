@@ -1,0 +1,239 @@
+> open the app
+  starts service: .BridgeService
+== the service has just started
+ScrollView
+  LinearLayout pad=20,16,20,32
+    LinearLayout
+      LinearLayout
+        Image
+        Text "DroidPod" color=#FFF1F3F5 size=20
+        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
+          Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
+          Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+      LinearLayout top=18
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,16,18,16
+          LinearLayout
+            LinearLayout
+              Spinner tint=#FF9AA4B0
+              Text "Connecting to Tailscale…" color=#FFF1F3F5 size=16
+            Text "Starting…" color=#FF9AA4B0 size=13 top=3
+          Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          LinearLayout
+            Text "Pairing code" color=#FF9AA4B0 size=13
+            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
+            Text "New" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "123 456" color=#FFF1F3F5 size=32 top=2
+          Text "Enter this code on the browser consent page when connecting a new client." color=#FF9AA4B0 size=12 top=6
+          View bg=#FF2A3038 top=16
+          LinearLayout top=10
+            Text "MCP URL" color=#FF9AA4B0 size=13
+            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 disabled alpha=0.4 tappable
+            Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 disabled alpha=0.4 tappable
+          Text "Appears once Tailscale is connected" color=#FF9AA4B0 size=13 top=2
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          Text "Access & Protection" color=#FFF1F3F5 size=16
+          LinearLayout top=14
+            LinearLayout
+              Text "Connected clients" color=#FFF1F3F5 size=14
+              Text "Checking…" color=#FF9AA4B0 size=13 top=2
+            Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
+          View bg=#FF2A3038 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Protect sensitive apps" color=#FFF1F3F5 size=14
+              Text "Blocks banking, 2FA authenticators, password managers, and wallets" color=#FF9AA4B0 size=12 top=2
+            Switch "" color=#FFFFFFFF size=14 on desc="Protect sensitive apps"
+          View bg=#FF2A3038 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Control indicator" color=#FFF1F3F5 size=14
+              Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF9AA4B0 size=12 top=2
+            Switch "" color=#FFFFFFFF size=14 on desc="Control indicator"
+> state: joined the tailnet
+  state mcpUrl: "" -> "https://droidpod.tail1234.ts.net/mcp"
+  state lastStatus: "Starting…" -> "Joined the tailnet. Opening Funnel…"
+== starting the listener (changes)
+                Spinner tint=#FF9AA4B0
+-               Text "Connecting to Tailscale…" color=#FFF1F3F5 size=16
+-             Text "Starting…" color=#FF9AA4B0 size=13 top=3
++               Text "Starting listener…" color=#FFF1F3F5 size=16
++             Text "Joined the tailnet. Opening Funnel…" color=#FF9AA4B0 size=13 top=3
+  ...
+              Text "MCP URL" color=#FF9AA4B0 size=13
+-             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 disabled alpha=0.4 tappable
+-             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 disabled alpha=0.4 tappable
+-           Text "Appears once Tailscale is connected" color=#FF9AA4B0 size=13 top=2
++             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
++             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
++           Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+> state: a certificate is being issued
+  state lastStatus: "Joined the tailnet. Opening Funnel…" -> "Getting a Let's Encrypt certificate… The first time can take a minute."
+  state certProvisioning: false -> true
+  state certProvisioningSince: 0 -> now
+== issuing the certificate (changes)
+              LinearLayout
+-               Spinner tint=#FF9AA4B0
+-               Text "Starting listener…" color=#FFF1F3F5 size=16
+-             Text "Joined the tailnet. Opening Funnel…" color=#FF9AA4B0 size=13 top=3
++               Spinner tint=#FF56D364
++               Text "Issuing HTTPS certificate…" color=#FFF1F3F5 size=16
++             Text "Tailscale connected · Let's Encrypt (usually 20–45s)…" color=#FF9AA4B0 size=13 top=3
+> time: 30 seconds later
+== 30 seconds in (changes)
+                Text "Issuing HTTPS certificate…" color=#FFF1F3F5 size=16
+-             Text "Tailscale connected · Let's Encrypt (usually 20–45s)…" color=#FF9AA4B0 size=13 top=3
++             Text "Tailscale connected · Let's Encrypt (usually 20–45s · 30s)" color=#FF9AA4B0 size=13 top=3
+> time: 45 seconds later
+== 75 seconds in (changes)
+                Text "Issuing HTTPS certificate…" color=#FFF1F3F5 size=16
+-             Text "Tailscale connected · Let's Encrypt (usually 20–45s · 30s)" color=#FF9AA4B0 size=13 top=3
++             Text "Tailscale connected · Let's Encrypt (still working · 75s)" color=#FF9AA4B0 size=13 top=3
+> state: the listener is up; the client count is not known yet
+  state funnelReady: false -> true
+  state lastStatus: "Getting a Let's Encrypt certificate… The first time can take a minute." -> "Serving MCP over Tailscale Funnel."
+  state certProvisioning: true -> false
+  state certProvisioningSince: now-75000ms -> 0
+== live, checking clients (changes)
+        LinearLayout top=18
+-         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,16,18,16
++         LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
+  ...
+              LinearLayout
+-               Spinner tint=#FF56D364
+-               Text "Issuing HTTPS certificate…" color=#FFF1F3F5 size=16
+-             Text "Tailscale connected · Let's Encrypt (still working · 75s)" color=#FF9AA4B0 size=13 top=3
++               View bg=#FF56D364
++               Text "Live · Public Funnel" color=#FF56D364 size=16
++             Text "Checking clients… · TLS active" color=#FF9AA4B0 size=13 top=3
+> state: no clients
+  state clientCount: -1 -> 0
+== live, nobody paired (changes)
+                Text "Live · Public Funnel" color=#FF56D364 size=16
+-             Text "Checking clients… · TLS active" color=#FF9AA4B0 size=13 top=3
++             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
+  ...
+                Text "Connected clients" color=#FFF1F3F5 size=14
+-               Text "Checking…" color=#FF9AA4B0 size=13 top=2
++               Text "None paired yet" color=#FF9AA4B0 size=13 top=2
+> state: one client, only its name known
+  state clientCount: 0 -> 1
+  state clientNames: "" -> "Claude"
+== live, one client (changes)
+                Text "Live · Public Funnel" color=#FF56D364 size=16
+-             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
++             Text "1 client · TLS active" color=#FF9AA4B0 size=13 top=3
+  ...
+                Text "Connected clients" color=#FFF1F3F5 size=14
+-               Text "None paired yet" color=#FF9AA4B0 size=13 top=2
+-             Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
++               Text "1 connected · Claude" color=#FF9AA4B0 size=13 top=2
++             Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+> state: three clients, only names known
+  state clientCount: 1 -> 3
+  state clientNames: "Claude" -> "Claude, ChatGPT, Cursor"
+== live, three clients (changes)
+                Text "Live · Public Funnel" color=#FF56D364 size=16
+-             Text "1 client · TLS active" color=#FF9AA4B0 size=13 top=3
++             Text "3 clients · TLS active" color=#FF9AA4B0 size=13 top=3
+  ...
+                Text "Connected clients" color=#FFF1F3F5 size=14
+-               Text "1 connected · Claude" color=#FF9AA4B0 size=13 top=2
++               Text "3 connected · Claude, ChatGPT, Cursor" color=#FF9AA4B0 size=13 top=2
+> state: Tailscale drops
+  state tsOnline: true -> false
+== reconnecting (changes)
+        LinearLayout top=18
+-         LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
++         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=18,16,18,16
+  ...
+              LinearLayout
+-               View bg=#FF56D364
+-               Text "Live · Public Funnel" color=#FF56D364 size=16
+-             Text "3 clients · TLS active" color=#FF9AA4B0 size=13 top=3
++               Spinner tint=#FFF0B072
++               Text "Reconnecting…" color=#FFF0B072 size=16
++             Text "Tailscale connection interrupted. Reconnecting automatically." color=#FF9AA4B0 size=13 top=3
+> state: Tailscale is back
+  state tsOnline: false -> true
+== live again (changes)
+        LinearLayout top=18
+-         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=18,16,18,16
++         LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
+  ...
+              LinearLayout
+-               Spinner tint=#FFF0B072
+-               Text "Reconnecting…" color=#FFF0B072 size=16
+-             Text "Tailscale connection interrupted. Reconnecting automatically." color=#FF9AA4B0 size=13 top=3
++               View bg=#FF56D364
++               Text "Live · Public Funnel" color=#FF56D364 size=16
++             Text "3 clients · TLS active" color=#FF9AA4B0 size=13 top=3
+> preference: network mode is Tailnet Only
+  pref network_mode: null -> tailnet
+== live in Tailnet Only (changes)
+                View bg=#FF56D364
+-               Text "Live · Public Funnel" color=#FF56D364 size=16
++               Text "Live · Tailnet Only" color=#FF56D364 size=16
+> state: signed out
+  state funnelReady: true -> false
+  state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d"
+  state lastStatus: "Serving MCP over Tailscale Funnel." -> "Tailscale sign-in required. Open DroidPod to reconnect."
+  state tsOnline: true -> false
+== sign-in required (changes)
+        LinearLayout top=18
+-         LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
++         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=18,16,18,16
+  ...
+              LinearLayout
+-               View bg=#FF56D364
+-               Text "Live · Tailnet Only" color=#FF56D364 size=16
+-             Text "3 clients · TLS active" color=#FF9AA4B0 size=13 top=3
+-           Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
++               View bg=#FFF0B072
++               Text "Tailscale login required" color=#FFF0B072 size=16
++             Text "Sign in to connect this device to your tailnet." color=#FF9AA4B0 size=13 top=3
++           Button "Sign In" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
+> tap "Sign In"
+  opens: android.intent.action.VIEW https://login.tailscale.com/a/1a2b3c4d
+> state: the node key expired
+  state tsKeyExpired: false -> true
+== key expired (changes)
+                View bg=#FFF0B072
+-               Text "Tailscale login required" color=#FFF0B072 size=16
+-             Text "Sign in to connect this device to your tailnet." color=#FF9AA4B0 size=13 top=3
++               Text "Tailscale key expired" color=#FFF0B072 size=16
++             Text "Sign in again and disable key expiry in the Tailscale admin console." color=#FF9AA4B0 size=13 top=3
+> state: a sign-in link that is not on tailscale.com
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d" -> "http://login.tailscale.com/a/1"
+> tap "Sign In"
+  toast: "That link is not a Tailscale link, so it was not opened."
+> state: signed in, but HTTPS is off for the tailnet
+  state authUrl: "http://login.tailscale.com/a/1" -> ""
+  state lastStatus: "Tailscale sign-in required. Open DroidPod to reconnect." -> "MagicDNS and HTTPS certificates are not enabled for this tailnet yet."
+  state setupError: "" -> "MagicDNS and HTTPS certificates are not enabled."
+  state tsOnline: false -> true
+  state tsKeyExpired: true -> false
+== HTTPS setup required (Tailnet Only) (changes)
+                View bg=#FFF0B072
+-               Text "Tailscale key expired" color=#FFF0B072 size=16
+-             Text "Sign in again and disable key expiry in the Tailscale admin console." color=#FF9AA4B0 size=13 top=3
+-           Button "Sign In" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
++               Text "HTTPS setup required" color=#FFF0B072 size=16
++             Text "MagicDNS and HTTPS certificates are not enabled for this tailnet yet." color=#FF9AA4B0 size=13 top=3
++           Button "Configure" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
+> tap "Configure"
+  opens: android.intent.action.VIEW https://login.tailscale.com/admin/dns
+> preference: network mode is Public Funnel
+> state: Funnel is off for the tailnet
+  state lastStatus: "MagicDNS and HTTPS certificates are not enabled for this tailnet yet." -> "Funnel is not enabled for this tailnet yet."
+  state setupError: "MagicDNS and HTTPS certificates are not enabled." -> "Funnel is not enabled for this tailnet."
+  state funnelHelpUrl: "" -> "https://login.tailscale.com/f/funnel?node=n1234"
+  pref network_mode: tailnet -> funnel
+== Funnel setup required (changes)
+                View bg=#FFF0B072
+-               Text "HTTPS setup required" color=#FFF0B072 size=16
+-             Text "MagicDNS and HTTPS certificates are not enabled for this tailnet yet." color=#FF9AA4B0 size=13 top=3
++               Text "Funnel setup required" color=#FFF0B072 size=16
++             Text "Funnel is not enabled for this tailnet yet." color=#FF9AA4B0 size=13 top=3
+> tap "Configure"
+  opens: android.intent.action.VIEW https://login.tailscale.com/f/funnel?node=n1234

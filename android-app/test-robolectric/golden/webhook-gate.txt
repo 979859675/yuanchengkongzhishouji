@@ -1,0 +1,58 @@
+== which notifications reach the webhook
+> no webhook is set
+  accepted: false
+> a webhook is saved, with a secret and no filter
+  pref webhook_packages: null -> 
+  pref webhook_secret: null -> s3cr3t-s3cr3t
+  pref webhook_url: null -> https://hooks.example.com/droidpod?token=t0k3n
+> a message from WhatsApp
+  accepted: true
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=t0k3n","secret":"s3cr3t-s3cr3t","event":"notification","notification":{"id":"n1","package":"com.whatsapp","title":"Alice","text":"hi","timestamp":1765500000000,"replyable":true,"app":"com.whatsapp"}}
+> a notification with no package
+  accepted: false
+> DroidPod's own notification
+  accepted: false
+> a password manager's notification
+  accepted: false
+> a title of 310 characters and a text of 4100
+  accepted: true
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=t0k3n","secret":"s3cr3t-s3cr3t","event":"notification","notification":{"id":"n1","package":"com.whatsapp","title":"abcdefghijklmnop(… 301 characters, ends lmn…)","text":"abcdefghijklmnop(… 4001 characters, ends tuv…)","timestamp":1765500000000,"replyable":true,"app":"com.whatsapp"}}
+> a title of 300 characters and a text of 4000
+  accepted: true
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=t0k3n","secret":"s3cr3t-s3cr3t","event":"notification","notification":{"id":"n1","package":"com.whatsapp","title":"abcdefghijklmnop(… 300 characters, ends klmn)","text":"abcdefghijklmnop(… 4000 characters, ends stuv)","timestamp":1765500000000,"replyable":true,"app":"com.whatsapp"}}
+> extra fields are passed on
+  accepted: true
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=t0k3n","secret":"s3cr3t-s3cr3t","event":"notification","notification":{"id":"n1","package":"com.kakao.talk","title":"Bob","text":"yo","timestamp":1765500000000,"replyable":true,"room":"Friends","reply_key":"k1","app":"com.kakao.talk"}}
+> Sensitive App Guard off
+  pref sensitive_guard: null -> false
+> a password manager's notification
+  accepted: true
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=t0k3n","secret":"s3cr3t-s3cr3t","event":"notification","notification":{"id":"n1","package":"com.x8bit.bitwarden","title":"Bitwarden","text":"Vault unlocked","timestamp":1765500000000,"replyable":true,"app":"com.x8bit.bitwarden"}}
+> paused
+  pref paused: null -> true
+  pref sensitive_guard: false -> true
+> a message from WhatsApp
+  accepted: false
+> the filter is saved as "com.whatsapp,  com.kakao.*\n"; no secret
+  pref paused: true -> false
+  pref webhook_packages:  -> com.whatsapp, com.kakao.*
+  pref webhook_secret: s3cr3t-s3cr3t -> 
+> WhatsApp
+  accepted: true
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=t0k3n","secret":"","event":"notification","notification":{"id":"n1","package":"com.whatsapp","title":"Alice","text":"hi","timestamp":1765500000000,"replyable":true,"app":"com.whatsapp"}}
+> WhatsApp Business
+  accepted: false
+> KakaoTalk
+  accepted: true
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=t0k3n","secret":"","event":"notification","notification":{"id":"n1","package":"com.kakao.talk","title":"Bob","text":"yo","timestamp":1765500000000,"replyable":true,"app":"com.kakao.talk"}}
+> Telegram
+  accepted: false
+> tsfunnel does not take the handoff
+> WhatsApp
+  accepted: true
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=t0k3n","secret":"","event":"notification","notification":{"id":"n1","package":"com.whatsapp","title":"Alice","text":"hi","timestamp":1765500000000,"replyable":true,"app":"com.whatsapp"}}
+> the webhook is switched off
+  pref webhook_packages: com.whatsapp, com.kakao.* -> 
+  pref webhook_url: https://hooks.example.com/droidpod?token=t0k3n -> 
+> WhatsApp
+  accepted: false

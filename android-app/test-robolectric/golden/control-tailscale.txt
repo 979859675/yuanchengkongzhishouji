@@ -1,0 +1,50 @@
+== set up and live: what tsfunnel says about Tailscale
+> tsfunnel reports a healthy node
+  state tsBackendState: "" -> "Running"
+  state clientCount: -1 -> 0
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a node that is starting
+  state tsOnline: true -> false
+  state tsBackendState: "Running" -> "Starting"
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports nothing about Tailscale
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports an empty Tailscale block
+  state tsOnline: false -> true
+  state tsBackendState: "Starting" -> ""
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a node that needs a sign-in
+  state funnelReady: true -> false
+  state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d5e"
+  state tsOnline: true -> false
+  state tsBackendState: "" -> "NeedsLogin"
+  alert notification: "Tailscale sign-in required" / "Open DroidPod to reconnect this phone to your tailnet."
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a sign-in link that is not Tailscale's
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a healthy node again
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d5e" -> ""
+  state tsOnline: false -> true
+  state tsBackendState: "NeedsLogin" -> "Running"
+  alert notification: null
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a key that expires in under three days
+  state tsKeyExpiryAt: 0 -> now+4260min
+  state tsKeyExpiringSoon: false -> true
+  alert notification: "Tailscale key expires soon" / "Expires in 3 days. Disable key expiry in the Tailscale admin console."
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports an expired key
+  state tsOnline: true -> false
+  state tsBackendState: "Running" -> "NeedsLogin"
+  state tsKeyExpired: false -> true
+  state tsKeyExpiryAt: now+4260min -> now-1min
+  alert notification: "Tailscale key expired" / "Sign in again and disable key expiry in the Tailscale admin console."
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a healthy node again
+  state tsOnline: false -> true
+  state tsBackendState: "NeedsLogin" -> "Running"
+  state tsKeyExpired: true -> false
+  state tsKeyExpiryAt: now-1min -> 0
+  state tsKeyExpiringSoon: true -> false
+  alert notification: null
+  sent to tsfunnel: GET /control/status

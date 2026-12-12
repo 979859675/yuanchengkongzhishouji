@@ -1,0 +1,61 @@
+== pause and resume, the service not running
+> pause
+  state clientCount: -1 -> 0
+  pref paused: null -> true
+  sent to tsfunnel: GET /control/status
+  sent to tsfunnel: POST /control/pause {"paused":true}
+> resume
+  pref paused: true -> false
+  sent to tsfunnel: GET /control/status
+  sent to tsfunnel: POST /control/pause {"paused":false}
+== pause and resume, the service running
+> pause
+  pref paused: false -> true
+  status notification: "Paused. Remote access is off until you resume."
+  sent to tsfunnel: GET /control/status
+  sent to tsfunnel: POST /control/pause {"paused":true}
+> pause again
+  sent to tsfunnel: GET /control/status
+> resume
+  pref paused: true -> false
+  status notification: "Starting…"
+  sent to tsfunnel: GET /control/status
+  sent to tsfunnel: POST /control/pause {"paused":false}
+== network mode, the service running
+  state funnelReady: false -> true
+> set to "funnel" (now funnel)
+> set to "tailnet" (now funnel)
+  state funnelReady: true -> false
+  state lastStatus: "Starting…" -> "Switching to Tailnet Only…"
+  pref network_mode: null -> tailnet
+  status notification: "Switching to Tailnet Only…"
+> set to "tailnet" (now tailnet)
+> set to "something else" (now tailnet)
+  state lastStatus: "Switching to Tailnet Only…" -> "Switching to Public Funnel…"
+  pref network_mode: tailnet -> funnel
+  status notification: "Switching to Public Funnel…"
+> set to "tailnet" (now funnel)
+  state lastStatus: "Switching to Public Funnel…" -> "Switching to Tailnet Only…"
+  pref network_mode: funnel -> tailnet
+  status notification: "Switching to Tailnet Only…"
+> set to "" (now tailnet)
+  state lastStatus: "Switching to Tailnet Only…" -> "Switching to Public Funnel…"
+  pref network_mode: tailnet -> funnel
+  status notification: "Switching to Public Funnel…"
+> set to "tailnet" (now funnel)
+  state lastStatus: "Switching to Public Funnel…" -> "Switching to Tailnet Only…"
+  pref network_mode: funnel -> tailnet
+  status notification: "Switching to Tailnet Only…"
+== network mode, the service not running
+  state funnelReady: false -> true
+> set to "tailnet" (now tailnet)
+> set to "funnel" (now tailnet)
+  pref network_mode: tailnet -> funnel
+  starts service: .BridgeService
+> set to "funnel" (now funnel)
+== the switches that are only preferences
+> guard off, on; indicator off, on
+  pref sensitive_guard: null -> false
+  pref sensitive_guard: false -> true
+  pref show_overlay: null -> false
+  pref show_overlay: false -> true

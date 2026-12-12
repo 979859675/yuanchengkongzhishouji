@@ -1,0 +1,30 @@
+== the RPC port, as tsfunnel calls it over the sealed link
+> POST /rpc {"action":"pairing_code"}
+  answers: 200 {"ok":true,"result":{"code":"123456"}}
+> POST /rpc {"action":"click","params":{"text":"Send"},"caller_id":"c1","caller_name":"Claude","deadline_ms":5000,"lease_ttl_ms":30000}
+  answers: 200 {"ok":true,"result":{"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}}
+> POST /rpc {"action":"get_notifications","params":{"limit":5}}
+  answers: 200 {"ok":true,"result":{"error_code":"notification_listener_disabled","error":"Notification access is not enabled for DroidPod on the phone."}}
+> POST /rpc {}
+  answers: 200 {"ok":true,"result":{"error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}}
+> POST /rpc {"action":"list_apps","params":"not an object"}
+  answers: 200 {"ok":true,"result":{"count":1,"apps":[{"name":"DroidPod","package":"me.hyunseob.droidpod"}]}}
+> POST /rpc not json
+  answers: 200 {"ok":false,"error_code":"bad_request","error":"Value not of type java.lang.String cannot be converted to JSONObject"}
+> POST /rpc 
+  answers: 200 {"ok":false,"error_code":"bad_request","error":"End of input at character 0 of "}
+> POST /rpc [1,2]
+  answers: 200 {"ok":false,"error_code":"bad_request","error":"Value [1,2] of type org.json.JSONArray cannot be converted to JSONObject"}
+> GET /rpc 
+  answers: 404 {"ok":false,"error":"not_found"}
+> POST / {"action":"pairing_code"}
+  answers: 404 {"ok":false,"error":"not_found"}
+> POST /rpc/extra {"action":"pairing_code"}
+  answers: 404 {"ok":false,"error":"not_found"}
+> POST /control/status {}
+  answers: 404 {"ok":false,"error":"not_found"}
+== a caller without this launch's secret
+> POST /rpc {"action":"pairing_code"}
+  refused: the local peer could not prove it holds the link secret (nothing was sent)
+> POST /rpc {"action":"pairing_code"}
+  refused: local link has no secret (nothing was sent)

@@ -1,0 +1,25 @@
+== Tailnet Only
+> tsfunnel says: MODE=tailnet
+> tsfunnel says: MCP_URL=https://pixel.tail1234.ts.net/mcp
+  state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
+  state lastStatus: "Starting…" -> "Joined the tailnet. Starting the Tailnet-only listener…"
+  status notification: "Joined the tailnet. Starting the Tailnet-only listener…"
+> tsfunnel says: TAILNET_ERROR=MagicDNS is off
+  state lastStatus: "Joined the tailnet. Starting the Tailnet-only listener…" -> "MagicDNS and HTTPS certificates are not enabled for this tailnet yet."
+  state setupError: "" -> "MagicDNS is off"
+  status notification: "MagicDNS and HTTPS certificates are not enabled for this tailnet yet."
+> tsfunnel says: TAILNET_LISTENING
+  state setupError: "MagicDNS is off" -> ""
+> tsfunnel says: READY Tailnet-only listening on https://pixel.tail1234.ts.net/mcp
+  state funnelReady: false -> true
+  state lastStatus: "MagicDNS and HTTPS certificates are not enabled for this tailnet yet." -> "Serving MCP on your Tailnet only."
+  status notification: "Serving MCP on your Tailnet only."
+> tsfunnel says: TS_OFFLINE=status_error
+  state lastStatus: "Serving MCP on your Tailnet only." -> "Tailscale connection interrupted. Reconnecting…"
+  state tsOnline: true -> false
+  status notification: "Tailscale connection interrupted. Reconnecting…"
+> tsfunnel says: TS_ONLINE
+  state lastStatus: "Tailscale connection interrupted. Reconnecting…" -> "Serving MCP on your Tailnet only."
+  state tsOnline: false -> true
+  status notification: "Serving MCP on your Tailnet only."
+> tsfunnel says: FUNNEL_DISABLED

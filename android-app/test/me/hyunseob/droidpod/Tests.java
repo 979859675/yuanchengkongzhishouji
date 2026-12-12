@@ -9,6 +9,8 @@ public final class Tests {
         GuardTextTest.run();
         OperationLogTest.run();
         BridgeStateTest.run();
+        RulesTest.run();
+        MainUiTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }

@@ -1,0 +1,17 @@
+{
+  "id": 1,
+  "jsonrpc": "2.0",
+  "result": {
+    "capabilities": {
+      "tools": {
+        "listChanged": false
+      }
+    },
+    "instructions": "DroidPod drives a real Android phone. Input tools return `outcome`: `sent` (delivered once), `not_sent` (rejected before delivery; fix the `error_code`/`hint`, then retry) or `unknown` (may have been delivered: check the screen or `phone_status.last_actions` first, never blindly resend). Screens come as a compact tree, one line per node: `[node_id] Class \"text\" #res_id flags [l,t,r,b]`. Input tools already return the settled tree (`return_tree:false` skips it), so do not call `phone_get_tree` after them. A `node_id` is valid only for the latest tree; an old one fails with `stale_node` plus a fresh tree. Use `phone_wait` instead of polling, and `phone_scroll` with `until_text` to find off-screen items. `phone_type` replaces the field text and reports `value_before`. `phone_reply_notification` answers without opening the app; an identical reply within 60s is refused unless `allow_duplicate`, and `operation_id` makes retries idempotent.",
+    "protocolVersion": "2025-03-26",
+    "serverInfo": {
+      "name": "droidpod",
+      "version": "0.5.0"
+    }
+  }
+}

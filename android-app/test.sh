@@ -14,12 +14,16 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 # Only the sources that import nothing from android.* can be listed here.
 javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
+  "$PKG/Alerts.java" \
   "$PKG/BridgeState.java" \
   "$PKG/GuardText.java" \
   "$PKG/LocalLink.java" \
+  "$PKG/MainUi.java" \
   "$PKG/OperationLog.java" \
   "$PKG/SafeUrls.java" \
   "$PKG/SetupExtras.java" \
+  "$PKG/StatusIssues.java" \
+  "$PKG/TsEvents.java" \
   $(find "$DIR/test" -name "*.java")
 java -ea -cp "$OUT" me.hyunseob.droidpod.Tests
 

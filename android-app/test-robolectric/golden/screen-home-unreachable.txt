@@ -1,0 +1,79 @@
+> open the app
+  starts service: .BridgeService
+> nothing is listening on tsfunnel's control port
+> tap "Revoke Claude"
+  dialog: "Revoke Claude?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+> confirm the dialog ("Revoke")
+  state clientCount: 1 -> -1
+  state clientNames: "Claude" -> ""
+  state connectedClients: [c1|Claude|1765500000] -> []
+  toast: "Could not reach the server. Nothing was revoked; try again in a moment."
+> state: the client is still listed
+  state clientCount: -1 -> 1
+  state clientNames: "" -> "Claude"
+  state connectedClients: [] -> [c1|Claude|1765500000]
+> tap "Revoke All"
+  dialog: "Revoke all clients?" / "Every connected client loses access right away. To connect again, a client has to be approved with the pairing code." [Cancel | Revoke All]
+> confirm the dialog ("Revoke All")
+  state clientCount: 1 -> -1
+  state clientNames: "Claude" -> ""
+  state connectedClients: [c1|Claude|1765500000] -> []
+  toast: "Could not reach the server. Nothing was revoked; try again in a moment."
+> tap "Unlock"
+  toast: "Could not reach the server. Pairing is still locked; try again in a moment."
+> tap "Pause"
+  pref paused: null -> true
+  toast: "Paused. Remote access is off."
+== after four calls that could not reach the server
+ScrollView
+  LinearLayout pad=20,16,20,32
+    LinearLayout
+      LinearLayout
+        Image
+        Text "DroidPod" color=#FFF1F3F5 size=20
+        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
+          Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
+          Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+      LinearLayout top=18
+        LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=18,16,18,16
+          LinearLayout
+            LinearLayout
+              View bg=#FFF0B072
+              Text "Paused" color=#FFF0B072 size=16
+            Text "Remote access and webhooks are off until you resume." color=#FF9AA4B0 size=13 top=3
+          Button "Resume" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          LinearLayout
+            Text "Pairing code" color=#FF9AA4B0 size=13
+            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
+            Text "New" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "123 456" color=#FFF1F3F5 size=32 top=2
+          Text "Enter this code on the browser consent page when connecting a new client." color=#FF9AA4B0 size=12 top=6
+          LinearLayout top=6
+            Text "Pairing is locked for 2 minutes after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
+            Text "Unlock" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          View bg=#FF2A3038 top=16
+          LinearLayout top=10
+            Text "MCP URL" color=#FF9AA4B0 size=13
+            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
+            Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          Text "Access & Protection" color=#FFF1F3F5 size=16
+          LinearLayout top=14
+            LinearLayout
+              Text "Connected clients" color=#FFF1F3F5 size=14
+              Text "Checking…" color=#FF9AA4B0 size=13 top=2
+            Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
+          View bg=#FF2A3038 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Protect sensitive apps" color=#FFF1F3F5 size=14
+              Text "Blocks banking, 2FA authenticators, password managers, and wallets" color=#FF9AA4B0 size=12 top=2
+            Switch "" color=#FFFFFFFF size=14 on desc="Protect sensitive apps"
+          View bg=#FF2A3038 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Control indicator" color=#FFF1F3F5 size=14
+              Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF9AA4B0 size=12 top=2
+            Switch "" color=#FFFFFFFF size=14 on desc="Control indicator"

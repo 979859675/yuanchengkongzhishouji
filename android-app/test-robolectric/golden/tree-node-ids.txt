@@ -1,0 +1,40 @@
+== ids count up within a tree, and every tree starts a new thousand
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":4}
+    [1001] Button "Send" desc="Send message" #send click [0,0,100,40]
+    [1002] EditText "hello" edit [0,40,320,80]
+    [1003] EditText edit password(filled) [0,80,320,120]
+    [1004] TextView "Alice" [0,120,320,160]
+  {"format":"json","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":4}
+    {"id":2001,"cls":"Button","text":"Send","desc":"Send message","res_id":"send","clickable":true,"bounds":[0,0,100,40]}
+    {"id":2002,"cls":"EditText","text":"hello","editable":true,"bounds":[0,40,320,80]}
+    {"id":2003,"cls":"EditText","editable":true,"password":true,"bounds":[0,80,320,120]}
+    {"id":2004,"cls":"TextView","text":"Alice","bounds":[0,120,320,160]}
+  tree_gen_base: 501
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":4}
+    [3001] Button "Send" desc="Send message" #send click [0,0,100,40]
+    [3002] EditText "hello" edit [0,40,320,80]
+    [3003] EditText edit password(filled) [0,80,320,120]
+    [3004] TextView "Alice" [0,120,320,160]
+== which ids still name a view (the latest tree is the 3000s)
+  1002 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 1002 is stale: it does not belong to the latest tree"}
+  2002 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 2002 is stale: it does not belong to the latest tree"}
+  3001 -> android.widget.Button "Send"
+  3004 -> android.widget.TextView "Alice"
+  3005 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3005 is stale: it does not belong to the latest tree"}
+  3000 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3000 is stale: it does not belong to the latest tree"}
+  0 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 0 is stale: it does not belong to the latest tree"}
+  -1 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id -1 is stale: it does not belong to the latest tree"}
+  103002 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 103002 is stale: it does not belong to the latest tree"}
+== after the views change
+  the field's text changed: 3002 -> android.widget.EditText "hello there"
+  the password was cleared: 3003 -> android.widget.EditText ""
+  the title's text changed: 3004 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3004 is stale: the view now shows different content"}
+  and changed back: 3004 -> android.widget.TextView "Alice"
+  the button's description changed: 3001 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3001 is stale: the view now shows different content"}
+  the button's id changed: 3001 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3001 is stale: the view now shows different content"}
+  the button's class changed: 3001 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3001 is stale: the view now shows different content"}
+  the button moved and cannot be clicked: 3001 -> android.widget.Button "Send"
+  the button is off screen: 3001 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3001 is stale: the node is no longer visible"}
+  the button is gone: 3001 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3001 is stale: the node is gone"}
+  another window is in front: 3001 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3001 is stale: its window is no longer the active window"}
+  nothing is in front: 3001 -> {"outcome":"not_sent","error_code":"stale_node","error":"node_id 3001 is stale: its window is no longer the active window"}

@@ -1,0 +1,17 @@
+== paused: the ongoing notification says so, whatever the status is
+> tsfunnel says: MCP_URL=https://pixel.tail1234.ts.net/mcp
+  state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
+  state lastStatus: "Starting…" -> "Joined the tailnet. Opening Funnel…"
+  status notification: "Paused. Remote access is off until you resume."
+> tsfunnel says: READY Funnel listening on https://pixel.tail1234.ts.net/mcp
+  state funnelReady: false -> true
+  state lastStatus: "Joined the tailnet. Opening Funnel…" -> "Serving MCP over Tailscale Funnel."
+> tsfunnel says: TS_OFFLINE=status_error
+  state lastStatus: "Serving MCP over Tailscale Funnel." -> "Tailscale connection interrupted. Reconnecting…"
+  state tsOnline: true -> false
+> the user resumes; the next status shows again
+  pref paused: true -> false
+> tsfunnel says: TS_ONLINE
+  state lastStatus: "Tailscale connection interrupted. Reconnecting…" -> "Serving MCP over Tailscale Funnel."
+  state tsOnline: false -> true
+  status notification: "Serving MCP over Tailscale Funnel."

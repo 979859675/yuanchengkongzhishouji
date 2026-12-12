@@ -1,0 +1,278 @@
+== phone_status on a fresh install
+> status {}
+  {
+    "standalone_on_phone": true,
+    "funnel_ready": false,
+    "tailscale_online": true,
+    "tailscale_key_expired": false,
+    "network_mode": "funnel",
+    "mcp_url": "",
+    "accessibility_enabled": false,
+    "notification_listener_enabled": false,
+    "battery_optimization_ignored": false,
+    "power_save_mode": false,
+    "background_data_restricted": false,
+    "post_notifications_granted": false,
+    "screen_on": true,
+    "is_locked": false,
+    "foreground_package": "",
+    "sensitive_guard": true,
+    "sensitive_app_active": false,
+    "issues": [
+      {
+        "code": "accessibility_disabled",
+        "user_action": "Enable DroidPod under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."
+      },
+      {
+        "code": "notification_listener_disabled",
+        "user_action": "Enable Notification access for DroidPod under Settings > Notifications > Notification access."
+      },
+      {
+        "code": "battery_optimization_active",
+        "user_action": "Set DroidPod battery usage to Unrestricted under Settings > Apps > DroidPod > Battery so Android does not stop it in the background."
+      },
+      {
+        "code": "post_notifications_denied",
+        "user_action": "Allow notifications for DroidPod under Settings > Apps > DroidPod > Notifications so the foreground service status stays visible."
+      }
+    ],
+    "last_actions": [],
+    "model": "robolectric",
+    "android": "15",
+    "sdk": 35
+  }
+== after three inputs, live, with everything it can report
+> click {"text":"Send"}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click text=\"Send\"","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> open_app {"app":"com.x8bit.bitwarden"}
+  answers: {"outcome":"not_sent","error_code":"blocked_app","error":"com.x8bit.bitwarden is protected by Sensitive App Guard.","package":"com.x8bit.bitwarden"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"com.x8bit.bitwarden","error_code":"blocked_app","took_ms":<took_ms>}
+> open_url {"url":"https://example.com/a"}
+  answers: {"outcome":"sent"}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"sent","summary":"https:\/\/example.com","took_ms":<took_ms>}
+  opens: android.intent.action.VIEW https://example.com/a
+> status {}
+  {
+    "standalone_on_phone": true,
+    "funnel_ready": true,
+    "tailscale_online": true,
+    "tailscale_key_expired": false,
+    "tailscale_key_expiry_at": <tailscale_key_expiry_at>,
+    "tailscale_key_expiring_soon": true,
+    "network_mode": "tailnet",
+    "mcp_url": "https:\/\/pixel.tail1234.ts.net\/mcp",
+    "accessibility_enabled": false,
+    "notification_listener_enabled": false,
+    "battery_optimization_ignored": true,
+    "power_save_mode": false,
+    "background_data_restricted": false,
+    "post_notifications_granted": true,
+    "screen_on": true,
+    "is_locked": false,
+    "foreground_package": "com.x8bit.bitwarden",
+    "sensitive_guard": true,
+    "sensitive_app_active": true,
+    "issues": [
+      {
+        "code": "accessibility_disabled",
+        "user_action": "Enable DroidPod under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."
+      },
+      {
+        "code": "notification_listener_disabled",
+        "user_action": "Enable Notification access for DroidPod under Settings > Notifications > Notification access."
+      },
+      {
+        "code": "tailscale_key_expiring_soon",
+        "user_action": "Tailscale node key expires in 3 day(s). Disable key expiry for this device in the Tailscale admin console."
+      },
+      {
+        "code": "background_kill_detected",
+        "user_action": "Android stopped DroidPod in the background 2 hours ago."
+      },
+      {
+        "code": "tailscale_setup_incomplete",
+        "user_action": "Finish Tailscale setup in the DroidPod app: MagicDNS is off"
+      }
+    ],
+    "last_actions": [
+      {
+        "tool": "phone_click",
+        "ts": <ts>,
+        "outcome": "not_sent",
+        "summary": "click text=\"Send\"",
+        "error_code": "accessibility_disabled",
+        "took_ms": <took_ms>
+      },
+      {
+        "tool": "phone_open_app",
+        "ts": <ts>,
+        "outcome": "not_sent",
+        "summary": "com.x8bit.bitwarden",
+        "error_code": "blocked_app",
+        "took_ms": <took_ms>
+      },
+      {
+        "tool": "phone_open_url",
+        "ts": <ts>,
+        "outcome": "sent",
+        "summary": "https:\/\/example.com",
+        "took_ms": <took_ms>
+      }
+    ],
+    "model": "robolectric",
+    "android": "15",
+    "sdk": 35
+  }
+  state funnelReady: false -> true
+  state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
+  state setupError: "" -> "MagicDNS is off"
+  state tsKeyExpiryAt: 0 -> now+4260min
+  state tsKeyExpiringSoon: false -> true
+  state recentBackgroundKillNotice: "" -> "Android stopped DroidPod in the background 2 hours ago."
+  pref network_mode: null -> tailnet
+== key expired, offline, guard off
+> status {}
+  {
+    "standalone_on_phone": true,
+    "funnel_ready": false,
+    "tailscale_online": false,
+    "tailscale_key_expired": true,
+    "tailscale_key_expiry_at": <tailscale_key_expiry_at>,
+    "tailscale_key_expiring_soon": true,
+    "network_mode": "tailnet",
+    "mcp_url": "https:\/\/pixel.tail1234.ts.net\/mcp",
+    "accessibility_enabled": false,
+    "notification_listener_enabled": false,
+    "battery_optimization_ignored": true,
+    "power_save_mode": false,
+    "background_data_restricted": false,
+    "post_notifications_granted": true,
+    "screen_on": true,
+    "is_locked": false,
+    "foreground_package": "com.x8bit.bitwarden",
+    "sensitive_guard": false,
+    "sensitive_app_active": false,
+    "issues": [
+      {
+        "code": "accessibility_disabled",
+        "user_action": "Enable DroidPod under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."
+      },
+      {
+        "code": "notification_listener_disabled",
+        "user_action": "Enable Notification access for DroidPod under Settings > Notifications > Notification access."
+      },
+      {
+        "code": "tailscale_key_expired",
+        "user_action": "The Tailscale node key expired. Open DroidPod to sign in again and disable key expiry in the Tailscale admin console."
+      }
+    ],
+    "last_actions": [
+      {
+        "tool": "phone_click",
+        "ts": <ts>,
+        "outcome": "not_sent",
+        "summary": "click text=\"Send\"",
+        "error_code": "accessibility_disabled",
+        "took_ms": <took_ms>
+      },
+      {
+        "tool": "phone_open_app",
+        "ts": <ts>,
+        "outcome": "not_sent",
+        "summary": "com.x8bit.bitwarden",
+        "error_code": "blocked_app",
+        "took_ms": <took_ms>
+      },
+      {
+        "tool": "phone_open_url",
+        "ts": <ts>,
+        "outcome": "sent",
+        "summary": "https:\/\/example.com",
+        "took_ms": <took_ms>
+      }
+    ],
+    "model": "robolectric",
+    "android": "15",
+    "sdk": 35
+  }
+  state funnelReady: true -> false
+  state setupError: "MagicDNS is off" -> ""
+  state tsOnline: true -> false
+  state tsKeyExpired: false -> true
+  state recentBackgroundKillNotice: "Android stopped DroidPod in the background 2 hours ago." -> ""
+  pref sensitive_guard: null -> false
+== the journal keeps the last five inputs
+> click {"node_id":1}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click node_id=1","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"node_id":2}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click node_id=2","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"node_id":3}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click node_id=3","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"node_id":4}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click node_id=4","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"node_id":5}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click node_id=5","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"node_id":6}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click node_id=6","error_code":"accessibility_disabled","took_ms":<took_ms>}
+  [
+    {
+      "tool": "phone_click",
+      "ts": <ts>,
+      "outcome": "not_sent",
+      "summary": "click node_id=2",
+      "error_code": "accessibility_disabled",
+      "took_ms": <took_ms>
+    },
+    {
+      "tool": "phone_click",
+      "ts": <ts>,
+      "outcome": "not_sent",
+      "summary": "click node_id=3",
+      "error_code": "accessibility_disabled",
+      "took_ms": <took_ms>
+    },
+    {
+      "tool": "phone_click",
+      "ts": <ts>,
+      "outcome": "not_sent",
+      "summary": "click node_id=4",
+      "error_code": "accessibility_disabled",
+      "took_ms": <took_ms>
+    },
+    {
+      "tool": "phone_click",
+      "ts": <ts>,
+      "outcome": "not_sent",
+      "summary": "click node_id=5",
+      "error_code": "accessibility_disabled",
+      "took_ms": <took_ms>
+    },
+    {
+      "tool": "phone_click",
+      "ts": <ts>,
+      "outcome": "not_sent",
+      "summary": "click node_id=6",
+      "error_code": "accessibility_disabled",
+      "took_ms": <took_ms>
+    }
+  ]
+== status issues, every service enabled and every permission granted
+  []
+== status issues, one missing at a time
+  [{"code":"accessibility_disabled","user_action":"Enable DroidPod under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."}]
+  [{"code":"notification_listener_disabled","user_action":"Enable Notification access for DroidPod under Settings > Notifications > Notification access."}]
+  [{"code":"battery_optimization_active","user_action":"Set DroidPod battery usage to Unrestricted under Settings > Apps > DroidPod > Battery so Android does not stop it in the background."}]
+  [{"code":"post_notifications_denied","user_action":"Allow notifications for DroidPod under Settings > Apps > DroidPod > Notifications so the foreground service status stays visible."}]
+== status issues, expiring soon without a date
+  []
+== status issues, expiring within the hour
+  [{"code":"tailscale_key_expiring_soon","user_action":"Tailscale node key expires in 1 day(s). Disable key expiry for this device in the Tailscale admin console."}]
+== status issues, expiry date already passed
+  [{"code":"tailscale_key_expiring_soon","user_action":"Tailscale node key expires in 0 day(s). Disable key expiry for this device in the Tailscale admin console."}]

@@ -1,0 +1,71 @@
+== open_app with no apps installed
+> open_app {}
+  answers: {"outcome":"not_sent","error_code":"invalid_args","error":"app is required."}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"","error_code":"invalid_args","took_ms":<took_ms>}
+> open_app {"app":"  "}
+  answers: {"outcome":"not_sent","error_code":"invalid_args","error":"app is required."}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"  ","error_code":"invalid_args","took_ms":<took_ms>}
+> open_app {"app":"Maps"}
+  answers: {"outcome":"not_sent","error_code":"app_not_found","error":"No launchable app matches \"Maps\"."}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"Maps","error_code":"app_not_found","took_ms":<took_ms>}
+> open_app {"app":"com.x8bit.bitwarden"}
+  answers: {"outcome":"not_sent","error_code":"blocked_app","error":"com.x8bit.bitwarden is protected by Sensitive App Guard.","package":"com.x8bit.bitwarden"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"com.x8bit.bitwarden","error_code":"blocked_app","took_ms":<took_ms>}
+> open_app {"app":" com.x8bit.bitwarden "}
+  answers: {"outcome":"not_sent","error_code":"blocked_app","error":"com.x8bit.bitwarden is protected by Sensitive App Guard.","package":"com.x8bit.bitwarden"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":" com.x8bit.bitwarden ","error_code":"blocked_app","took_ms":<took_ms>}
+> open_app {"app":"keepass2android.keepass2android"}
+  answers: {"outcome":"not_sent","error_code":"blocked_app","error":"keepass2android.keepass2android is protected by Sensitive App Guard.","package":"keepass2android.keepass2android"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"keepass2android.keepass2android","error_code":"blocked_app","took_ms":<took_ms>}
+== open_url
+> open_url {}
+  answers: {"outcome":"not_sent","error_code":"invalid_args","error":"url is required."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"null:\/\/","error_code":"invalid_args","took_ms":<took_ms>}
+> open_url {"url":"example.com/page"}
+  answers: {"outcome":"not_sent","error_code":"invalid_url","error":"The URL needs a scheme, such as https:\/\/."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"null:\/\/","error_code":"invalid_url","took_ms":<took_ms>}
+> open_url {"url":"https://"}
+  answers: {"outcome":"not_sent","error_code":"invalid_url","error":"The URL has no host."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"https:\/\/","error_code":"invalid_url","took_ms":<took_ms>}
+> open_url {"url":"intent://scan/#Intent;scheme=zxing;end"}
+  answers: {"outcome":"not_sent","error_code":"blocked_scheme","error":"The intent: scheme is never opened."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"intent:\/\/scan","error_code":"blocked_scheme","took_ms":<took_ms>}
+> open_url {"url":"JavaScript:alert(1)"}
+  answers: {"outcome":"not_sent","error_code":"blocked_scheme","error":"The javascript: scheme is never opened."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"JavaScript:\/\/","error_code":"blocked_scheme","took_ms":<took_ms>}
+> open_url {"url":"file:///sdcard/Download/a.pdf","allow_deep_link":true}
+  answers: {"outcome":"not_sent","error_code":"blocked_scheme","error":"The file: scheme is never opened."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"file:\/\/","error_code":"blocked_scheme","took_ms":<took_ms>}
+> open_url {"url":"content://media/external/images/1"}
+  answers: {"outcome":"not_sent","error_code":"blocked_scheme","error":"The content: scheme is never opened."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"content:\/\/media","error_code":"blocked_scheme","took_ms":<took_ms>}
+> open_url {"url":"tel:+15550100"}
+  answers: {"outcome":"not_sent","error_code":"deep_link_not_allowed","error":"Only http and https open by default; tel: needs allow_deep_link."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"tel:\/\/","error_code":"deep_link_not_allowed","took_ms":<took_ms>}
+> open_url {"url":"tel:+15550100","allow_deep_link":true}
+  answers: {"outcome":"sent"}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"sent","summary":"tel:\/\/","took_ms":<took_ms>}
+  opens: android.intent.action.VIEW tel:+15550100
+> open_url {"url":"  HTTPS://Example.com/Path?q=1#top  "}
+  answers: {"outcome":"sent"}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"sent","summary":"  HTTPS:\/\/Example.com","took_ms":<took_ms>}
+  opens: android.intent.action.VIEW https://Example.com/Path?q=1#top
+> open_url {"url":"http://example.com"}
+  answers: {"outcome":"sent"}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"sent","summary":"http:\/\/example.com","took_ms":<took_ms>}
+  opens: android.intent.action.VIEW http://example.com
+== the same with the phone locked
+> open_url {"url":"https://example.com"}
+  answers: {"outcome":"not_sent","error_code":"device_locked","error":"The phone is locked."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"https:\/\/example.com","error_code":"device_locked","took_ms":<took_ms>}
+> open_url {"url":"example.com"}
+  answers: {"outcome":"not_sent","error_code":"invalid_url","error":"The URL needs a scheme, such as https:\/\/."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"null:\/\/","error_code":"invalid_url","took_ms":<took_ms>}
+> open_app {"app":"Maps"}
+  answers: {"outcome":"not_sent","error_code":"app_not_found","error":"No launchable app matches \"Maps\"."}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"Maps","error_code":"app_not_found","took_ms":<took_ms>}
+== Sensitive App Guard off
+> open_app {"app":"com.x8bit.bitwarden"}
+  answers: {"outcome":"not_sent","error_code":"app_not_found","error":"No launchable app matches \"com.x8bit.bitwarden\"."}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"com.x8bit.bitwarden","error_code":"app_not_found","took_ms":<took_ms>}
+  pref sensitive_guard: null -> false

@@ -1,0 +1,58 @@
+== the alert notification, one condition at a time
+> nothing wrong, setup not finished, battery optimization on
+> a sign-in link, setup not finished
+  state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d5e"
+> Android stopped the app, setup not finished
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d5e" -> ""
+  state recentBackgroundKillNotice: "" -> "Android stopped DroidPod in the background 2 hours ago."
+  alert notification: "DroidPod was stopped by Android" / "Android stopped DroidPod in the background 2 hours ago."
+> the same again
+> the notice is dismissed
+  state recentBackgroundKillNotice: "Android stopped DroidPod in the background 2 hours ago." -> ""
+  alert notification: null
+> setup finished, battery optimization still on
+  pref setup_completed_once: null -> true
+  alert notification: "Battery optimization is on" / "Set DroidPod battery usage to Unrestricted so Android does not stop it."
+> a sign-in link while not live
+  state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d5e"
+  alert notification: "Tailscale sign-in required" / "Open DroidPod to reconnect this phone to your tailnet."
+> another sign-in link
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d5e" -> "https://login.tailscale.com/a/1a2b3c4d5ex"
+> live, the link still stored
+  state funnelReady: false -> true
+  alert notification: "Battery optimization is on" / "Set DroidPod battery usage to Unrestricted so Android does not stop it."
+> battery optimization off
+  alert notification: null
+> the key expires in under three days
+  state tsKeyExpiryAt: 0 -> now+4260min
+  state tsKeyExpiringSoon: false -> true
+  alert notification: "Tailscale key expires soon" / "Expires in 3 days. Disable key expiry in the Tailscale admin console."
+> the key expires in under two days
+  state tsKeyExpiryAt: now+4260min -> now+2820min
+  alert notification: "Tailscale key expires soon" / "Expires in 2 days. Disable key expiry in the Tailscale admin console."
+> the key expires in an hour
+  state tsKeyExpiryAt: now+2820min -> now+60min
+  alert notification: "Tailscale key expires soon" / "Expires within 24 hours. Disable key expiry in the Tailscale admin console."
+> the key expired a minute ago, not yet reported as expired
+  state tsKeyExpiryAt: now+60min -> now-1min
+> expiring soon without a date
+  state tsKeyExpiryAt: now-1min -> 0
+  alert notification: null
+> Android stopped the app
+  state recentBackgroundKillNotice: "" -> "Android stopped DroidPod in the background 2 hours ago."
+  alert notification: "DroidPod was stopped by Android" / "Android stopped DroidPod in the background 2 hours ago."
+> the key expired; everything else still true
+  state funnelReady: true -> false
+  state tsKeyExpired: false -> true
+  state tsKeyExpiryAt: 0 -> now-1min
+  alert notification: "Tailscale key expired" / "Sign in again and disable key expiry in the Tailscale admin console."
+> the key is fine again
+  state funnelReady: false -> true
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d5ex" -> ""
+  state tsKeyExpired: true -> false
+  state tsKeyExpiryAt: now-1min -> 0
+  state tsKeyExpiringSoon: true -> false
+  alert notification: "DroidPod was stopped by Android" / "Android stopped DroidPod in the background 2 hours ago."
+> the notice is dismissed
+  state recentBackgroundKillNotice: "Android stopped DroidPod in the background 2 hours ago." -> ""
+  alert notification: null

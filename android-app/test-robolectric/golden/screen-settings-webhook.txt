@@ -1,0 +1,184 @@
+> open the app
+  starts service: .BridgeService
+> tap "Settings"
+== Settings, webhook off
+ScrollView
+  LinearLayout pad=20,16,20,32
+    LinearLayout
+      LinearLayout
+        Image
+        Text "DroidPod" color=#FFF1F3F5 size=20
+        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
+          Text "Home" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+          Text "Settings" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
+      LinearLayout top=18
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
+          Text "Network" color=#FFF1F3F5 size=16
+          LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
+            Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
+            Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
+          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
+          View bg=#FF2A3038 top=16
+          Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
+          LinearLayout top=8
+            Field "droidpod" hint="" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0
+            Button "Save & Restart" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          LinearLayout
+            Text "Notification webhook" color=#FFF1F3F5 size=16
+            Text "Off" color=#FF9AA4B0 size=12
+          Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF9AA4B0 size=12 top=4
+          Text "Webhook URL" color=#FF9AA4B0 size=13 top=14
+          Field "" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
+          Text "Signing secret (optional)" color=#FF9AA4B0 size=13 top=12
+          Field "" hint="Signs each delivery with HMAC-SHA256" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
+          Text "Apps filter (optional)" color=#FF9AA4B0 size=13 top=12
+          Field "" hint="com.whatsapp, com.kakao.talk" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
+          Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF9AA4B0 size=12 top=6
+          LinearLayout top=14
+            Button "Save" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+            Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+          Text "Off. Add a URL to push new notifications as they arrive." color=#FF9AA4B0 size=12 top=10
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          LinearLayout tappable
+            Text "System checks" color=#FFF1F3F5 size=16
+            Text "5/5 ready · Show" color=#FF56D364 size=13
+        Text "DroidPod v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF8B96A3 size=12 top=20
+> tap "Send Test"
+  pref webhook_packages: null -> 
+  pref webhook_secret: null -> 
+  pref webhook_url: null -> 
+  toast: "Add a webhook URL first."
+== a test with no URL (changes)
+(nothing changed)
+> type "example.com/hook" into field 2 ("https://example.com/hook")
+> tap "Save"
+  toast: "Enter a full http:// or https:// URL."
+== a URL without http or https (changes)
+            Text "Webhook URL" color=#FF9AA4B0 size=13 top=14
+-           Field "" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
++           Field "example.com/hook" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
+> type "  https://hooks.example.com/droidpod?token=abc123  " into field 2 ("https://example.com/hook")
+> type " s3cret-value " into field 3 ("Signs each delivery with HMAC-SHA256")
+> type "com.whatsapp  com.kakao.talk,,org.telegram.*" into field 4 ("com.whatsapp, com.kakao.talk")
+> tap "Save"
+  pref webhook_packages:  -> com.whatsapp, com.kakao.talk, org.telegram.*
+  pref webhook_secret:  -> s3cret-value
+  pref webhook_url:  -> https://hooks.example.com/droidpod?token=abc123
+  toast: "Webhook saved."
+== saved (changes)
+              Text "Notification webhook" color=#FFF1F3F5 size=16
+-             Text "Off" color=#FF9AA4B0 size=12
++             Text "On" color=#FF56D364 size=12
+  ...
+            Text "Webhook URL" color=#FF9AA4B0 size=13 top=14
+-           Field "example.com/hook" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
++           Field "https://hooks.example.com/droidpod?token=abc123" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
+  ...
+            Text "Signing secret (optional)" color=#FF9AA4B0 size=13 top=12
+-           Field "" hint="Signs each delivery with HMAC-SHA256" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
++           Field "s3cret-value" hint="Signs each delivery with HMAC-SHA256" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
+  ...
+            Text "Apps filter (optional)" color=#FF9AA4B0 size=13 top=12
+-           Field "" hint="com.whatsapp, com.kakao.talk" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
++           Field "com.whatsapp, com.kakao.talk, org.telegram.*" hint="com.whatsapp, com.kakao.talk" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
+  ...
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Off. Add a URL to push new notifications as they arrive." color=#FF9AA4B0 size=12 top=10
++           Text "Active. No notifications sent yet." color=#FF9AA4B0 size=12 top=10
+> state: a notification was delivered
+  state webhookLast: "" -> "Last notification: 200 OK · 08:15"
+== the last delivery, accepted (changes)
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Active. No notifications sent yet." color=#FF9AA4B0 size=12 top=10
++           Text "Last notification: 200 OK · 08:15" color=#FF56D364 size=12 top=10
+> state: a notification was refused
+  state webhookLast: "Last notification: 200 OK · 08:15" -> "Last notification failed: 503 Service Unavailable · 08:16"
+  state webhookLastOk: true -> false
+== the last delivery, refused (changes)
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Last notification: 200 OK · 08:15" color=#FF56D364 size=12 top=10
++           Text "Last notification failed: 503 Service Unavailable · 08:16" color=#FFF0B072 size=12 top=10
+> preference: paused
+  pref paused: null -> true
+== paused, with a last delivery (changes)
+              Text "Notification webhook" color=#FFF1F3F5 size=16
+-             Text "On" color=#FF56D364 size=12
++             Text "Paused" color=#FFF0B072 size=12
+  ...
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Last notification failed: 503 Service Unavailable · 08:16" color=#FFF0B072 size=12 top=10
++           Text "Paused · Last notification failed: 503 Service Unavailable · 08:16" color=#FFF0B072 size=12 top=10
+> state: no delivery yet
+  state webhookLast: "Last notification failed: 503 Service Unavailable · 08:16" -> ""
+  state webhookLastOk: false -> true
+== paused, nothing delivered (changes)
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Paused · Last notification failed: 503 Service Unavailable · 08:16" color=#FFF0B072 size=12 top=10
++           Text "Paused. Notifications are not pushed until you resume." color=#FF9AA4B0 size=12 top=10
+> preference: not paused
+  pref paused: true -> false
+== active again (changes)
+              Text "Notification webhook" color=#FFF1F3F5 size=16
+-             Text "Paused" color=#FFF0B072 size=12
++             Text "On" color=#FF56D364 size=12
+  ...
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Paused. Notifications are not pushed until you resume." color=#FF9AA4B0 size=12 top=10
++           Text "Active. No notifications sent yet." color=#FF9AA4B0 size=12 top=10
+> tap "Send Test"
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=abc123","secret":"s3cret-value","event":"test","wait":true}
+== while the test is on its way (changes)
+              Button "Save" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-             Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Active. No notifications sent yet." color=#FF9AA4B0 size=12 top=10
++             Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
++           Text "Sending test…" color=#FF9AA4B0 size=12 top=10
+> the receiver accepts it
+  state webhookLast: "" -> "Last test: 204 OK"
+== test accepted (changes)
+              Button "Save" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-             Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
+-           Text "Sending test…" color=#FF9AA4B0 size=12 top=10
++             Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
++           Text "Last test: 204 OK" color=#FF56D364 size=12 top=10
+> tap "Send Test"
+  state webhookLast: "Last test: 204 OK" -> "Last test failed: 500 Internal Server Error"
+  state webhookLastOk: true -> false
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=abc123","secret":"s3cret-value","event":"test","wait":true}
+== test refused by the receiver (changes)
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Last test: 204 OK" color=#FF56D364 size=12 top=10
++           Text "Last test failed: 500 Internal Server Error" color=#FFF0B072 size=12 top=10
+> tap "Send Test"
+  state webhookLast: "Last test failed: 500 Internal Server Error" -> "Last test failed: no answer"
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod?token=abc123","secret":"s3cret-value","event":"test","wait":true}
+== test with no answer from the receiver (changes)
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Last test failed: 500 Internal Server Error" color=#FFF0B072 size=12 top=10
++           Text "Last test failed: no answer" color=#FFF0B072 size=12 top=10
+> tsfunnel stops
+> tap "Send Test"
+  state webhookLast: "Last test failed: no answer" -> "Last test failed: the server is starting. Try again in a moment."
+== test while the server is down (changes)
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Last test failed: no answer" color=#FFF0B072 size=12 top=10
++           Text "Last test failed: the server is starting. Try again in a moment." color=#FFF0B072 size=12 top=10
+> type "" into field 2 ("https://example.com/hook")
+> tap "Save"
+  state webhookLast: "Last test failed: the server is starting. Try again in a moment." -> ""
+  state webhookLastOk: false -> true
+  pref webhook_url: https://hooks.example.com/droidpod?token=abc123 -> 
+  toast: "Webhook is off."
+== an empty URL turns the webhook off (changes)
+              Text "Notification webhook" color=#FFF1F3F5 size=16
+-             Text "On" color=#FF56D364 size=12
++             Text "Off" color=#FF9AA4B0 size=12
+  ...
+            Text "Webhook URL" color=#FF9AA4B0 size=13 top=14
+-           Field "https://hooks.example.com/droidpod?token=abc123" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
++           Field "" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
+  ...
+              Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           Text "Last test failed: the server is starting. Try again in a moment." color=#FFF0B072 size=12 top=10
++           Text "Off. Add a URL to push new notifications as they arrive." color=#FF9AA4B0 size=12 top=10

@@ -1,0 +1,65 @@
+== package filter: filter | package -> passes
+  null | com.whatsapp -> true
+  "" | com.whatsapp -> true
+  "  " | com.whatsapp -> true
+  "," | com.whatsapp -> false
+  "com.whatsapp" | com.whatsapp -> true
+  "com.whatsapp" | com.whatsapp.w4b -> false
+  "com.whatsapp" | COM.WHATSAPP -> false
+  "com.whatsapp.*" | com.whatsapp -> true
+  "com.whatsapp.*" | com.whatsapp.w4b -> true
+  "com.whatsapp.*" | com.whatsappx -> false
+  "com.kakao.talk, com.whatsapp" | com.whatsapp -> true
+  "com.kakao.talk\ncom.whatsapp" | com.whatsapp -> true
+  "com.kakao.talk;com.whatsapp" | com.whatsapp -> false
+  "*" | com.whatsapp -> false
+  ".*" | com.whatsapp -> false
+  "com.*" | com -> true
+  "com.*" | org.telegram.messenger -> false
+== what counts as a webhook URL
+  "https://example.com/hook" -> true
+  "http://10.0.0.5:8080/hook" -> true
+  "HTTPS://EXAMPLE.COM" -> true
+  "example.com/hook" -> false
+  "https://" -> false
+  "https:///hook" -> false
+  "ftp://example.com/hook" -> false
+  "javascript:alert(1)" -> false
+  "" -> false
+  " https://example.com/hook" -> false
+  "https://user:pw@example.com/hook" -> true
+== what is blanked out of DroidPod's own screen (code 123456, webhook saved)
+  "123456" -> "[hidden]"
+  "Pairing code: 123456." -> "Pairing code: [hidden]."
+  "123 456" -> "[hidden]"
+  "1 2 3 4 5 6" -> "[hidden]"
+  "123-456" -> "[hidden]"
+  "123.456" -> "[hidden]"
+  "123_456" -> "[hidden]"
+  "123 456" -> "[hidden]"
+  "123–456" -> "[hidden]"
+  "12 34 56 and 123456" -> "[hidden] and [hidden]"
+  "1234567" -> "[hidden]7"
+  "0123456" -> "0[hidden]"
+  "12345" -> "12345"
+  "123/456" -> "123/456"
+  "123,456" -> "123,456"
+  "654321" -> "654321"
+  "" -> ""
+  "https://hooks.example.com/droidpod?token=t0k3n" -> "[hidden]"
+  "POST https://hooks.example.com/droidpod?token=t0k3n now" -> "POST [hidden] now"
+  "https://hooks.example.com/droidpod" -> "https://hooks.example.com/droidpod"
+  "secret s3cr3t-s3cr3t!" -> "secret [hidden]!"
+  "S3CR3T-S3CR3T" -> "S3CR3T-S3CR3T"
+  "s3cr3t-s3cr3t123456" -> "[hidden][hidden]"
+  null -> null
+== a webhook URL or secret of three characters is not blanked out
+  "abc xyz s3cr3t-s3cr3t"
+== days until the key expires
+  no expiry -> -1
+  -60 s ago -> 0
+  in 60 s -> 1
+  in 86340 s -> 1
+  in 86460 s -> 2
+  in 259140 s -> 3
+  in 2592060 s -> 31
