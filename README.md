@@ -53,7 +53,7 @@ device or a Shizuku/Termux setup that dies on reboot. DroidPod puts every moving
   and provisions its own Let's Encrypt certificate on the device. No port forwarding, no VPS, no PC.
 - **Built for agents, not for humans with a mouse.** Screens come back as a compact text tree instead of
   screenshots, every input reports whether it was delivered, and ambiguous targets are refused rather than guessed.
-- **Locked down by default.** OAuth 2.0 (PKCE S256 only) with a pairing code only you can see, a kill switch,
+- **Locked down by default.** OAuth 2.0 (PKCE S256 or Device Flow) with a pairing code only you can see, a kill switch,
   one-tap revoke, and a guard that keeps agents out of banking, 2FA and password-manager apps.
 - **Public or private, your choice.** One switch moves the endpoint between the public internet (Funnel) and
   your own tailnet.
@@ -63,7 +63,7 @@ device or a Shizuku/Termux setup that dies on reboot. DroidPod puts every moving
 
 ```
 MCP client (Claude / ChatGPT / Meta Muse / ...)
-  │  HTTPS · Streamable HTTP MCP · OAuth 2.0 (PKCE S256, dynamic client registration)
+  │  HTTPS · Streamable HTTP MCP · OAuth 2.0 (PKCE S256 or Device Flow, dynamic client registration)
   ▼
 Tailscale Funnel edge (:443)          relays the encrypted TCP stream; TLS ends on the phone
   │  WireGuard / DERP                 (Tailnet Only mode skips the edge: tailnet devices connect directly)
@@ -158,10 +158,24 @@ Menu names move around between app versions; look for "connector" or "remote MCP
 The client opens DroidPod's consent page in your browser. Type the **6-digit pairing code** shown in the
 app and tap **Approve and connect**. That is the whole login: there is no account and no password.
 
+#### Connecting without a localhost callback
+
+If Dots, Pickle or another agent shows a blocked localhost page, ask it to call `phone_status` first.
+If that works, keep the connection. Otherwise, an agent that can make authenticated HTTP requests
+and retain credentials can follow the [Device Flow instructions](SKILL.md#device-flow-for-direct-http-clients-rfc-8628).
+A built-in connector must implement this grant to use it.
+
+Open the verification link on the same HTTPS host as the phone’s MCP URL. Match the request code
+(e.g. `ABCD-EFGH-JKLM`) against the one your agent shows. Review the permissions and enter the
+**six-digit phone code** only on that page. Decline unexpected requests. Return to the agent after
+approval. It checks for a token every five seconds and has ten minutes to finish. No local callback
+is needed. Device Flow defaults to read-only. To allow taps or replies, explicitly request
+`phone:control` when pairing and review the new permissions.
+
 ### 6. Verify the connection
 
 After pairing, tap **Copy first prompt** and paste it into the paired agent. It asks the agent
-to call `phone_status` and suggest three tasks. For a visible test, unlock the phone and ask
+to call `phone_status` and suggest three tasks. With control access, unlock the phone and ask
 *"Open Calculator on my phone, calculate 123 × 456 and read back the result."* Expect **56,088**.
 
 ## Network mode: Public Funnel or Tailnet Only
@@ -270,9 +284,9 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
 
 **What protects the endpoint**
 
-- **OAuth 2.0 only.** `/mcp` accepts nothing but access tokens issued through the authorization-code flow
+- **OAuth 2.0 only.** `/mcp` accepts nothing but access tokens issued through the authorization-code flow or [Device Flow](https://www.rfc-editor.org/rfc/rfc8628.html)
   with dynamic client registration, as MCP clients use it. There is no static API key or admin token.
-- **PKCE S256 is mandatory.** An authorization request must carry a `code_challenge` with
+- **PKCE S256 is mandatory for authorization codes.** An authorization request must carry a `code_challenge` with
   `code_challenge_method=S256`; a missing challenge, a missing method, `plain` or anything else is answered
   with `400` before the pairing form is even shown. The token endpoint then requires the matching
   `code_verifier`. A client that intercepts an authorization code cannot redeem it. The server metadata

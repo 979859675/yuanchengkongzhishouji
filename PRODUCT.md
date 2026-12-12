@@ -23,7 +23,7 @@ Success means:
 
 ## Positioning
 
-Every moving part lives inside one Android APK (`me.hyunseob.droidpod`): an embedded Tailscale `tsnet` node with on-device ACME Let's Encrypt TLS, an OAuth 2.0 server (mandatory PKCE S256 + dynamic client registration + 6-digit pairing code), a 13-tool agent-first Accessibility/Notification MCP bridge, and an outbound signed notification webhook sender that survives reboots and updates.
+Every moving part lives inside one Android APK (`me.hyunseob.droidpod`): an embedded Tailscale `tsnet` node with on-device ACME Let's Encrypt TLS, an OAuth 2.0 server (PKCE S256 or Device Flow + dynamic client registration + 6-digit pairing code), a 13-tool agent-first Accessibility/Notification MCP bridge, and an outbound signed notification webhook sender that survives reboots and updates.
 
 ## Operating Context
 
@@ -41,7 +41,7 @@ Every moving part lives inside one Android APK (`me.hyunseob.droidpod`): an embe
 - **OAuth page size constraint:** `tsfunnel/authorize.go` assembles HTML directly with `strings.Builder` + `html.EscapeString` (no `html/template`, which adds ~7 MB to the Go Android binary) and serves self-contained inline CSS/SVG with no external network dependencies.
 - **English-only:** All app UI strings, OAuth web copy, error messages, and docs are English.
 - **Security invariants (non-negotiable):**
-  - No static credentials; OAuth 2.0 + PKCE S256 only; `Revoke All` revokes 100% of remote access.
+  - No static credentials; OAuth 2.0 with PKCE S256 or Device Flow; `Revoke All` revokes 100% of remote access.
   - Persistent `Pause` kill switch (`KEY_PAUSED` / `DROIDPOD_PAUSED=1`).
   - Pairing code never reaches remote clients (`IMPORTANT_FOR_ACCESSIBILITY_NO`, `PhoneAccessibilityService.ownSafe` redaction, `protected_ui` blocks remote screenshots/input on DroidPod screens, `setRecentsScreenshotEnabled(false)` on API 33+).
   - Webhook URL and signing secret use password-type masking and redaction, never logged.

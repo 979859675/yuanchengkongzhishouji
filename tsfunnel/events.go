@@ -102,7 +102,7 @@ func userLogf(format string, args ...any) {
 func routeLabel(path string) string {
 	switch path {
 	case "/", "/health", "/mcp",
-		"/oauth/register", "/oauth/authorize", "/oauth/token",
+		"/oauth/device", "/oauth/verify", "/oauth/register", "/oauth/authorize", "/oauth/token",
 		"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
 		"/.well-known/oauth-authorization-server", "/.well-known/openid-configuration":
 		return path

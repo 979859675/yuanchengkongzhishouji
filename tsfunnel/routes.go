@@ -64,11 +64,12 @@ func (a *App) handleServerMetadata(w http.ResponseWriter, r *http.Request) {
 	base := a.baseURL(r)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issuer":                                base,
+		"device_authorization_endpoint":         base + "/oauth/device",
 		"authorization_endpoint":                base + "/oauth/authorize",
 		"token_endpoint":                        base + "/oauth/token",
 		"registration_endpoint":                 base + "/oauth/register",
 		"response_types_supported":              []string{"code"},
-		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
+		"grant_types_supported":                 []string{"authorization_code", "refresh_token", deviceGrantType},
 		"token_endpoint_auth_methods_supported": []string{"none", "client_secret_post", "client_secret_basic"},
 		"code_challenge_methods_supported":      []string{"S256"},
 		"scopes_supported":                      []string{"phone:read", "phone:control"},
@@ -109,7 +110,25 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if len(redirects) == 0 {
+	// A device-only client has no browser callback.
+	grants := []string{"authorization_code", "refresh_token"}
+	responses := []string{"code"}
+	if requested, ok := body["grant_types"].([]any); ok {
+		device, code := false, false
+		for _, g := range requested {
+			device = device || g == deviceGrantType
+			code = code || g == "authorization_code"
+		}
+		if device {
+			if !code {
+				grants = []string{"refresh_token"}
+				responses = []string{}
+				redirects = []string{}
+			}
+			grants = append(grants, deviceGrantType)
+		}
+	}
+	if len(redirects) == 0 && len(responses) > 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_redirect_uri", "error_description": "redirect_uris is required"})
 		return
 	}
@@ -124,8 +143,8 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 		SecretRequired:          clientSecret != "",
 		ClientName:              clientName,
 		RedirectURIs:            redirects,
-		GrantTypes:              []string{"authorization_code", "refresh_token"},
-		ResponseTypes:           []string{"code"},
+		GrantTypes:              grants,
+		ResponseTypes:           responses,
 		TokenEndpointAuthMethod: authMethod,
 		CreatedAt:               a.now().Unix(),
 	}

@@ -246,6 +246,8 @@ func (a *App) handleToken(w http.ResponseWriter, r *http.Request) {
 	}
 	form := parseTokenForm(r, raw)
 	switch form.Get("grant_type") {
+	case deviceGrantType:
+		a.exchangeDevice(w, r, form)
 	case "authorization_code":
 		a.exchangeCode(w, r, form)
 	case "refresh_token":

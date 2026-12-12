@@ -122,6 +122,7 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	tokens = len(a.state.Tokens)
 	a.state.Clients = make(map[string]OAuthClient)
 	a.state.Tokens = make(map[string]TokenRecord)
+	clear(a.devices)
 	a.authCodes = make(map[string]AuthCodeRecord)
 	err = a.saveStateLocked()
 	a.mu.Unlock()
@@ -144,6 +145,11 @@ func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) 
 		}
 	}
 	hadCode := false
+	for key, g := range a.devices {
+		if g.clientID == clientID {
+			delete(a.devices, key)
+		}
+	}
 	for code, rec := range a.authCodes {
 		if rec.ClientID == clientID {
 			delete(a.authCodes, code)

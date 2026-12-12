@@ -71,6 +71,7 @@ type App struct {
 	// stateReadOnly is set when the state file exists but could neither be
 	// read nor moved aside. Nothing is written over it.
 	stateReadOnly bool
+	devices       map[string]*deviceGrant
 	authCodes     map[string]AuthCodeRecord
 	localRPCURL   string
 	// link seals everything exchanged with the Android app over loopback.
@@ -206,6 +207,7 @@ func setupAndroidNetworkEnv() {
 func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a := &App{
 		statePath:   filepath.Join(stateDir, "mcp-state.json"),
+		devices:     make(map[string]*deviceGrant),
 		authCodes:   make(map[string]AuthCodeRecord),
 		localRPCURL: localRPCURL,
 		link:        newLocalLink(localSecret),
@@ -293,6 +295,12 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/.well-known/oauth-authorization-server", "/.well-known/openid-configuration":
 		a.handleServerMetadata(w, r)
+		return
+	case "/oauth/device":
+		a.handleDevice(w, r)
+		return
+	case "/oauth/verify":
+		a.handleVerify(w, r)
 		return
 	case "/oauth/register":
 		a.handleRegister(w, r)

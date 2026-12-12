@@ -359,6 +359,8 @@ final class MainUi {
                 ui.setupPrompt = "Help me connect my Android phone via DroidPod at " + url
                         + " using Streamable HTTP and OAuth. "
                         + (tailnetOnly ? "The MCP client must be on my tailnet. " : "")
+                        + "If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read without a localhost callback. "
+                        + "Show me the request code and verification link, keep tokens private and poll for approval. "
                         + "If you cannot add a remote MCP server, guide me through connector settings. "
                         + "I will enter the pairing code only on the DroidPod consent page. "
                         + "Once authorized, call phone_status and report any setup issues.";

@@ -122,6 +122,10 @@ func (a *App) readStateLocked() {
 // The caller holds a.mu.
 func (a *App) pruneUnlinkedLocked(keep string) int {
 	linked := a.connectedLocked()
+	a.expireDevicesLocked(a.now())
+	for _, g := range a.devices {
+		linked[g.clientID] = true
+	}
 	for _, rec := range a.authCodes {
 		linked[rec.ClientID] = true
 	}

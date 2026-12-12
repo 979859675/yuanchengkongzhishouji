@@ -84,6 +84,8 @@ button:disabled{opacity:.48;cursor:default}
 <p id="message" role="status"></p>
 <details id="review" hidden><summary>Review setup prompt</summary><p id="generated"></p></details>
 <p>Paste the prompt into your agent or add the URL in its connector settings. Check the address against your phone before approving.</p>
+<details><summary>Does your agent show a request code or a blocked localhost page?</summary>
+<p>Check whether the agent can call phone_status first. If it cannot connect and supports OAuth Device Flow, ask it to use that flow. Open the verification link and match the request code to the one in your agent. Check the permissions before approving. Return to the agent for confirmation.</p></details>
 <p>Enter the six-digit pairing code only on the DroidPod consent page. Never paste it into chat.</p>
 <details><summary>Already paired?</summary><p>Unlock the phone and ask your agent to open Calculator and show you the result of 123 × 456.</p></details>
 <noscript>Copy the full MCP URL from DroidPod. The two-name helper requires JavaScript.</noscript>
@@ -116,7 +118,7 @@ function updateAddress() {
   const url = 'https://' + names.join('.') + '.ts.net/mcp';
   address.textContent = url;
   generated.textContent = 'Help me connect my Android phone via DroidPod at ' + url
-    + ' using Streamable HTTP and OAuth. If you cannot add a remote MCP server, guide me through connector settings.'
+    + ' using Streamable HTTP and OAuth. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings.'
     + ' I will enter the pairing code only on the DroidPod consent page.'
     + ' Once authorized, call phone_status and report any setup issues.';
 }

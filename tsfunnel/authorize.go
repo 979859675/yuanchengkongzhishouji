@@ -268,6 +268,7 @@ func pkceProblem(challenge, method string) string {
 }
 
 type consentData struct {
+	UserCode            string
 	ClientName          string
 	ClientID            string
 	RedirectURI         string
@@ -334,29 +335,48 @@ func renderConsent(w http.ResponseWriter, status int, d consentData) {
 		b.WriteString(consentBrandMark + "<h1>Connect to DroidPod</h1></div>\n")
 		b.WriteString("<p><strong>" + name + "</strong> wants to connect to this Android phone. If you approve, " + scopeSummary(d.Scope) + ".</p>\n")
 		b.WriteString("<dl>\n<dt>Client</dt><dd>" + name + "</dd>\n")
-		b.WriteString("<dt>Returns to</dt><dd>" + esc(d.RedirectURI) + "</dd>\n")
+		if d.UserCode != "" {
+			b.WriteString("<dt>Request code</dt><dd>" + esc(d.UserCode) + "</dd>")
+		} else {
+			b.WriteString("<dt>Returns to</dt><dd>" + esc(d.RedirectURI) + "</dd>\n")
+		}
 		b.WriteString("<dt>Permissions</dt><dd>" + esc(d.Scope) + "</dd>\n</dl>\n")
 		if d.Error != "" {
 			b.WriteString(`<div class="err" role="alert">` + esc(d.Error) + "</div>\n")
 		}
-		b.WriteString(`<form method="POST" action="/oauth/authorize" autocomplete="off">` + "\n")
-		for _, f := range [][2]string{
-			{"client_id", d.ClientID},
-			{"redirect_uri", d.RedirectURI},
-			{"state", d.State},
-			{"code_challenge", d.CodeChallenge},
-			{"code_challenge_method", d.CodeChallengeMethod},
-			{"scope", d.Scope},
-		} {
-			b.WriteString(`<input type="hidden" name="` + f[0] + `" value="` + esc(f[1]) + `">` + "\n")
+		if d.UserCode != "" {
+			b.WriteString(`<p>Only approve a request you started. Check that the request code above matches the one in your agent.</p><br>
+<form method="POST" action="/oauth/verify" autocomplete="off"><input type="hidden" name="user_code" value="` + esc(d.UserCode) + `">`)
+		} else {
+			b.WriteString(`<form method="POST" action="/oauth/authorize" autocomplete="off">` + "\n")
+			for _, f := range [][2]string{
+				{"client_id", d.ClientID},
+				{"redirect_uri", d.RedirectURI},
+				{"state", d.State},
+				{"code_challenge", d.CodeChallenge},
+				{"code_challenge_method", d.CodeChallengeMethod},
+				{"scope", d.Scope},
+			} {
+				b.WriteString(`<input type="hidden" name="` + f[0] + `" value="` + esc(f[1]) + `">` + "\n")
+			}
 		}
 		b.WriteString(`<label for="pairing_code">Pairing code</label>
 <input type="text" id="pairing_code" name="pairing_code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="000 000" required autofocus>
 <p class="hint">Enter the 6-digit code shown in the DroidPod app on the phone.</p>
-<button type="submit">Approve and connect</button>
-</form>`)
+<button type="submit">Approve and connect</button>`)
+		if d.UserCode != "" {
+			b.WriteString(`<button style="background:#353d47" name="deny" value="1" formnovalidate>Decline</button>`)
+		}
+		b.WriteString("</form>")
 	}
-	b.WriteString(consentTail)
+	writeConsentPage(w, status, b.String(), d.UserCode != "")
+}
+
+func writeConsentPage(w http.ResponseWriter, status int, page string, device bool) {
+	tail := consentTail
+	if device {
+		tail = strings.Replace(tail, "PKCE S256", "Device Flow", 1)
+	}
 
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
@@ -364,7 +384,7 @@ func renderConsent(w http.ResponseWriter, status int, d consentData) {
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
 	w.WriteHeader(status)
-	_, _ = io.WriteString(w, b.String())
+	_, _ = io.WriteString(w, page+tail)
 }
 
 func plural(n int, unit string) string {
@@ -457,23 +477,7 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch res, wait := a.checkPairingCode(r.PostForm.Get("pairing_code")); res {
-	case pairingOK:
-	case pairingLocked:
-		log.Printf("[OAuth] Pairing locked out for %s (client=%s)", wait.Round(time.Second), d.ClientID)
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
-		d.Error = "Too many incorrect codes. Pairing is locked for now; try again in " + formatWait(wait) + "."
-		renderConsent(w, http.StatusTooManyRequests, d)
-		return
-	case pairingUnavailable:
-		log.Printf("[OAuth] Pairing code unavailable (client=%s)", d.ClientID)
-		d.Error = "The phone did not provide its pairing code. Make sure the DroidPod app is running, then try again."
-		renderConsent(w, http.StatusServiceUnavailable, d)
-		return
-	default:
-		log.Printf("[OAuth] Pairing code mismatch (client=%s)", d.ClientID)
-		d.Error = "That pairing code does not match. Check the 6-digit code shown in the DroidPod app and try again."
-		renderConsent(w, http.StatusUnauthorized, d)
+	if !a.approvePairing(w, d, r.PostForm.Get("pairing_code")) {
 		return
 	}
 
@@ -500,4 +504,27 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	u.RawQuery = q.Encode()
 	log.Printf("[OAuth] Approved client=%s", d.ClientID)
 	http.Redirect(w, r, u.String(), http.StatusFound)
+}
+
+func (a *App) approvePairing(w http.ResponseWriter, d consentData, input string) bool {
+	switch res, wait := a.checkPairingCode(input); res {
+	case pairingOK:
+		return true
+	case pairingLocked:
+		log.Printf("[OAuth] Pairing locked out for %s (client=%s)", wait.Round(time.Second), d.ClientID)
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+		d.Error = "Too many incorrect codes. Pairing is locked for now; try again in " + formatWait(wait) + "."
+		renderConsent(w, http.StatusTooManyRequests, d)
+		return false
+	case pairingUnavailable:
+		log.Printf("[OAuth] Pairing code unavailable (client=%s)", d.ClientID)
+		d.Error = "The phone did not provide its pairing code. Make sure the DroidPod app is running, then try again."
+		renderConsent(w, http.StatusServiceUnavailable, d)
+		return false
+	default:
+		log.Printf("[OAuth] Pairing code mismatch (client=%s)", d.ClientID)
+		d.Error = "That pairing code does not match. Check the 6-digit code shown in the DroidPod app and try again."
+		renderConsent(w, http.StatusUnauthorized, d)
+		return false
+	}
 }
