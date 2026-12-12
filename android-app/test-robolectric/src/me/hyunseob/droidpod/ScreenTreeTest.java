@@ -347,42 +347,42 @@ public class ScreenTreeTest {
         log.text(a.capture("{}"));
 
         log.title("which ids still name a view (the latest tree is the 3000s)");
-        log.text(resolve(a, 1002) + resolve(a, 2002) + resolve(a, 3001) + resolve(a, 3002) + resolve(a, 3006)
+        log.text(resolve(a, 1002) + resolve(a, 2002) + resolve(a, 3001) + resolve(a, 3004) + resolve(a, 3005)
                 + resolve(a, 3000) + resolve(a, 0) + resolve(a, -1) + resolve(a, 103002));
 
         log.title("after the views change");
         box.info.setText("hello there");
         secret.info.setText("");
-        log.text("  the field's text changed: " + resolve(a, 3003).trim() + "\n");
-        log.text("  the password was cleared: " + resolve(a, 3004).trim() + "\n");
+        log.text("  the field's text changed: " + resolve(a, 3002).trim() + "\n");
+        log.text("  the password was cleared: " + resolve(a, 3003).trim() + "\n");
         title.info.setText("Bob");
-        log.text("  the title's text changed: " + resolve(a, 3005).trim() + "\n");
+        log.text("  the title's text changed: " + resolve(a, 3004).trim() + "\n");
         title.info.setText("Alice");
-        log.text("  and changed back: " + resolve(a, 3005).trim() + "\n");
+        log.text("  and changed back: " + resolve(a, 3004).trim() + "\n");
         send.info.setContentDescription("Send");
-        log.text("  the button's description changed: " + resolve(a, 3002).trim() + "\n");
+        log.text("  the button's description changed: " + resolve(a, 3001).trim() + "\n");
         send.info.setContentDescription("Send message");
         send.info.setViewIdResourceName(CHAT + ":id/send_button");
-        log.text("  the button's id changed: " + resolve(a, 3002).trim() + "\n");
+        log.text("  the button's id changed: " + resolve(a, 3001).trim() + "\n");
         send.info.setViewIdResourceName(CHAT + ":id/send");
         send.info.setClassName("android.widget.ImageButton");
-        log.text("  the button's class changed: " + resolve(a, 3002).trim() + "\n");
+        log.text("  the button's class changed: " + resolve(a, 3001).trim() + "\n");
         send.info.setClassName("android.widget.Button");
         send.info.setClickable(false);
         send.info.setBoundsInScreen(new Rect(0, 0, 50, 20));
-        log.text("  the button moved and cannot be clicked: " + resolve(a, 3002).trim() + "\n");
+        log.text("  the button moved and cannot be clicked: " + resolve(a, 3001).trim() + "\n");
         send.info.setVisibleToUser(false);
-        log.text("  the button is off screen: " + resolve(a, 3002).trim() + "\n");
+        log.text("  the button is off screen: " + resolve(a, 3001).trim() + "\n");
         send.info.setVisibleToUser(true);
         shadowOf(send.info).setRefreshReturnValue(false);
-        log.text("  the button is gone: " + resolve(a, 3002).trim() + "\n");
+        log.text("  the button is gone: " + resolve(a, 3001).trim() + "\n");
         shadowOf(send.info).setRefreshReturnValue(true);
 
         Node other = view(SETTINGS, "FrameLayout", 0, 0, 320, 470);
         a.clear().app("Settings", other);
-        log.text("  another window is in front: " + resolve(a, 3002).trim() + "\n");
+        log.text("  another window is in front: " + resolve(a, 3001).trim() + "\n");
         a.clear();
-        log.text("  nothing is in front: " + resolve(a, 3002).trim() + "\n");
+        log.text("  nothing is in front: " + resolve(a, 3001).trim() + "\n");
         Golden.check("tree-node-ids", log.text());
     }
 

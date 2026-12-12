@@ -1,0 +1,18 @@
+== Android names no active root and no window has focus: the first app window
+  {"format":"compact","package":"com.android.settings","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Status bar","bounds":[0,0,320,24]},{"type":"app","package":"com.android.settings","title":"Permission","bounds":[40,100,280,300]},{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470]}],"truncated":false,"node_count":1}
+    [1001] Button "Allow" click [40,260,280,300]
+== the chat has focus
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Status bar","bounds":[0,0,320,24]},{"type":"app","package":"com.android.settings","title":"Permission","bounds":[40,100,280,300]},{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470]}],"truncated":false,"node_count":1}
+    [2001] Button "Send" click [0,0,100,40]
+== the chat is active, the status bar has focus: the tree is the bar's, the package the chat's
+  {"format":"compact","package":"com.example.chat","tree_package":"com.android.systemui","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Status bar","bounds":[0,0,320,24]},{"type":"app","package":"com.android.settings","title":"Permission","bounds":[40,100,280,300]},{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":1}
+    [3001] TextView "12:00" [0,0,60,24]
+== Android names the dialog's root as the active one
+  {"format":"compact","package":"com.example.chat","tree_package":"com.android.settings","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Status bar","bounds":[0,0,320,24]},{"type":"app","package":"com.android.settings","title":"Permission","bounds":[40,100,280,300]},{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":1}
+    [4001] Button "Allow" click [40,260,280,300]
+== only a system window: the last app seen in front is still the package
+  {"format":"compact","package":"com.example.chat","tree_package":"com.android.systemui","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Lock screen","bounds":[0,0,320,470]}],"truncated":false,"node_count":1}
+    [5001] TextView "Swipe up to unlock" [0,0,320,40]
+== an app window without content
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","title":"Empty","bounds":[0,0,320,470]}],"truncated":false,"node_count":0,"error":"no_active_window"}
+    (no lines)

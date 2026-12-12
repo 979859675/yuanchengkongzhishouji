@@ -1,0 +1,46 @@
+== fields, hints and passwords
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":21}
+    [1001] EditText hint="Search" click edit [0,0,320,40]
+    [1002] EditText hint="Name" edit [0,40,320,80]
+    [1003] EditText "Alice" edit focus [0,80,320,120]
+    [1004] EditText hint="Email" edit [0,120,320,160]
+    [1005] EditText hint="Shown as a hint, no hint text set" edit [0,160,320,200]
+    [1006] TextView "Label" [0,200,320,220]
+    [1007] EditText #password edit password(filled) [0,220,320,240]
+    [1008] EditText hint="Password" edit password [0,240,320,260]
+    [1009] EditText edit password(filled) [0,260,320,280]
+    [1010] EditText edit password(filled) [0,280,320,300]
+    [1011] EditText edit password(filled) [0,300,320,320]
+    [1012] EditText edit password(filled) [0,320,320,340]
+    [1013] EditText "1234" edit [0,340,320,360]
+    [1014] EditText "alice@example.com" edit [0,360,320,380]
+    [1015] TextView "two\nlines\nhere" [0,380,320,400]
+    [1016] TextView "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789…" [0,400,320,410]
+    [1017] Button "Send" click [0,410,160,430]
+    [1018] Button "Send" desc="Send the message" click [160,410,320,430]
+    [1019] CheckBox "Remember me" click checked [0,430,160,450]
+    [1020] View #no_package_prefix click [160,430,320,450]
+    [1021] Button click [0,450,160,470]
+== the same as JSON
+  {"format":"json","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":21}
+    {"id":2001,"cls":"EditText","hint":"Search","clickable":true,"editable":true,"bounds":[0,0,320,40]}
+    {"id":2002,"cls":"EditText","hint":"Name","editable":true,"bounds":[0,40,320,80]}
+    {"id":2003,"cls":"EditText","text":"Alice","editable":true,"focused":true,"bounds":[0,80,320,120]}
+    {"id":2004,"cls":"EditText","hint":"Email","editable":true,"bounds":[0,120,320,160]}
+    {"id":2005,"cls":"EditText","hint":"Shown as a hint, no hint text set","editable":true,"bounds":[0,160,320,200]}
+    {"id":2006,"cls":"TextView","text":"Label","bounds":[0,200,320,220]}
+    {"id":2007,"cls":"EditText","res_id":"password","editable":true,"password":true,"bounds":[0,220,320,240]}
+    {"id":2008,"cls":"EditText","hint":"Password","editable":true,"password":true,"bounds":[0,240,320,260]}
+    {"id":2009,"cls":"EditText","editable":true,"password":true,"bounds":[0,260,320,280]}
+    {"id":2010,"cls":"EditText","editable":true,"password":true,"bounds":[0,280,320,300]}
+    {"id":2011,"cls":"EditText","editable":true,"password":true,"bounds":[0,300,320,320]}
+    {"id":2012,"cls":"EditText","editable":true,"password":true,"bounds":[0,320,320,340]}
+    {"id":2013,"cls":"EditText","text":"1234","editable":true,"bounds":[0,340,320,360]}
+    {"id":2014,"cls":"EditText","text":"alice@example.com","editable":true,"bounds":[0,360,320,380]}
+    {"id":2015,"cls":"TextView","text":"two\nlines\r\nhere","bounds":[0,380,320,400]}
+    {"id":2016,"cls":"TextView","text":"012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789…","desc":"012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789…","bounds":[0,400,320,410]}
+    {"id":2017,"cls":"Button","text":"Send","desc":"Send","clickable":true,"bounds":[0,410,160,430]}
+    {"id":2018,"cls":"Button","text":"Send","desc":"Send the message","clickable":true,"bounds":[160,410,320,430]}
+    {"id":2019,"cls":"CheckBox","text":"Remember me","clickable":true,"checked":true,"bounds":[0,430,160,450]}
+    {"id":2020,"cls":"View","res_id":"no_package_prefix","clickable":true,"bounds":[160,430,320,450]}
+    {"id":2021,"cls":"Button","clickable":true,"bounds":[0,450,160,470]}

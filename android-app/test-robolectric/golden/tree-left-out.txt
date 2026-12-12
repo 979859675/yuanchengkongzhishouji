@@ -1,0 +1,54 @@
+== nothing on screen
+  {"format":"compact","package":"","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[],"truncated":false,"node_count":0,"error":"no_active_window"}
+    (no lines)
+  {"format":"json","package":"","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[],"truncated":false,"node_count":0,"error":"no_active_window"}
+    (no nodes)
+== a password manager is in front
+  {"format":"compact","package":"com.x8bit.bitwarden","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.x8bit.bitwarden","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":0,"error":"blocked_app","blocked_package":"com.x8bit.bitwarden"}
+    (no lines)
+  {"format":"json","package":"com.x8bit.bitwarden","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.x8bit.bitwarden","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":0,"error":"blocked_app","blocked_package":"com.x8bit.bitwarden"}
+    (no nodes)
+== the same with Sensitive App Guard off
+  {"format":"compact","package":"com.x8bit.bitwarden","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.x8bit.bitwarden","title":"Bitwarden","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":1}
+    [5001] TextView "Master password" [0,0,320,40]
+== a password manager's view inside another app's window
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":2,"hidden_protected":1}
+    [6001] TextView "Alice" [0,0,320,40]
+    [6002] Button "Send" click [0,100,100,140]
+== a password manager in the other half of a split screen
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true},{"type":"app","package":"com.x8bit.bitwarden","bounds":[0,235,320,470]}],"truncated":false,"node_count":0,"error":"blocked_app","blocked_package":"com.x8bit.bitwarden"}
+    (no lines)
+== the notification shade over a chat, with a password manager's notification in it
+  {"format":"compact","package":"com.example.chat","tree_package":"com.android.systemui","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Notification shade","bounds":[0,0,320,470]},{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470]}],"truncated":false,"node_count":4,"hidden_protected":4}
+    [8001] TextView "Notifications" [0,0,320,30]
+    [8002] FrameLayout click [0,30,320,90]
+    [8003] FrameLayout "Alice | See you at 7" click [0,90,320,150]
+    [8004] EditText edit [0,190,320,230]
+  {"format":"json","package":"com.example.chat","tree_package":"com.android.systemui","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Notification shade","bounds":[0,0,320,470]},{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470]}],"truncated":false,"node_count":8,"hidden_protected":4}
+    {"id":9001,"cls":"FrameLayout","bounds":[0,0,320,470]}
+    {"id":9002,"cls":"TextView","text":"Notifications","bounds":[0,0,320,30]}
+    {"id":9003,"cls":"FrameLayout","clickable":true,"bounds":[0,30,320,90]}
+    {"id":9004,"cls":"TextView","bounds":[0,30,320,50]}
+    {"id":9005,"cls":"TextView","bounds":[0,50,320,90]}
+    {"id":9006,"cls":"FrameLayout","text":"Alice | See you at 7","clickable":true,"bounds":[0,90,320,150]}
+    {"id":9007,"cls":"ImageView","bounds":[0,150,40,190]}
+    {"id":9008,"cls":"EditText","editable":true,"bounds":[0,190,320,230]}
+== the shade loses focus: the app window is read, where the same words are the app's own
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"system","package":"com.android.systemui","title":"Notification shade","bounds":[0,0,320,470]},{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470]}],"truncated":false,"node_count":1}
+    [10001] TextView "Your code is 493817" [0,0,320,40]
+== DroidPod's own screen: the code and the webhook are blanked out
+  {"format":"compact","package":"me.hyunseob.droidpod","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"me.hyunseob.droidpod","title":"DroidPod","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":5}
+    [11001] TextView "Pairing code" [0,0,320,40]
+    [11002] TextView "[hidden]" desc="Pairing code [hidden]" [0,40,320,80]
+    [11003] EditText "[hidden]" edit [0,80,320,120]
+    [11004] EditText hint="[hidden]" edit [0,120,320,160]
+    [11005] Button "Pause" click [0,160,320,200]
+== the same digits in another app are that app's own
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":1}
+    [12001] TextView "My code is 123456" [0,0,320,40]
+== eight windows: DroidPod's overlays are not listed, the list stops at five, the keyboard is noticed
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":true,"windows":[{"type":"ime","package":"com.example.keyboard","title":"Keyboard","bounds":[0,300,320,470]},{"type":"overlay","package":"com.example.magnifier","title":"Magnifier","bounds":[0,0,50,50]},{"type":"system","package":"com.android.systemui","title":"Status bar","bounds":[0,0,320,24]},{"type":"system","title":"Navigation bar","bounds":[0,446,320,470]},{"type":"divider","title":"A title that is longer than sixty characters, which is where…","bounds":[0,233,320,237]}],"truncated":false,"node_count":1}
+    [13001] EditText hint="Message" edit focus [0,260,320,300]
+== a keyboard window without a size does not count as showing
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"ime","package":"com.example.keyboard","title":"Keyboard","bounds":[0,0,0,0]},{"type":"overlay","package":"com.example.magnifier","title":"Magnifier","bounds":[0,0,50,50]},{"type":"system","package":"com.android.systemui","title":"Status bar","bounds":[0,0,320,24]},{"type":"system","title":"Navigation bar","bounds":[0,446,320,470]},{"type":"divider","title":"A title that is longer than sixty characters, which is where…","bounds":[0,233,320,237]}],"truncated":false,"node_count":1}
+    (1 lines)

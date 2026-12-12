@@ -1,0 +1,37 @@
+== a chat of 40 messages, 12 nodes allowed
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":true,"node_count":12,"omitted":34}
+    [1001] ImageButton desc="Back" click [0,0,40,40]
+    [1002] TextView "Alice" [40,0,320,40]
+    [1003] RecyclerView scroll [0,40,320,420]
+    [1004] TextView "message 0" [0,40,320,49]
+    [1005] TextView "message 1" [0,49,320,58]
+    [1006] TextView "message 2" [0,58,320,67]
+    [1007] TextView "message 3" [0,67,320,76]
+    [1008] TextView "message 4" [0,76,320,85]
+    [1009] TextView "message 5" [0,85,320,94]
+    [1010] EditText hint="Message" click edit [0,420,270,470]
+    [1011] ImageButton desc="Send" click [270,420,320,470]
+    [1012] TextView "jump to latest" click [0,340,320,349]
+== fewer than 10 allowed is 10
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":true,"node_count":10,"omitted":36}
+    [2001] ImageButton desc="Back" click [0,0,40,40]
+    [2002] TextView "Alice" [40,0,320,40]
+    [2003] RecyclerView scroll [0,40,320,420]
+    [2004] TextView "message 0" [0,40,320,49]
+    [2005] TextView "message 1" [0,49,320,58]
+    [2006] TextView "message 2" [0,58,320,67]
+    [2007] TextView "message 3" [0,67,320,76]
+    [2008] EditText hint="Message" click edit [0,420,270,470]
+    [2009] ImageButton desc="Send" click [270,420,320,470]
+    [2010] TextView "jump to latest" click [0,340,320,349]
+== the default allows 120, so all 46 fit
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Chat","bounds":[0,0,320,470],"active":true}],"truncated":false,"node_count":46}
+    (46 lines)
+== 70 levels of nesting, 400 nodes allowed: it stops at level 60
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Deep","bounds":[0,0,320,470],"active":true}],"truncated":true,"node_count":0}
+    (no lines)
+    ...
+    (no lines)
+== 2100 views under one parent: reading stops after 2000, and 300 is the most a tree holds
+  {"format":"compact","package":"com.example.chat","screen_on":true,"is_locked":false,"ime_visible":false,"windows":[{"type":"app","package":"com.example.chat","title":"Wide","bounds":[0,0,320,470],"active":true}],"truncated":true,"node_count":300,"omitted":1699}
+    (300 lines)
