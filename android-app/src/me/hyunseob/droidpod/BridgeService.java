@@ -596,11 +596,7 @@ public class BridgeService extends Service {
 
     /** Whole days remaining before the Tailscale node key expires, or -1 if expiry is disabled. */
     public static int daysUntilKeyExpiry() {
-        long exp = BridgeState.get().tsKeyExpiryAt;
-        if (exp <= 0L) return -1;
-        long remainSec = exp - (System.currentTimeMillis() / 1000L);
-        if (remainSec <= 0L) return 0;
-        return (int) Math.max(1L, (remainSec + 86399L) / 86400L);
+        return Alerts.daysUntilKeyExpiry(BridgeState.get().tsKeyExpiryAt, System.currentTimeMillis() / 1000L);
     }
 
     /** Clears the background-kill notice after the user acknowledges it in the UI. */
@@ -1151,120 +1147,16 @@ public class BridgeService extends Service {
     }
 
     /**
-     * Turns one of tsfunnel's events into the state the UI shows. An event is
-     * a line tsfunnel marked with this launch's event tag (events.go); the
-     * marker has to open the line.
+     * Applies one of tsfunnel's events: {@link TsEvents} says what it does to
+     * the state, and the status and the alert follow from that.
      */
     private void handleTsEvent(String event) {
-        String v;
-        if ((v = marker(event, "FUNNEL_HELP_URL=")) != null) {
-            String link = SafeUrls.tailscaleOrEmpty(v);
-            BridgeState.update(bs -> bs.funnelHelpUrl = link);
-        } else if ((v = marker(event, "FUNNEL_ERROR=")) != null) {
-            String error = v;
-            BridgeState.update(bs -> bs.setupError = error);
-            updateStatus("Funnel is not enabled for this tailnet yet.");
-        } else if ((v = marker(event, "TAILNET_ERROR=")) != null) {
-            String error = v;
-            BridgeState.update(bs -> bs.setupError = error);
-            updateStatus("MagicDNS and HTTPS certificates are not enabled for this tailnet yet.");
-        } else if (event.equals("FUNNEL_LISTENING") || event.equals("TAILNET_LISTENING")) {
-            BridgeState.update(bs -> {
-                bs.setupError = "";
-                bs.funnelHelpUrl = "";
-            });
-        } else if ((v = marker(event, "MCP_URL=")) != null) {
-            String url = v;
-            BridgeState.update(bs -> {
-                bs.mcpUrl = url;
-                bs.authUrl = "";
-            });
-            updateStatus(MODE_TAILNET.equals(networkMode(this))
-                    ? "Joined the tailnet. Starting the Tailnet-only listener…"
-                    : "Joined the tailnet. Opening Funnel…");
-        } else if (marker(event, "CERT_PROVISIONING=") != null) {
-            BridgeState.update(bs -> {
-                bs.certProvisioning = true;
-                if (bs.certProvisioningSince == 0L) bs.certProvisioningSince = SystemClock.elapsedRealtime();
-            });
-            updateStatus("Getting a Let's Encrypt certificate… The first time can take a minute.");
-        } else if ((v = marker(event, "CERT_ERROR=")) != null) {
-            updateStatus("Certificate request failed, retrying: " + v);
-        } else if (marker(event, "CERT_READY=") != null) {
-            BridgeState.update(bs -> {
-                bs.certProvisioning = false;
-                bs.certProvisioningSince = 0L;
-            });
-        } else if (event.startsWith("READY Funnel listening")) {
-            BridgeState.update(bs -> {
-                bs.funnelReady = true;
-                bs.tsOnline = true;
-                bs.tsKeyExpired = false;
-                bs.authUrl = "";
-            });
-            updateStatus("Serving MCP over Tailscale Funnel.");
-            refreshAlertNotification(this);
-        } else if (event.startsWith("READY Tailnet-only listening")) {
-            BridgeState.update(bs -> {
-                bs.funnelReady = true;
-                bs.tsOnline = true;
-                bs.tsKeyExpired = false;
-                bs.authUrl = "";
-            });
-            updateStatus("Serving MCP on your Tailnet only.");
-            refreshAlertNotification(this);
-        } else if ((v = marker(event, "TS_NEEDS_LOGIN=")) != null) {
-            String link = SafeUrls.tailscaleOrEmpty(v);
-            BridgeState.update(bs -> {
-                bs.funnelReady = false;
-                bs.tsOnline = false;
-                bs.authUrl = link;
-            });
-            updateStatus("Tailscale sign-in required. Open DroidPod to reconnect.");
-            refreshAlertNotification(this);
-        } else if ((v = marker(event, "TS_OFFLINE=")) != null) {
-            boolean keyExpired = "key_expired".equals(v);
-            boolean needsLogin = "needs_login".equals(v);
-            BridgeState now = BridgeState.update(bs -> {
-                bs.tsOnline = false;
-                if (keyExpired) bs.tsKeyExpired = true;
-                if (keyExpired || needsLogin) bs.funnelReady = false;
-            });
-            if (keyExpired) {
-                updateStatus("Tailscale key expired. Sign in again to reconnect.");
-            } else if (needsLogin) {
-                updateStatus("Tailscale sign-in required.");
-            } else if (now.funnelReady) {
-                updateStatus("Tailscale connection interrupted. Reconnecting…");
-            }
-            refreshAlertNotification(this);
-        } else if (event.equals("TS_ONLINE")) {
-            BridgeState now = BridgeState.update(bs -> {
-                bs.tsOnline = true;
-                bs.tsKeyExpired = false;
-                bs.authUrl = "";
-                if (!bs.mcpUrl.isEmpty()) bs.funnelReady = true;
-            });
-            if (!now.mcpUrl.isEmpty()) {
-                updateStatus(MODE_TAILNET.equals(networkMode(this))
-                        ? "Serving MCP on your Tailnet only."
-                        : "Serving MCP over Tailscale Funnel.");
-            }
-            refreshAlertNotification(this);
-        } else if ((v = marker(event, "TS_LOGIN_URL=")) != null) {
-            // The sign-in link tsnet prints while the node is logged out.
-            String link = SafeUrls.tailscaleOrEmpty(v);
-            if (!link.isEmpty() && !BridgeState.get().funnelReady) {
-                BridgeState.update(bs -> bs.authUrl = link);
-                updateStatus("Sign in to Tailscale to bring this phone online.");
-                refreshAlertNotification(this);
-            }
-        }
-    }
-
-    /** The value of an event that opens with key, or null for any other event. */
-    private static String marker(String event, String key) {
-        return event.startsWith(key) ? event.substring(key.length()).trim() : null;
+        boolean tailnetOnly = MODE_TAILNET.equals(networkMode(this));
+        long elapsedNow = SystemClock.elapsedRealtime();
+        TsEvents.Outcome[] out = new TsEvents.Outcome[1];
+        BridgeState.update(bs -> out[0] = TsEvents.apply(bs, event, tailnetOnly, elapsedNow));
+        if (out[0].status != null) updateStatus(out[0].status);
+        if (out[0].refreshAlert) refreshAlertNotification(this);
     }
 
     /**
@@ -1794,56 +1686,28 @@ public class BridgeService extends Service {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             boolean batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
 
-            BridgeState st = BridgeState.get();
-            String key = "";
-            String title = "";
-            String body = "";
-
-            if (st.tsKeyExpired) {
-                key = "key_expired";
-                title = "Tailscale key expired";
-                body = "Sign in again and disable key expiry in the Tailscale admin console.";
-            } else if (setupDone && !st.funnelReady && !st.authUrl.isEmpty()) {
-                key = "needs_login:" + st.authUrl;
-                title = "Tailscale sign-in required";
-                body = "Open DroidPod to reconnect this phone to your tailnet.";
-            } else if (setupDone && !batteryOk) {
-                key = "battery_opt";
-                title = "Battery optimization is on";
-                body = "Set DroidPod battery usage to Unrestricted so Android does not stop it.";
-            } else if (st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
-                int days = daysUntilKeyExpiry();
-                key = "key_expiring:" + days;
-                title = "Tailscale key expires soon";
-                body = (days <= 1 ? "Expires within 24 hours." : "Expires in " + days + " days.")
-                        + " Disable key expiry in the Tailscale admin console.";
-            } else if (!st.recentBackgroundKillNotice.isEmpty()) {
-                key = "bg_kill:" + st.recentBackgroundKillNotice;
-                title = "DroidPod was stopped by Android";
-                body = st.recentBackgroundKillNotice;
-            }
-
-            if (key.isEmpty()) {
+            Alerts.Alert alert = Alerts.pick(BridgeState.get(), setupDone, batteryOk, System.currentTimeMillis() / 1000L);
+            if (alert == null) {
                 if (!lastAlertKey.isEmpty()) {
                     lastAlertKey = "";
                     nm.cancel(ALERT_NOTIFICATION_ID);
                 }
                 return;
             }
-            if (key.equals(lastAlertKey)) return;
-            lastAlertKey = key;
+            if (alert.key.equals(lastAlertKey)) return;
+            lastAlertKey = alert.key;
 
             Notification.Builder b = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(ctx, ALERT_CHANNEL_ID)
                     : new Notification.Builder(ctx);
-            Notification alert = b.setContentTitle(title)
-                    .setContentText(body)
-                    .setStyle(new Notification.BigTextStyle().bigText(body))
+            Notification notification = b.setContentTitle(alert.title)
+                    .setContentText(alert.body)
+                    .setStyle(new Notification.BigTextStyle().bigText(alert.body))
                     .setSmallIcon(R.drawable.ic_stat_droidpod)
                     .setContentIntent(launchMainIntent(ctx))
                     .setAutoCancel(true)
                     .build();
-            nm.notify(ALERT_NOTIFICATION_ID, alert);
+            nm.notify(ALERT_NOTIFICATION_ID, notification);
         } catch (Exception e) {
             Log.w(TAG, "refreshAlertNotification failed: " + e.getClass().getSimpleName());
         }
@@ -1878,43 +1742,11 @@ public class BridgeService extends Service {
             boolean batteryOptIgnored,
             boolean postNotifsGranted) throws Exception {
         JSONArray issues = new JSONArray();
-        if (!accessibilityEnabled) {
-            issues.put(issueJson("accessibility_disabled",
-                    "Enable DroidPod under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."));
-        }
-        if (!notifListenerEnabled) {
-            issues.put(issueJson("notification_listener_disabled",
-                    "Enable Notification access for DroidPod under Settings > Notifications > Notification access."));
-        }
-        if (!batteryOptIgnored) {
-            issues.put(issueJson("battery_optimization_active",
-                    "Set DroidPod battery usage to Unrestricted under Settings > Apps > DroidPod > Battery so Android does not stop it in the background."));
-        }
-        BridgeState st = BridgeState.get();
-        if (st.tsKeyExpired) {
-            issues.put(issueJson("tailscale_key_expired",
-                    "The Tailscale node key expired. Open DroidPod to sign in again and disable key expiry in the Tailscale admin console."));
-        } else if (st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
-            int days = daysUntilKeyExpiry();
-            issues.put(issueJson("tailscale_key_expiring_soon",
-                    "Tailscale node key expires in " + days + " day(s). Disable key expiry for this device in the Tailscale admin console."));
-        }
-        if (!st.recentBackgroundKillNotice.isEmpty()) {
-            issues.put(issueJson("background_kill_detected", st.recentBackgroundKillNotice));
-        }
-        if (!postNotifsGranted) {
-            issues.put(issueJson("post_notifications_denied",
-                    "Allow notifications for DroidPod under Settings > Apps > DroidPod > Notifications so the foreground service status stays visible."));
-        }
-        if (!st.setupError.isEmpty()) {
-            issues.put(issueJson("tailscale_setup_incomplete",
-                    "Finish Tailscale setup in the DroidPod app: " + st.setupError));
+        for (StatusIssues.Issue issue : StatusIssues.collect(BridgeState.get(), accessibilityEnabled,
+                notifListenerEnabled, batteryOptIgnored, postNotifsGranted, System.currentTimeMillis() / 1000L)) {
+            issues.put(new JSONObject().put("code", issue.code).put("user_action", issue.userAction));
         }
         return issues;
-    }
-
-    private static JSONObject issueJson(String code, String userAction) throws Exception {
-        return new JSONObject().put("code", code).put("user_action", userAction);
     }
 
     private static String randomHex(int bytes) {
