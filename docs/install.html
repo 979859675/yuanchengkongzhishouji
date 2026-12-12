@@ -92,7 +92,7 @@ button:disabled{opacity:.48;cursor:default}
 </section>
 </div>
 <button id="copy" type="button">Copy guided setup prompt</button>
-<p id="prompt">Read https://github.com/HyunSeob/droidpod/blob/main/SKILL.md and walk me through connecting my Android phone one step at a time. I’ll enter the pairing code only on the consent page.</p>
+<p id="prompt">Read https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.md and guide me through DroidPod setup one step at a time. I’ll enter the pairing code only on the consent page. Verify the connection with phone_status.</p>
 <a href="https://github.com/HyunSeob/droidpod/blob/main/docs/setup.md">Full setup guide</a>
 </main>
 <script>
@@ -117,8 +117,8 @@ function updateAddress() {
   }
   const url = 'https://' + names.join('.') + '.ts.net/mcp';
   address.textContent = url;
-  generated.textContent = 'Help me connect my Android phone via DroidPod at ' + url
-    + ' using Streamable HTTP and OAuth. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings.'
+  generated.textContent = 'Read https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.md and connect my phone at ' + url
+    + ' using Streamable HTTP and OAuth. If a browser callback is unavailable, use Device Flow with phone:read when supported. Otherwise guide me through connector settings.'
     + ' I will enter the pairing code only on the DroidPod consent page.'
     + ' Once authorized, call phone_status and report any setup issues.';
 }

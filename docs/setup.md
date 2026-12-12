@@ -85,7 +85,7 @@ app and tap **Approve and connect**. No separate DroidPod account or password is
 
 If Dots, Pickle or another agent shows a blocked localhost page, ask it to call `phone_status` first.
 If that works, keep the connection. Otherwise, an agent that can make authenticated HTTP requests
-and retain credentials can follow the [Device Flow instructions](../SKILL.md#device-flow-for-direct-http-clients-rfc-8628).
+and retain credentials can follow the [Device Flow instructions](agent-setup.md#device-flow-for-direct-http-clients-rfc-8628).
 A built-in connector must implement this grant to use it.
 
 Open the verification link on the same HTTPS host as the phone’s MCP URL. Match the request code

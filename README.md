@@ -90,13 +90,15 @@ and help with blocked callbacks, see the [full setup guide](docs/setup.md).
 <details>
 <summary>Have your agent walk you through setup</summary>
 
-Paste this into a chat that can read [the setup skill](SKILL.md).
+Paste this into a chat that can read [the agent setup guide](docs/agent-setup.md).
 
 ```text
-Read https://github.com/HyunSeob/droidpod/blob/main/SKILL.md and help me connect my Android phone one step at a time. I’ll enter the pairing code only on the consent page.
+Read https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.md and guide me through DroidPod setup one step at a time. I’ll enter the pairing code only on the consent page. Verify the connection with phone_status.
 ```
 
 </details>
+
+**Already connected?** Install the optional [DroidPod skill](SKILL.md) in your agent’s skills directory as `droidpod/SKILL.md` for screen navigation, inline replies and recovery from interrupted actions.
 
 ## Screenshots
 
@@ -152,7 +154,8 @@ and can request a screenshot when it needs visual context.
 | [Notification webhook](docs/webhook.md) | App filters, payloads and signature verification |
 | [Security and privacy](docs/security.md) | OAuth scopes, pairing, token lifetime and data protection |
 | [Development](docs/development.md) | Architecture, tests, APK builds, signing and releases |
-| [Agent setup skill](SKILL.md) | Instructions for agents helping users connect |
+| [Agent setup guide](docs/agent-setup.md) | Walk a user through pairing and verify the connection |
+| [DroidPod skill](SKILL.md) | Operate a connected phone, verify results and recover from errors |
 
 ## Known limitations
 
