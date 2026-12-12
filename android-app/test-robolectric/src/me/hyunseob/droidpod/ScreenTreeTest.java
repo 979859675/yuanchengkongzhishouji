@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.json.JSONObject;
 import org.junit.Before;
@@ -351,32 +352,35 @@ public class ScreenTreeTest {
                 + resolve(a, 3000) + resolve(a, 0) + resolve(a, -1) + resolve(a, 103002));
 
         log.title("after the views change");
-        box.info.setText("hello there");
-        secret.info.setText("");
+        // Robolectric hands the service copies of the nodes, so each change is made on the copy it kept.
+        AccessibilityNodeInfo heldSend = held(a, 3001);
+        AccessibilityNodeInfo heldTitle = held(a, 3004);
+        held(a, 3002).setText("hello there");
+        held(a, 3003).setText("");
         log.text("  the field's text changed: " + resolve(a, 3002).trim() + "\n");
         log.text("  the password was cleared: " + resolve(a, 3003).trim() + "\n");
-        title.info.setText("Bob");
+        heldTitle.setText("Bob");
         log.text("  the title's text changed: " + resolve(a, 3004).trim() + "\n");
-        title.info.setText("Alice");
+        heldTitle.setText("Alice");
         log.text("  and changed back: " + resolve(a, 3004).trim() + "\n");
-        send.info.setContentDescription("Send");
+        heldSend.setContentDescription("Send");
         log.text("  the button's description changed: " + resolve(a, 3001).trim() + "\n");
-        send.info.setContentDescription("Send message");
-        send.info.setViewIdResourceName(CHAT + ":id/send_button");
+        heldSend.setContentDescription("Send message");
+        heldSend.setViewIdResourceName(CHAT + ":id/send_button");
         log.text("  the button's id changed: " + resolve(a, 3001).trim() + "\n");
-        send.info.setViewIdResourceName(CHAT + ":id/send");
-        send.info.setClassName("android.widget.ImageButton");
+        heldSend.setViewIdResourceName(CHAT + ":id/send");
+        heldSend.setClassName("android.widget.ImageButton");
         log.text("  the button's class changed: " + resolve(a, 3001).trim() + "\n");
-        send.info.setClassName("android.widget.Button");
-        send.info.setClickable(false);
-        send.info.setBoundsInScreen(new Rect(0, 0, 50, 20));
+        heldSend.setClassName("android.widget.Button");
+        heldSend.setClickable(false);
+        heldSend.setBoundsInScreen(new Rect(0, 0, 50, 20));
         log.text("  the button moved and cannot be clicked: " + resolve(a, 3001).trim() + "\n");
-        send.info.setVisibleToUser(false);
+        heldSend.setVisibleToUser(false);
         log.text("  the button is off screen: " + resolve(a, 3001).trim() + "\n");
-        send.info.setVisibleToUser(true);
-        shadowOf(send.info).setRefreshReturnValue(false);
+        heldSend.setVisibleToUser(true);
+        shadowOf(heldSend).setRefreshReturnValue(false);
         log.text("  the button is gone: " + resolve(a, 3001).trim() + "\n");
-        shadowOf(send.info).setRefreshReturnValue(true);
+        shadowOf(heldSend).setRefreshReturnValue(true);
 
         Node other = view(SETTINGS, "FrameLayout", 0, 0, 320, 470);
         a.clear().app("Settings", other);
@@ -384,6 +388,13 @@ public class ScreenTreeTest {
         a.clear();
         log.text("  nothing is in front: " + resolve(a, 3001).trim() + "\n");
         Golden.check("tree-node-ids", log.text());
+    }
+
+    /** The node the service kept for an id of its latest tree. */
+    private static AccessibilityNodeInfo held(A11y a, int nodeId) {
+        Object tree = ReflectionHelpers.getField(a.service, "current");
+        List<?> entries = ReflectionHelpers.getField(tree, "entries");
+        return ReflectionHelpers.getField(entries.get(nodeId % 1000 - 1), "node");
     }
 
     /** What the service makes of a node id a client sends back. */
