@@ -9,6 +9,7 @@ final class MainUiTest {
         tailscaleStep();
         setup();
         cards();
+        connectionNames();
         BridgeState.update(bs -> reset(bs));
     }
 
@@ -52,6 +53,23 @@ final class MainUiTest {
         in.nowSeconds = NOW;
         in.pairingCode = "123456";
         return in;
+    }
+
+    private static void connectionNames() {
+        MainUi.Inputs in = inputs(bs -> {
+            bs.funnelReady = true;
+            bs.mcpUrl = "https://droidpod-1.green-fox.ts.net/mcp";
+        });
+        Check.eq("Device   droidpod-1\nTailnet  green-fox", MainUi.of(in).connectionNames,
+                "show the issued name including any collision suffix");
+        in.paused = true;
+        Check.eq(null, MainUi.of(in).connectionNames, "hide setup names while paused");
+        for (String url : new String[]{"", "https://p.ts.net/mcp", "https://p.t.ts.net:444/mcp",
+                "https://p.t.ts.net/mcp?x", "https://p.t.ts.net.example.org/mcp"}) {
+            MainUi ui = MainUi.of(inputs(bs -> { bs.funnelReady = true; bs.mcpUrl = url; }));
+            Check.eq(null, ui.connectionNames, "do not shorten unsupported addresses");
+            if (!url.isEmpty()) Check.eq(url, ui.urlText, "keep the full address");
+        }
     }
 
     private static void banner() {

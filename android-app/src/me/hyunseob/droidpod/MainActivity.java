@@ -139,8 +139,13 @@ public class MainActivity extends Activity {
     private TextView pairingLockText;
     private TextView pairingUnlockLink;
     private TextView urlText;
+    private TextView connectionNames;
     private TextView copyUrlLink;
     private TextView shareUrlLink;
+    private LinearLayout agentGuide;
+    private TextView agentHint;
+    private Button setupPromptButton;
+    private Button firstPromptButton;
     private TextView clientsText;
     private Button revokeButton;
     private LinearLayout clientsListBox;
@@ -529,12 +534,28 @@ public class MainActivity extends Activity {
         urlHeader.addView(shareUrlLink, wrap());
         connectCard.addView(urlHeader, topMargin(10));
 
+        connectionNames = text("", 15, TEXT, false);
+        connectionNames.setTypeface(Typeface.MONOSPACE);
+        connectionNames.setLineSpacing(dp(4), 1f);
+        connectCard.addView(connectionNames, topMargin(6));
+
         urlText = text("", 13, TEXT, false);
         urlText.setTypeface(Typeface.MONOSPACE);
         urlText.setTextIsSelectable(true);
         urlText.setLineSpacing(dp(2), 1f);
         connectCard.addView(urlText, topMargin(2));
 
+        agentGuide = new LinearLayout(this);
+        agentGuide.setOrientation(LinearLayout.VERTICAL);
+        addDivider(agentGuide, 16);
+        agentHint = text("", 13, TEXT_DIM, false);
+        agentHint.setLineSpacing(dp(2), 1f);
+        agentGuide.addView(agentHint, topMargin(12));
+        firstPromptButton = button("Copy first prompt", true);
+        setupPromptButton = button("Copy setup prompt", false);
+        agentGuide.addView(firstPromptButton, topMargin(10));
+        agentGuide.addView(setupPromptButton, topMargin(10));
+        connectCard.addView(agentGuide);
         container.addView(connectCard, topMargin(14));
 
         // 4) Access & Protection Card
@@ -879,10 +900,17 @@ public class MainActivity extends Activity {
             pairingLockBox.setVisibility(View.GONE);
         }
 
+        connectionNames.setVisibility(ui.connectionNames == null ? View.GONE : View.VISIBLE);
+        if (ui.connectionNames != null) setText(connectionNames, ui.connectionNames);
         setText(urlText, ui.urlText);
         urlText.setTextColor(ui.hasUrl ? TEXT : TEXT_DIM);
         setEnabled(copyUrlLink, ui.hasUrl);
         setEnabled(shareUrlLink, ui.hasUrl);
+
+        agentGuide.setVisibility(ui.setupPrompt != null || ui.firstPrompt != null ? View.VISIBLE : View.GONE);
+        if (ui.agentHint != null) setText(agentHint, ui.agentHint);
+        bindPrompt(setupPromptButton, ui.setupPrompt);
+        bindPrompt(firstPromptButton, ui.firstPrompt);
 
         setText(clientsText, ui.clientsText);
         setEnabled(revokeButton, ui.canRevoke);
@@ -1273,6 +1301,11 @@ public class MainActivity extends Activity {
                 updateUi();
             });
         }, "droidpod-webhook-test").start();
+    }
+
+    private void bindPrompt(Button button, String prompt) {
+        button.setVisibility(prompt == null ? View.GONE : View.VISIBLE);
+        button.setOnClickListener(prompt == null ? null : v -> copy("Agent prompt", prompt, false));
     }
 
     private void copy(String what, String value, boolean sensitive) {

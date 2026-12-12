@@ -481,7 +481,12 @@ ScrollView
             Text "MCP URL" color=#FF9AA4B0 size=13
             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
           Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+          LinearLayout
+            View bg=#FF2A3038 top=16
+            Text "Use a client on your tailnet. Cloud agents need Public Funnel in Settings." color=#FF9AA4B0 size=13 top=12
+            Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
           Text "Access & Protection" color=#FFF1F3F5 size=16
           LinearLayout top=14

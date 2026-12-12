@@ -140,7 +140,13 @@ your own tailnet, switch to **Tailnet Only** instead and skip it; see
 
 ### 5. Connect a client
 
-Add the **MCP URL** from the app as a remote MCP server (often called a *custom connector*):
+On your computer, open [Connect your agent](https://hyunseob.github.io/droidpod/install.html#connect).
+Once Live, read **Device** and **Tailnet** under **MCP URL** on your phone. Match both names on
+the page, including suffixes like `-1`. The browser builds the URL locally. Check it against the
+phone, then choose **Copy setup prompt** for chat or **Copy URL** for connector settings.
+If your agent is on the same phone, you can copy the prompt directly from DroidPod.
+Keep the pairing code out of chat. If the client cannot register servers in chat or the button
+is unavailable, add the **MCP URL** from the app as a remote MCP server (often called a *custom connector*):
 
 - **Claude** (claude.ai, desktop, mobile): Settings → Connectors → *Add custom connector*, paste the URL.
 - **Claude Code:** `claude mcp add --transport http droidpod https://droidpod.<your-tailnet>.ts.net/mcp`
@@ -152,7 +158,11 @@ Menu names move around between app versions; look for "connector" or "remote MCP
 The client opens DroidPod's consent page in your browser. Type the **6-digit pairing code** shown in the
 app and tap **Approve and connect**. That is the whole login: there is no account and no password.
 
-To check that it works, ask the agent something like *"What is on my phone's screen right now?"*
+### 6. Verify the connection
+
+After pairing, tap **Copy first prompt** and paste it into the paired agent. It asks the agent
+to call `phone_status` and suggest three tasks. For a visible test, unlock the phone and ask
+*"Open Calculator on my phone, calculate 123 × 456 and read back the result."* Expect **56,088**.
 
 ## Network mode: Public Funnel or Tailnet Only
 

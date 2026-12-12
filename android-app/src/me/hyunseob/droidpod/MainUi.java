@@ -1,6 +1,8 @@
 package me.hyunseob.droidpod;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * What the main screen shows for one state of the app, worked out without
@@ -135,7 +137,15 @@ final class MainUi {
     /** Null while pairing is not locked. */
     String pairingLockText;
     String urlText;
+    // Match only addresses the desktop helper can reproduce exactly.
+    private static final String LABEL = "([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)";
+    private static final Pattern MCP_ADDRESS = Pattern.compile(
+            "https://" + LABEL + "\\." + LABEL + "\\.ts\\.net/mcp");
+    String connectionNames;
     boolean hasUrl;
+    String agentHint;
+    String setupPrompt;
+    String firstPrompt;
     String clientsText;
     boolean canRevoke;
     List<BridgeState.ConnectedClient> clientList;
@@ -339,6 +349,29 @@ final class MainUi {
         String url = st.mcpUrl;
         ui.hasUrl = !url.isEmpty();
         ui.urlText = ui.hasUrl ? url : "Appears once Tailscale is connected";
+
+        if (live && st.tsOnline && !paused && ui.hasUrl) {
+            Matcher address = MCP_ADDRESS.matcher(url);
+            if (address.matches()) {
+                ui.connectionNames = "Device   " + address.group(1) + "\nTailnet  " + address.group(2);
+            }
+            if (lockMs == 0) {
+                ui.setupPrompt = "Help me connect my Android phone via DroidPod at " + url
+                        + " using Streamable HTTP and OAuth. "
+                        + (tailnetOnly ? "The MCP client must be on my tailnet. " : "")
+                        + "If you cannot add a remote MCP server, guide me through connector settings. "
+                        + "I will enter the pairing code only on the DroidPod consent page. "
+                        + "Once authorized, call phone_status and report any setup issues.";
+            }
+            if (clients > 0) {
+                ui.firstPrompt = "Call phone_status to check my Android phone. Based on my goals, suggest "
+                        + "three useful tasks you can do with it. Offer a Calculator demo. Wait for me to choose.";
+            }
+            ui.agentHint = clients > 0
+                    ? "Paste the first prompt into a paired agent to check the connection and get ideas."
+                    : tailnetOnly ? "Use a client on your tailnet. Cloud agents need Public Funnel in Settings."
+                    : "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings.";
+        }
 
         List<BridgeState.ConnectedClient> clientList = st.connectedClients;
         if (clients < 0) {

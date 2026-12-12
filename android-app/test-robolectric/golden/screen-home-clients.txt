@@ -30,7 +30,13 @@ ScrollView
             Text "MCP URL" color=#FF9AA4B0 size=13
             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
           Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+          LinearLayout
+            View bg=#FF2A3038 top=16
+            Text "Paste the first prompt into a paired agent to check the connection and get ideas." color=#FF9AA4B0 size=13 top=12
+            Button "Copy first prompt" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 top=10 tappable
+            Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
           Text "Access & Protection" color=#FFF1F3F5 size=16
           LinearLayout top=14
@@ -66,6 +72,10 @@ ScrollView
   clipboard: "Pairing code" = "123456" (marked sensitive)
 > tap "Copy" (2 of 2)
   clipboard: "MCP URL" = "https://droidpod.tail1234.ts.net/mcp"
+> tap "Copy setup prompt"
+  clipboard: "Agent prompt" = "Help me connect my Android phone via DroidPod at https://droidpod.tail1234.ts.net/mcp using Streamable HTTP and OAuth. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the DroidPod consent page. Once authorized, call phone_status and report any setup issues."
+> tap "Copy first prompt"
+  clipboard: "Agent prompt" = "Call phone_status to check my Android phone. Based on my goals, suggest three useful tasks you can do with it. Offer a Calculator demo. Wait for me to choose."
 > tap "Share"
   opens: android.intent.action.CHOOSER android.intent.extra.INTENT={android.intent.action.SEND type=text/plain android.intent.extra.TEXT="https://droidpod.tail1234.ts.net/mcp"} android.intent.extra.TITLE="Share MCP URL"
 > tap "Revoke Claude"
@@ -144,6 +154,11 @@ ScrollView
 -             Text "1 client · TLS active" color=#FF9AA4B0 size=13 top=3
 +             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
   ...
+              View bg=#FF2A3038 top=16
+-             Text "Paste the first prompt into a paired agent to check the connection and get ideas." color=#FF9AA4B0 size=13 top=12
+-             Button "Copy first prompt" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 top=10 tappable
++             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
+  ...
                 Text "Connected clients" color=#FFF1F3F5 size=14
 -               Text "1 connected" color=#FF9AA4B0 size=13 top=2
 -             Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
@@ -163,6 +178,12 @@ ScrollView
 +           LinearLayout top=6
 +             Text "Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
 +             Text "Unlock" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+  ...
+            Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+-           LinearLayout
+-             View bg=#FF2A3038 top=16
+-             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
+-             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > state: pairing locked for a minute
   state pairingLockedUntilElapsed: now+30000ms -> now+60000ms
 == locked, 1 minute (changes)
@@ -186,6 +207,12 @@ ScrollView
 -           LinearLayout top=6
 -             Text "Pairing is locked for 6 minutes after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
 -             Text "Unlock" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+  ...
+            Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
++           LinearLayout
++             View bg=#FF2A3038 top=16
++             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
++             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > tap "Protect sensitive apps"
   pref sensitive_guard: null -> false
   toast: "Sensitive apps are no longer protected."

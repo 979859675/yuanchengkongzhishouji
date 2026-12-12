@@ -106,6 +106,15 @@ ScrollView
 +               View bg=#FF56D364
 +               Text "Live · Public Funnel" color=#FF56D364 size=16
 +             Text "Checking clients… · TLS active" color=#FF9AA4B0 size=13 top=3
+  ...
+              Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
++           Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
+  ...
+            Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
++           LinearLayout
++             View bg=#FF2A3038 top=16
++             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
++             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > state: no clients
   state clientCount: -1 -> 0
 == live, nobody paired (changes)
@@ -123,6 +132,11 @@ ScrollView
                 Text "Live · Public Funnel" color=#FF56D364 size=16
 -             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
 +             Text "1 client · TLS active" color=#FF9AA4B0 size=13 top=3
+  ...
+              View bg=#FF2A3038 top=16
+-             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
++             Text "Paste the first prompt into a paired agent to check the connection and get ideas." color=#FF9AA4B0 size=13 top=12
++             Button "Copy first prompt" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 top=10 tappable
   ...
                 Text "Connected clients" color=#FFF1F3F5 size=14
 -               Text "None paired yet" color=#FF9AA4B0 size=13 top=2
@@ -154,6 +168,16 @@ ScrollView
 +               Spinner tint=#FFF0B072
 +               Text "Reconnecting…" color=#FFF0B072 size=16
 +             Text "Tailscale connection interrupted. Reconnecting automatically." color=#FF9AA4B0 size=13 top=3
+  ...
+              Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+-           Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
+  ...
+            Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+-           LinearLayout
+-             View bg=#FF2A3038 top=16
+-             Text "Paste the first prompt into a paired agent to check the connection and get ideas." color=#FF9AA4B0 size=13 top=12
+-             Button "Copy first prompt" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 top=10 tappable
+-             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > state: Tailscale is back
   state tsOnline: false -> true
 == live again (changes)
@@ -168,6 +192,16 @@ ScrollView
 +               View bg=#FF56D364
 +               Text "Live · Public Funnel" color=#FF56D364 size=16
 +             Text "3 clients · TLS active" color=#FF9AA4B0 size=13 top=3
+  ...
+              Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
++           Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
+  ...
+            Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
++           LinearLayout
++             View bg=#FF2A3038 top=16
++             Text "Paste the first prompt into a paired agent to check the connection and get ideas." color=#FF9AA4B0 size=13 top=12
++             Button "Copy first prompt" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 top=10 tappable
++             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > preference: network mode is Tailnet Only
   pref network_mode: null -> tailnet
 == live in Tailnet Only (changes)
@@ -193,6 +227,16 @@ ScrollView
 +               Text "Tailscale login required" color=#FFF0B072 size=16
 +             Text "Sign in to connect this device to your tailnet." color=#FF9AA4B0 size=13 top=3
 +           Button "Sign In" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
+  ...
+              Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+-           Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
+  ...
+            Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+-           LinearLayout
+-             View bg=#FF2A3038 top=16
+-             Text "Paste the first prompt into a paired agent to check the connection and get ideas." color=#FF9AA4B0 size=13 top=12
+-             Button "Copy first prompt" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 top=10 tappable
+-             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > tap "Sign In"
   opens: android.intent.action.VIEW https://login.tailscale.com/a/1a2b3c4d
 > state: the node key expired

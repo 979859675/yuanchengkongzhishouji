@@ -188,6 +188,8 @@ public class HomeScreenTest {
 
             s.tap("Copy", 0);
             s.tap("Copy", 1);
+            s.tap("Copy setup prompt");
+            s.tap("Copy first prompt");
             s.tap("Share");
 
             s.tap("Revoke Claude");

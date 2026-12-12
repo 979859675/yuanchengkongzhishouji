@@ -30,7 +30,12 @@ ScrollView
             Text "MCP URL" color=#FF9AA4B0 size=13
             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
           Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+          LinearLayout
+            View bg=#FF2A3038 top=16
+            Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
+            Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
           Text "Access & Protection" color=#FFF1F3F5 size=16
           LinearLayout top=14
@@ -69,6 +74,15 @@ ScrollView
 +               Text "Paused" color=#FFF0B072 size=16
 +             Text "Remote access and webhooks are off until you resume." color=#FF9AA4B0 size=13 top=3
 +           Button "Resume" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
+  ...
+              Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+-           Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
+  ...
+            Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+-           LinearLayout
+-             View bg=#FF2A3038 top=16
+-             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
+-             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > state: signed out while paused
   state funnelReady: true -> false
   state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d"
@@ -134,3 +148,12 @@ ScrollView
 +               Text "Live · Public Funnel" color=#FF56D364 size=16
 +             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
 +           Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+  ...
+              Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
++           Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
+  ...
+            Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
++           LinearLayout
++             View bg=#FF2A3038 top=16
++             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
++             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
