@@ -41,7 +41,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  *      around the whole outline at an even speed, measured along the true arc
  *      length, so it never slows in a corner and has no seam.
  *   2. Status label. One small pill reading "<agent> is controlling", above the
- *      navigation inset; it moves under the top inset when an input lands near it.
+ *      navigation inset. When an input lands near it, it slides up to sit just
+ *      above the input, so it never covers the app's top bar; only when that
+ *      would take it far up the screen (a long swipe) does it go under the top
+ *      inset instead.
  *   3. Agent cursor. One arrow pointer whose tip is the touch point. Before an
  *      input it glides from where it was to the target, and the caller waits
  *      for it to arrive (see glideTo). It then compresses for the press, follows
@@ -119,6 +122,12 @@ public final class AgentOverlay {
     private static final long LABEL_ENTER_MS = 260L;
     private static final long LABEL_FLIP_OUT_MS = 90L;
     private static final long LABEL_FLIP_IN_MS = 140L;
+    /** A short lift above an input slides; anything farther fades out and back in. */
+    private static final long LABEL_LIFT_MS = 220L;
+    /** Clearance between the label and the input it moved out of the way of. */
+    private static final float LABEL_CLEAR_DP = 28f;
+    /** Past this the label stops lifting and goes under the top inset. */
+    private static final float LABEL_LIFT_MAX_DP = 140f;
 
     // ---------------------------------------------------------------- cursor
     /** A glide never takes less or more than this, whatever the distance. */
@@ -757,8 +766,16 @@ public final class AgentOverlay {
         private String shownOwner = "";
         private String labelText = "";
         private boolean labelDirty = true;
-        private boolean labelAtTop;
-        private long labelFlipAt;
+        // Where the label rests: at the bottom, lifted above an input by labelLift
+        // pixels, or under the top inset. A move animates from the previous rest.
+        private static final int LABEL_BOTTOM = 0, LABEL_LIFTED = 1, LABEL_TOP = 2;
+        private int labelMode = LABEL_BOTTOM;
+        private float labelLift;
+        private int labelFromMode = LABEL_BOTTOM;
+        private float labelFromLift;
+        private long labelMoveAt;
+        /** The top edge the label was last drawn at, so a move starts from there. */
+        private float labelShownTop = Float.NaN;
         /** The points of the latest input, kept until the label has been laid out against them. */
         private boolean targetPending;
         private float tgtX1, tgtY1, tgtX2, tgtY2;
@@ -863,8 +880,10 @@ public final class AgentOverlay {
             enterAt = now;
             presence = 0f;
             energy = 0f;
-            labelAtTop = false;
-            labelFlipAt = 0L;
+            labelMode = LABEL_BOTTOM;
+            labelLift = 0f;
+            labelMoveAt = 0L;
+            labelShownTop = Float.NaN;
             targetPending = false;
             clearCursor();
         }
@@ -1186,20 +1205,53 @@ public final class AgentOverlay {
         private void resolveLabelPosition(long now) {
             if (!targetPending) return;
             targetPending = false;
-            RectF here = labelAtTop ? labelTopRect : labelBottomRect;
-            RectF there = labelAtTop ? labelBottomRect : labelTopRect;
-            if (!pathNear(here) || pathNear(there)) return;
-            labelAtTop = !labelAtTop;
-            labelFlipAt = now;
+            int mode = LABEL_BOTTOM;
+            float lift = 0f;
+            if (pathNear(labelBottomRect, 0f)) {
+                // Sit just above the highest point of the input, clear of it.
+                float minY = Float.MAX_VALUE;
+                for (int i = 0; i <= 4; i++) {
+                    minY = Math.min(minY, lerp(tgtY1, tgtY2, i / 4f) - locOnScreen[1]);
+                }
+                lift = labelBottomRect.bottom - (minY - dp(LABEL_CLEAR_DP) - 1f);
+                if (lift <= dp(LABEL_LIFT_MAX_DP) && !pathNear(labelBottomRect, lift)) {
+                    mode = LABEL_LIFTED;
+                } else if (!pathNear(labelTopRect, 0f)) {
+                    mode = LABEL_TOP;
+                    lift = 0f;
+                } else {
+                    return; // Nowhere is clear; stay put.
+                }
+            }
+            if (mode == labelMode && Math.abs(lift - labelLift) < dp(2f)) return;
+            if (labelMoveAt > 0L && !Float.isNaN(labelShownTop)) {
+                // Interrupting a move: start from where the label is now.
+                labelFromMode = LABEL_LIFTED;
+                labelFromLift = labelBottomRect.top - labelShownTop;
+            } else {
+                labelFromMode = labelMode;
+                labelFromLift = labelLift;
+            }
+            labelMode = mode;
+            labelLift = lift;
+            labelMoveAt = now;
         }
 
-        private boolean pathNear(RectF r) {
-            float pad = dp(28f);
+        /** The label's top edge when resting in the given place. */
+        private float labelRestTop(int mode, float lift) {
+            return mode == LABEL_TOP ? labelTopRect.top : labelBottomRect.top - lift;
+        }
+
+        /** Whether the input path passes near r moved up by lift pixels. */
+        private boolean pathNear(RectF r, float lift) {
+            float pad = dp(LABEL_CLEAR_DP);
+            float top = r.top - lift;
+            float bottom = r.bottom - lift;
             for (int i = 0; i <= 4; i++) {
                 float k = i / 4f;
                 float x = lerp(tgtX1, tgtX2, k) - locOnScreen[0];
                 float y = lerp(tgtY1, tgtY2, k) - locOnScreen[1];
-                if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) {
+                if (x >= r.left - pad && x <= r.right + pad && y >= top - pad && y <= bottom + pad) {
                     return true;
                 }
             }
@@ -1352,34 +1404,45 @@ public final class AgentOverlay {
         private boolean drawLabel(Canvas canvas, long now, float masterAlpha) {
             if (labelText.isEmpty()) return false;
             float in = easeOutCubic((now - enterAt) / (float) LABEL_ENTER_MS);
-            boolean atTop = labelAtTop;
             float a = masterAlpha * in;
             float slide = (1f - in) * dp(8f);
             boolean moving = in < 1f;
-            if (labelFlipAt > 0L) {
-                long el = now - labelFlipAt;
-                if (el < LABEL_FLIP_OUT_MS) {
-                    // Still leaving the old place.
-                    atTop = !labelAtTop;
+            float top = labelRestTop(labelMode, labelLift);
+            if (labelMoveAt > 0L) {
+                long el = now - labelMoveAt;
+                float from = labelRestTop(labelFromMode, labelFromLift);
+                if (Math.abs(top - from) <= dp(LABEL_LIFT_MAX_DP) + dp(4f)) {
+                    // A short way: slide there.
+                    if (el < LABEL_LIFT_MS) {
+                        top = lerp(from, top, easeOutCubic(el / (float) LABEL_LIFT_MS));
+                        moving = true;
+                    } else {
+                        labelMoveAt = 0L;
+                    }
+                } else if (el < LABEL_FLIP_OUT_MS) {
+                    // Across the screen: fade out where it was...
+                    top = from;
                     a *= 1f - el / (float) LABEL_FLIP_OUT_MS;
                     moving = true;
                 } else if (el < LABEL_FLIP_OUT_MS + LABEL_FLIP_IN_MS) {
+                    // ...and back in at the new place.
                     float k = easeOutCubic((el - LABEL_FLIP_OUT_MS) / (float) LABEL_FLIP_IN_MS);
                     a *= k;
                     slide = (1f - k) * dp(6f);
                     moving = true;
                 } else {
-                    labelFlipAt = 0L;
+                    labelMoveAt = 0L;
                 }
             }
+            labelShownTop = top;
             if (a <= 0.004f) return moving;
 
-            RectF r = atTop ? labelTopRect : labelBottomRect;
-            float dy = atTop ? -slide : slide;
+            RectF r = labelBottomRect;
+            float dy = top < labelBottomRect.top - dp(LABEL_LIFT_MAX_DP) - dp(4f) ? -slide : slide;
             float l = r.left;
-            float t = r.top + dy;
+            float t = top + dy;
             float rr = r.right;
-            float b = r.bottom + dy;
+            float b = t + r.height();
             float cy = (t + b) / 2f;
             float radius = (b - t) / 2f;
 
