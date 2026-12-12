@@ -1,0 +1,216 @@
+> open the app
+  starts service: .BridgeService
+== live with two clients
+ScrollView
+  LinearLayout pad=20,16,20,32
+    LinearLayout
+      LinearLayout
+        Image
+        Text "DroidPod" color=#FFF1F3F5 size=20
+        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
+          Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
+          Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+      LinearLayout top=18
+        LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
+          LinearLayout
+            LinearLayout
+              View bg=#FF56D364
+              Text "Live · Public Funnel" color=#FF56D364 size=16
+            Text "2 clients · TLS active" color=#FF9AA4B0 size=13 top=3
+          Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          LinearLayout
+            Text "Pairing code" color=#FF9AA4B0 size=13
+            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
+            Text "New" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "123 456" color=#FFF1F3F5 size=32 top=2
+          Text "Enter this code on the browser consent page when connecting a new client." color=#FF9AA4B0 size=12 top=6
+          View bg=#FF2A3038 top=16
+          LinearLayout top=10
+            Text "MCP URL" color=#FF9AA4B0 size=13
+            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
+            Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          Text "Access & Protection" color=#FFF1F3F5 size=16
+          LinearLayout top=14
+            LinearLayout
+              Text "Connected clients" color=#FFF1F3F5 size=14
+              Text "2 connected" color=#FF9AA4B0 size=13 top=2
+            Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+          LinearLayout bg=#FF141619 stroke=#FF2A3038/1 top=12
+            LinearLayout pad=12,8,10,8
+              LinearLayout
+                Text "Claude" color=#FFF1F3F5 size=14
+                Text "Paired Dec 12, 00:40 · client-claude-…" color=#FF9AA4B0 size=12 top=2
+              Text "Revoke" color=#FFF87171 size=13 desc="Revoke Claude" pad=10,8,2,8 tappable
+            View bg=#FF2A3038
+            LinearLayout pad=12,8,10,8
+              LinearLayout
+                Text "Cursor" color=#FFF1F3F5 size=14
+                Text "c2" color=#FF9AA4B0 size=12 top=2
+              Text "Revoke" color=#FFF87171 size=13 desc="Revoke Cursor" pad=10,8,2,8 tappable
+          View bg=#FF2A3038 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Protect sensitive apps" color=#FFF1F3F5 size=14
+              Text "Blocks banking, 2FA authenticators, password managers, and wallets" color=#FF9AA4B0 size=12 top=2
+            Switch "" color=#FFFFFFFF size=14 on desc="Protect sensitive apps"
+          View bg=#FF2A3038 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Control indicator" color=#FFF1F3F5 size=14
+              Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF9AA4B0 size=12 top=2
+            Switch "" color=#FFFFFFFF size=14 on desc="Control indicator"
+> tap "Copy" (1 of 2)
+  clipboard: "Pairing code" = "123456" (marked sensitive)
+> tap "Copy" (2 of 2)
+  clipboard: "MCP URL" = "https://droidpod.tail1234.ts.net/mcp"
+> tap "Share"
+  opens: android.intent.action.CHOOSER android.intent.extra.INTENT={android.intent.action.SEND type=text/plain android.intent.extra.TEXT="https://droidpod.tail1234.ts.net/mcp"} android.intent.extra.TITLE="Share MCP URL"
+> tap "Revoke Claude"
+  dialog: "Revoke Claude?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+> dismiss the dialog ("Cancel")
+> tap "Revoke Claude"
+  dialog: "Revoke Claude?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+> confirm the dialog ("Revoke")
+  sent to tsfunnel: POST /control/revoke {"client_id":"client-claude-0123456789"}
+== while the revoke is on its way (changes)
+                  Text "Paired Dec 12, 00:40 · client-claude-…" color=#FF9AA4B0 size=12 top=2
+-               Text "Revoke" color=#FFF87171 size=13 desc="Revoke Claude" pad=10,8,2,8 tappable
++               Text "Revoking…" color=#FFF87171 size=13 desc="Revoke Claude" pad=10,8,2,8 disabled alpha=0.4 tappable
+> tsfunnel answers
+  state clientCount: 2 -> 1
+  state clientNames: "Claude, Cursor" -> "Cursor"
+  state connectedClients: [client-claude-0123456789|Claude|1765500000, c2|Cursor|0] -> [c2|Cursor|0]
+  toast: "Revoked Claude."
+  sent to tsfunnel: GET /control/status
+== Claude is gone (changes)
+                Text "Live · Public Funnel" color=#FF56D364 size=16
+-             Text "2 clients · TLS active" color=#FF9AA4B0 size=13 top=3
++             Text "1 client · TLS active" color=#FF9AA4B0 size=13 top=3
+  ...
+                Text "Connected clients" color=#FFF1F3F5 size=14
+-               Text "2 connected" color=#FF9AA4B0 size=13 top=2
++               Text "1 connected" color=#FF9AA4B0 size=13 top=2
+  ...
+                LinearLayout
+-                 Text "Claude" color=#FFF1F3F5 size=14
+-                 Text "Paired Dec 12, 00:40 · client-claude-…" color=#FF9AA4B0 size=12 top=2
+-               Text "Revoking…" color=#FFF87171 size=13 desc="Revoke Claude" pad=10,8,2,8 disabled alpha=0.4 tappable
+-             View bg=#FF2A3038
+-             LinearLayout pad=12,8,10,8
+-               LinearLayout
+== after the next refresh (changes)
+(nothing changed)
+> tap "Revoke Cursor"
+  dialog: "Revoke Cursor?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+> confirm the dialog ("Revoke")
+  toast: "Cursor was already revoked."
+  sent to tsfunnel: POST /control/revoke {"client_id":"c2"}
+  sent to tsfunnel: GET /control/status
+== a client that was already gone (changes)
+(nothing changed)
+> state: two clients again
+  state clientCount: 1 -> 2
+  state clientNames: "Cursor" -> "Claude, Cursor"
+  state connectedClients: [c2|Cursor|0] -> [client-claude-0123456789|Claude|1765500000, c2|Cursor|0]
+> tap "Revoke Cursor"
+  dialog: "Revoke Cursor?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+> confirm the dialog ("Revoke")
+  state clientCount: 2 -> 1
+  state clientNames: "Claude, Cursor" -> "Cursor"
+  state connectedClients: [client-claude-0123456789|Claude|1765500000, c2|Cursor|0] -> [c2|Cursor|0]
+  toast: "Could not reach the server. Nothing was revoked; try again in a moment."
+  sent to tsfunnel: POST /control/revoke {"client_id":"c2"}
+  sent to tsfunnel: GET /control/status
+== a revoke the server refuses (changes)
+(nothing changed)
+> state: two clients again
+  state clientCount: 1 -> 2
+  state clientNames: "Cursor" -> "Claude, Cursor"
+  state connectedClients: [c2|Cursor|0] -> [client-claude-0123456789|Claude|1765500000, c2|Cursor|0]
+> tap "Revoke All"
+  dialog: "Revoke all clients?" / "Every connected client loses access right away. To connect again, a client has to be approved with the pairing code." [Cancel | Revoke All]
+> confirm the dialog ("Revoke All")
+  state clientCount: 2 -> 0
+  state clientNames: "Claude, Cursor" -> ""
+  state connectedClients: [client-claude-0123456789|Claude|1765500000, c2|Cursor|0] -> []
+  toast: "Revoked 2 clients."
+  sent to tsfunnel: POST /control/revoke_all {}
+  sent to tsfunnel: GET /control/status
+== everyone revoked (changes)
+                Text "Live · Public Funnel" color=#FF56D364 size=16
+-             Text "1 client · TLS active" color=#FF9AA4B0 size=13 top=3
++             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
+  ...
+                Text "Connected clients" color=#FFF1F3F5 size=14
+-               Text "1 connected" color=#FF9AA4B0 size=13 top=2
+-             Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-           LinearLayout bg=#FF141619 stroke=#FF2A3038/1 top=12
+-             LinearLayout pad=12,8,10,8
+-               LinearLayout
+-                 Text "Cursor" color=#FFF1F3F5 size=14
+-                 Text "c2" color=#FF9AA4B0 size=12 top=2
+-               Text "Revoke" color=#FFF87171 size=13 desc="Revoke Cursor" pad=10,8,2,8 tappable
++               Text "None paired yet" color=#FF9AA4B0 size=13 top=2
++             Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
+> state: pairing locked for 30 seconds
+  state pairingLockedUntilElapsed: 0 -> now+30000ms
+  state pairingFailures: 0 -> 5
+== locked, under a minute (changes)
+            Text "Enter this code on the browser consent page when connecting a new client." color=#FF9AA4B0 size=12 top=6
++           LinearLayout top=6
++             Text "Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
++             Text "Unlock" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+> state: pairing locked for a minute
+  state pairingLockedUntilElapsed: now+30000ms -> now+60000ms
+== locked, 1 minute (changes)
+            LinearLayout top=6
+-             Text "Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
++             Text "Pairing is locked for 1 minute after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
+> state: pairing locked for a little over five minutes
+  state pairingLockedUntilElapsed: now+60000ms -> now+300001ms
+== locked, 6 minutes (changes)
+            LinearLayout top=6
+-             Text "Pairing is locked for 1 minute after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
++             Text "Pairing is locked for 6 minutes after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
+> tap "Unlock"
+  state pairingLockedUntilElapsed: now+300001ms -> 0
+  state pairingFailures: 5 -> 0
+  toast: "Pairing unlocked. Enter the code again on the consent page."
+  sent to tsfunnel: POST /control/pairing_unlock {}
+  sent to tsfunnel: GET /control/status
+== unlocked (changes)
+            Text "Enter this code on the browser consent page when connecting a new client." color=#FF9AA4B0 size=12 top=6
+-           LinearLayout top=6
+-             Text "Pairing is locked for 6 minutes after wrong codes. If that was not you, someone else is guessing." color=#FFF0B072 size=12
+-             Text "Unlock" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+> tap "Protect sensitive apps"
+  pref sensitive_guard: null -> false
+  toast: "Sensitive apps are no longer protected."
+== guard off (changes)
+                Text "Blocks banking, 2FA authenticators, password managers, and wallets" color=#FF9AA4B0 size=12 top=2
+-             Switch "" color=#FFFFFFFF size=14 on desc="Protect sensitive apps"
++             Switch "" color=#FFFFFFFF size=14 off desc="Protect sensitive apps"
+> tap "Protect sensitive apps"
+  pref sensitive_guard: false -> true
+  toast: "Sensitive apps are protected."
+== guard on (changes)
+                Text "Blocks banking, 2FA authenticators, password managers, and wallets" color=#FF9AA4B0 size=12 top=2
+-             Switch "" color=#FFFFFFFF size=14 off desc="Protect sensitive apps"
++             Switch "" color=#FFFFFFFF size=14 on desc="Protect sensitive apps"
+> tap "Control indicator"
+  pref show_overlay: null -> false
+  toast: "Control indicator hidden."
+== indicator off (changes)
+                Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF9AA4B0 size=12 top=2
+-             Switch "" color=#FFFFFFFF size=14 on desc="Control indicator"
++             Switch "" color=#FFFFFFFF size=14 off desc="Control indicator"
+> tap "Control indicator"
+  pref show_overlay: false -> true
+  toast: "Control indicator enabled."
+== indicator on (changes)
+                Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF9AA4B0 size=12 top=2
+-             Switch "" color=#FFFFFFFF size=14 off desc="Control indicator"
++             Switch "" color=#FFFFFFFF size=14 on desc="Control indicator"
