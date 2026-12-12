@@ -10,7 +10,7 @@ If `phone_status` is available, start with verification. Otherwise ask where set
 ## Connect
 
 1. On a spare arm64 Android 9+ phone, open the [installer](https://hyunseob.github.io/droidpod/install.html) or [GitHub Releases](https://github.com/HyunSeob/droidpod/releases/latest). Follow the five in-app checks.
-2. Cloud agents need Public Funnel. Tailnet Only works when the MCP client runs inside the user's tailnet. For setup issues see [Quick start](https://github.com/HyunSeob/droidpod#quick-start).
+2. Cloud agents need Public Funnel. Tailnet Only works when the MCP client runs inside the user's tailnet. For setup issues see [the setup guide](https://github.com/HyunSeob/droidpod/blob/main/docs/setup.md).
 3. Once Live, accept the full MCP URL or ask for **Device** and **Tailnet** under MCP URL. For two single DNS labels, build `https://<device>.<tailnet>.ts.net/mcp` exactly, including any suffix such as `-1`. Have the user check it against the phone. They can also use the [desktop helper](https://hyunseob.github.io/droidpod/install.html#connect).
 4. Use the client's native Streamable HTTP connector with OAuth PKCE S256 if available. If you handle OAuth directly and cannot receive a browser callback (for example, in an isolated agent browser), use Device Flow below. If neither is possible, guide the user to a compatible connector. Never ask for the phone's pairing code. The user enters it only on the DroidPod consent page.
 
