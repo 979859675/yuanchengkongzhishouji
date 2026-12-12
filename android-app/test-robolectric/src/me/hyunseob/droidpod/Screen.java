@@ -130,7 +130,11 @@ final class Screen {
         View v = found.get(nth);
         if (!v.isEnabled()) throw new AssertionError("\"" + label + "\" is disabled");
         log.step("tap \"" + label + "\"" + (found.size() > 1 ? " (" + (nth + 1) + " of " + found.size() + ")" : ""));
-        if (!v.performClick()) throw new AssertionError("\"" + label + "\" does nothing when tapped");
+        // A switch toggles and tells its change listener, yet reports false for want of a click listener.
+        boolean handled = v.performClick();
+        if (!handled && !(v instanceof android.widget.Checkable)) {
+            throw new AssertionError("\"" + label + "\" does nothing when tapped");
+        }
         effects();
         return this;
     }

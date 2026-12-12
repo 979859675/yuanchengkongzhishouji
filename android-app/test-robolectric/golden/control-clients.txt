@@ -1,0 +1,71 @@
+== revoking one client
+  state clientCount: -1 -> 3
+  state clientNames: "" -> "Claude, Cursor"
+  state connectedClients: [] -> [c1|Claude|1765500000, c2||0, c3|Cursor|0]
+  state pairingLockedUntilElapsed: 0 -> now+60000ms
+  state pairingFailures: 0 -> 5
+> revoke c1, tsfunnel agrees
+  returns: true
+  state clientCount: 3 -> 2
+  state clientNames: "Claude, Cursor" -> "Cursor"
+  state connectedClients: [c1|Claude|1765500000, c2||0, c3|Cursor|0] -> [c2||0, c3|Cursor|0]
+  sent to tsfunnel: POST /control/revoke {"client_id":"c1"}
+> revoke a client the phone does not list, tsfunnel agrees
+  returns: true
+  sent to tsfunnel: POST /control/revoke {"client_id":"zz"}
+> revoke c3, tsfunnel does not know it
+  returns: false
+  state clientCount: 2 -> 1
+  state clientNames: "Cursor" -> ""
+  state connectedClients: [c2||0, c3|Cursor|0] -> [c2||0]
+  sent to tsfunnel: POST /control/revoke {"client_id":"c3"}
+> revoke c2, tsfunnel fails
+  throws: IOException: revoke failed (500): store_failed
+  sent to tsfunnel: POST /control/revoke {"client_id":"c2"}
+> revoke c2, tsfunnel fails without a body
+  throws: IOException: revoke failed (500): unknown
+  sent to tsfunnel: POST /control/revoke {"client_id":"c2"}
+> revoke c2, tsfunnel answers 200 but not ok
+  throws: IOException: revoke failed (200): unknown
+  sent to tsfunnel: POST /control/revoke {"client_id":"c2"}
+== revoking everyone
+  state clientCount: 1 -> 3
+  state clientNames: "" -> "Claude, Cursor"
+  state connectedClients: [c2||0] -> [c1|Claude|1765500000, c2||0, c3|Cursor|0]
+> tsfunnel agrees
+  returns: 3
+  state clientCount: 3 -> 0
+  state clientNames: "Claude, Cursor" -> ""
+  state connectedClients: [c1|Claude|1765500000, c2||0, c3|Cursor|0] -> []
+  sent to tsfunnel: POST /control/revoke_all {}
+  state clientCount: 0 -> 3
+  state clientNames: "" -> "Claude, Cursor"
+  state connectedClients: [] -> [c1|Claude|1765500000, c2||0, c3|Cursor|0]
+> tsfunnel agrees without a count
+  returns: 0
+  state clientCount: 3 -> 0
+  state clientNames: "Claude, Cursor" -> ""
+  state connectedClients: [c1|Claude|1765500000, c2||0, c3|Cursor|0] -> []
+  sent to tsfunnel: POST /control/revoke_all {}
+  state clientCount: 0 -> 3
+  state clientNames: "" -> "Claude, Cursor"
+  state connectedClients: [] -> [c1|Claude|1765500000, c2||0, c3|Cursor|0]
+> tsfunnel answers 200 but not ok
+  throws: IOException: revoke_all failed: store_failed
+  sent to tsfunnel: POST /control/revoke_all {}
+> tsfunnel fails
+  throws: IOException: control /control/revoke_all answered 500
+  sent to tsfunnel: POST /control/revoke_all {}
+== unlocking pairing
+> time left on the lock
+  returns: 60000
+> tsfunnel answers 200 but not ok
+  throws: IOException: pairing_unlock failed: store_failed
+  sent to tsfunnel: POST /control/pairing_unlock {}
+> tsfunnel agrees
+  returns: nothing
+  state pairingLockedUntilElapsed: now+60000ms -> 0
+  state pairingFailures: 5 -> 0
+  sent to tsfunnel: POST /control/pairing_unlock {}
+> time left on the lock
+  returns: 0

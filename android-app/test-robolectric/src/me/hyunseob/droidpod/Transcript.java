@@ -204,6 +204,7 @@ final class Transcript {
                 sb.append(' ').append(k).append('=');
                 if (v instanceof Intent) sb.append('{').append(describe((Intent) v)).append('}');
                 else if (v instanceof CharSequence) sb.append(ScreenDump.quote((CharSequence) v));
+                else if (v instanceof Object[]) sb.append(java.util.Arrays.toString((Object[]) v));
                 else sb.append(v);
             }
         }

@@ -1,0 +1,60 @@
+== what the app keeps of tsfunnel's status
+> tsfunnel reports nothing but that it is not paused
+  state clientCount: -1 -> 0
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports three clients, one without a name and one without an id
+  state tsBackendState: "" -> "Running"
+  state clientCount: 0 -> 3
+  state clientNames: "" -> "Claude, c2, Ghost"
+  state connectedClients: [] -> [c1|Claude|1765500000, c2|c2|0]
+  state pairingFailures: 0 -> 3
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports the same again
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports clients without a count
+  state clientCount: 3 -> 1
+  state clientNames: "Claude, c2, Ghost" -> "Claude"
+  state connectedClients: [c1|Claude|1765500000, c2|c2|0] -> [c1|Claude|1765500000]
+  state pairingFailures: 3 -> 0
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports pairing locked for 90 seconds
+  state clientCount: 1 -> 0
+  state clientNames: "Claude" -> ""
+  state connectedClients: [c1|Claude|1765500000] -> []
+  state pairingLockedUntilElapsed: 0 -> now+90000ms
+  state pairingFailures: 0 -> 5
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports pairing open again
+  state pairingLockedUntilElapsed: now+90000ms -> 0
+  state pairingFailures: 5 -> 0
+  sent to tsfunnel: GET /control/status
+== the pause flag follows the phone's preference
+> tsfunnel reports that it is paused, the phone is not
+  sent to tsfunnel: GET /control/status
+  sent to tsfunnel: POST /control/pause {"paused":false}
+> the phone is paused
+  pref paused: null -> true
+> tsfunnel reports that it is not paused, the phone is
+  sent to tsfunnel: GET /control/status
+  sent to tsfunnel: POST /control/pause {"paused":true}
+> tsfunnel reports that it is paused, as the phone is
+  sent to tsfunnel: GET /control/status
+> the phone is resumed
+  pref paused: true -> false
+== the last webhook delivery
+> tsfunnel reports a delivered notification
+  state webhookLast: "" -> "Last notification: 204 OK · 00:50"
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports the same delivery again, now marked failed
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a later notification that failed
+  state webhookLast: "Last notification: 204 OK · 00:50" -> "Last notification failed: receiver answered 503 · 01:51"
+  state webhookLastOk: true -> false
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a later notification that failed without a reason
+  state webhookLast: "Last notification failed: receiver answered 503 · 01:51" -> "Last notification failed: no answer · 01:52"
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a test delivery
+  sent to tsfunnel: GET /control/status
+> tsfunnel reports a webhook that never delivered
+  sent to tsfunnel: GET /control/status

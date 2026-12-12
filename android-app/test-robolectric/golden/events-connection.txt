@@ -1,0 +1,83 @@
+== set up and live, then the connection comes and goes
+> tsfunnel says: MCP_URL=https://pixel.tail1234.ts.net/mcp
+  state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
+  state lastStatus: "Starting…" -> "Joined the tailnet. Opening Funnel…"
+  status notification: "Joined the tailnet. Opening Funnel…"
+> tsfunnel says: READY Funnel listening on https://pixel.tail1234.ts.net/mcp
+  state funnelReady: false -> true
+  state lastStatus: "Joined the tailnet. Opening Funnel…" -> "Serving MCP over Tailscale Funnel."
+  status notification: "Serving MCP over Tailscale Funnel."
+> tsfunnel says: TS_OFFLINE=status_error
+  state lastStatus: "Serving MCP over Tailscale Funnel." -> "Tailscale connection interrupted. Reconnecting…"
+  state tsOnline: true -> false
+  status notification: "Tailscale connection interrupted. Reconnecting…"
+> tsfunnel says: TS_OFFLINE=status_error
+> tsfunnel says: TS_OFFLINE=no_derp
+> tsfunnel says: TS_ONLINE
+  state lastStatus: "Tailscale connection interrupted. Reconnecting…" -> "Serving MCP over Tailscale Funnel."
+  state tsOnline: false -> true
+  status notification: "Serving MCP over Tailscale Funnel."
+> tsfunnel says: TS_ONLINE
+> tsfunnel says: TS_LOGIN_URL=https://login.tailscale.com/a/1a2b3c4d5e
+> tsfunnel says: TS_OFFLINE=needs_login
+  state funnelReady: true -> false
+  state lastStatus: "Serving MCP over Tailscale Funnel." -> "Tailscale sign-in required."
+  state tsOnline: true -> false
+  status notification: "Tailscale sign-in required."
+> tsfunnel says: TS_LOGIN_URL=https://login.tailscale.com/a/1a2b3c4d5e
+  state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d5e"
+  state lastStatus: "Tailscale sign-in required." -> "Sign in to Tailscale to bring this phone online."
+  status notification: "Sign in to Tailscale to bring this phone online."
+  alert notification: "Tailscale sign-in required" / "Open DroidPod to reconnect this phone to your tailnet."
+> tsfunnel says: TS_ONLINE
+  state funnelReady: false -> true
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d5e" -> ""
+  state lastStatus: "Sign in to Tailscale to bring this phone online." -> "Serving MCP over Tailscale Funnel."
+  state tsOnline: false -> true
+  status notification: "Serving MCP over Tailscale Funnel."
+  alert notification: null
+> tsfunnel says: TS_NEEDS_LOGIN=https://login.tailscale.com/a/1a2b3c4d5e
+  state funnelReady: true -> false
+  state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d5e"
+  state lastStatus: "Serving MCP over Tailscale Funnel." -> "Tailscale sign-in required. Open DroidPod to reconnect."
+  state tsOnline: true -> false
+  status notification: "Tailscale sign-in required. Open DroidPod to reconnect."
+  alert notification: "Tailscale sign-in required" / "Open DroidPod to reconnect this phone to your tailnet."
+> tsfunnel says: TS_NEEDS_LOGIN=javascript:alert(1)
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d5e" -> ""
+  alert notification: null
+> tsfunnel says: TS_NEEDS_LOGIN=
+> tsfunnel says: TS_ONLINE
+  state funnelReady: false -> true
+  state lastStatus: "Tailscale sign-in required. Open DroidPod to reconnect." -> "Serving MCP over Tailscale Funnel."
+  state tsOnline: false -> true
+  status notification: "Serving MCP over Tailscale Funnel."
+> tsfunnel says: TS_OFFLINE=key_expired
+  state funnelReady: true -> false
+  state lastStatus: "Serving MCP over Tailscale Funnel." -> "Tailscale key expired. Sign in again to reconnect."
+  state tsOnline: true -> false
+  state tsKeyExpired: false -> true
+  status notification: "Tailscale key expired. Sign in again to reconnect."
+  alert notification: "Tailscale key expired" / "Sign in again and disable key expiry in the Tailscale admin console."
+> tsfunnel says: TS_OFFLINE=status_error
+> tsfunnel says: TS_NEEDS_LOGIN=https://login.tailscale.com/a/1a2b3c4d5e
+  state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d5e"
+  state lastStatus: "Tailscale key expired. Sign in again to reconnect." -> "Tailscale sign-in required. Open DroidPod to reconnect."
+  status notification: "Tailscale sign-in required. Open DroidPod to reconnect."
+> tsfunnel says: TS_ONLINE
+  state funnelReady: false -> true
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d5e" -> ""
+  state lastStatus: "Tailscale sign-in required. Open DroidPod to reconnect." -> "Serving MCP over Tailscale Funnel."
+  state tsOnline: false -> true
+  state tsKeyExpired: true -> false
+  status notification: "Serving MCP over Tailscale Funnel."
+  alert notification: null
+== lines the app does nothing with
+> tsfunnel says: TS_WATCHDOG_RESTART=offline_too_long
+> tsfunnel says: FUNNEL_DISABLED
+> tsfunnel says: PUBLIC_BASE=https://pixel.tail1234.ts.net
+> tsfunnel says: hello
+> tsfunnel says: 
+> tsfunnel says: READY
+> tsfunnel says: ts_online
+> tsfunnel says:  TS_OFFLINE=key_expired

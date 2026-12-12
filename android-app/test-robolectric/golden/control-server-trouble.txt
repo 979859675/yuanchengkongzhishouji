@@ -1,0 +1,50 @@
+== nothing listens on the control port
+  state clientCount: -1 -> 1
+  state clientNames: "" -> "Claude"
+  state connectedClients: [] -> [c1|Claude|1765500000]
+  state pairingFailures: 0 -> 2
+> tsfunnel reports nothing
+  state clientCount: 1 -> -1
+  state clientNames: "Claude" -> ""
+  state connectedClients: [c1|Claude|1765500000] -> []
+== the control port answers, but not with a status
+  state clientCount: -1 -> 1
+  state clientNames: "" -> "Claude"
+  state connectedClients: [] -> [c1|Claude|1765500000]
+> tsfunnel reports an error
+  state clientCount: 1 -> 0
+  state clientNames: "Claude" -> ""
+  state connectedClients: [c1|Claude|1765500000] -> []
+  state pairingFailures: 2 -> 0
+  sent to tsfunnel: GET /control/status
+> asked again
+  state clientCount: 0 -> -1
+  sent to tsfunnel: GET /control/status
+  state clientCount: -1 -> 1
+  state clientNames: "" -> "Claude"
+  state connectedClients: [] -> [c1|Claude|1765500000]
+  state pairingFailures: 0 -> 2
+> tsfunnel answers with something that is not JSON
+  state clientCount: 1 -> -1
+  state clientNames: "Claude" -> ""
+  state connectedClients: [c1|Claude|1765500000] -> []
+  sent to tsfunnel: GET /control/status
+  state clientCount: -1 -> 1
+  state clientNames: "" -> "Claude"
+  state connectedClients: [] -> [c1|Claude|1765500000]
+> tsfunnel answers with nothing
+  state clientCount: 1 -> 0
+  state clientNames: "Claude" -> ""
+  state connectedClients: [c1|Claude|1765500000] -> []
+  state pairingFailures: 2 -> 0
+  sent to tsfunnel: GET /control/status
+  state clientCount: 0 -> 1
+  state clientNames: "" -> "Claude"
+  state connectedClients: [] -> [c1|Claude|1765500000]
+  state pairingFailures: 0 -> 2
+> tsfunnel is paused, the phone is not, and the pause call fails
+  state clientCount: 1 -> -1
+  state clientNames: "Claude" -> ""
+  state connectedClients: [c1|Claude|1765500000] -> []
+  sent to tsfunnel: GET /control/status
+  sent to tsfunnel: POST /control/pause {"paused":false}

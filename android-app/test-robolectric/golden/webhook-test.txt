@@ -1,0 +1,30 @@
+== Send Test, by what tsfunnel reports back
+> the receiver answered 200
+  returns: true
+  state webhookLast: "" -> "Last test: 200 OK"
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod","secret":"s3cr3t-s3cr3t","event":"test","wait":true}
+> the receiver answered 204
+  returns: true
+  state webhookLast: "Last test: 200 OK" -> "Last test: 204 OK"
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod","secret":"s3cr3t-s3cr3t","event":"test","wait":true}
+> the receiver answered 500
+  returns: false
+  state webhookLast: "Last test: 204 OK" -> "Last test failed: receiver answered 500"
+  state webhookLastOk: true -> false
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod","secret":"s3cr3t-s3cr3t","event":"test","wait":true}
+> no reason given
+  returns: false
+  state webhookLast: "Last test failed: receiver answered 500" -> "Last test failed: no answer"
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod","secret":"s3cr3t-s3cr3t","event":"test","wait":true}
+> tsfunnel refuses the URL
+  returns: false
+  state webhookLast: "Last test failed: no answer" -> "Last test failed: webhook URL must be public"
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod","secret":"s3cr3t-s3cr3t","event":"test","wait":true}
+> an empty answer
+  returns: false
+  state webhookLast: "Last test failed: webhook URL must be public" -> "Last test failed: no answer"
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod","secret":"s3cr3t-s3cr3t","event":"test","wait":true}
+> not JSON
+  returns: false
+  state webhookLast: "Last test failed: no answer" -> "Last test failed: the server is starting. Try again in a moment."
+  sent to tsfunnel: POST /control/webhook {"url":"https:\/\/hooks.example.com\/droidpod","secret":"s3cr3t-s3cr3t","event":"test","wait":true}

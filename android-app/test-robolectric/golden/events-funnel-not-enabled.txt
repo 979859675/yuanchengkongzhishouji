@@ -1,0 +1,24 @@
+== the tailnet does not allow Funnel yet
+> tsfunnel says: MCP_URL=https://pixel.tail1234.ts.net/mcp
+  state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
+  state lastStatus: "Starting…" -> "Joined the tailnet. Opening Funnel…"
+  status notification: "Joined the tailnet. Opening Funnel…"
+> tsfunnel says: FUNNEL_ERROR=Funnel is not enabled for this tailnet
+  state lastStatus: "Joined the tailnet. Opening Funnel…" -> "Funnel is not enabled for this tailnet yet."
+  state setupError: "" -> "Funnel is not enabled for this tailnet"
+  status notification: "Funnel is not enabled for this tailnet yet."
+> tsfunnel says: FUNNEL_HELP_URL=https://login.tailscale.com/f/funnel?node=nABCDEF
+  state funnelHelpUrl: "" -> "https://login.tailscale.com/f/funnel?node=nABCDEF"
+> tsfunnel says: FUNNEL_HELP_URL=https://example.com/f/funnel
+  state funnelHelpUrl: "https://login.tailscale.com/f/funnel?node=nABCDEF" -> ""
+> tsfunnel says: FUNNEL_HELP_URL=http://login.tailscale.com/f/funnel
+> tsfunnel says: FUNNEL_HELP_URL=https://login.tailscale.com/f/funnel?node=nABCDEF
+  state funnelHelpUrl: "" -> "https://login.tailscale.com/f/funnel?node=nABCDEF"
+> tsfunnel says: FUNNEL_ERROR=Funnel is not enabled for this tailnet
+> tsfunnel says: FUNNEL_LISTENING
+  state setupError: "Funnel is not enabled for this tailnet" -> ""
+  state funnelHelpUrl: "https://login.tailscale.com/f/funnel?node=nABCDEF" -> ""
+> tsfunnel says: READY Funnel listening on https://pixel.tail1234.ts.net/mcp
+  state funnelReady: false -> true
+  state lastStatus: "Funnel is not enabled for this tailnet yet." -> "Serving MCP over Tailscale Funnel."
+  status notification: "Serving MCP over Tailscale Funnel."

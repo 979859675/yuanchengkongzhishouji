@@ -1,0 +1,73 @@
+== paused: everything is refused except the consent page's code lookup
+  pref paused: null -> true
+> status {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+> get_tree {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+> screenshot {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+> wait {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+> list_apps {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+> get_notifications {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+> click {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+  journal: (empty)
+> type {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+  journal: (empty)
+> scroll {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+  journal: (empty)
+> global_action {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+  journal: (empty)
+> open_app {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+  journal: (empty)
+> open_url {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+  journal: (empty)
+> reply_notification {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+  journal: (empty)
+> reboot {}
+  answers: {"outcome":"not_sent","error_code":"paused","error":"DroidPod is paused on the phone."}
+> pairing_code {}
+  answers: {"code":"123456"}
+  pref paused: true -> false
+== another input is still running
+> click {}
+  answers: {"outcome":"not_sent","error_code":"busy","error":"Another input (phone_scroll) is still running on the phone."}
+  journal: (empty)
+> type {}
+  answers: {"outcome":"not_sent","error_code":"busy","error":"Another input (phone_scroll) is still running on the phone."}
+  journal: (empty)
+> scroll {}
+  answers: {"outcome":"not_sent","error_code":"busy","error":"Another input (phone_scroll) is still running on the phone."}
+  journal: (empty)
+> global_action {}
+  answers: {"outcome":"not_sent","error_code":"busy","error":"Another input (phone_scroll) is still running on the phone."}
+  journal: (empty)
+> open_app {}
+  answers: {"outcome":"not_sent","error_code":"busy","error":"Another input (phone_scroll) is still running on the phone."}
+  journal: (empty)
+> open_url {}
+  answers: {"outcome":"not_sent","error_code":"busy","error":"Another input (phone_scroll) is still running on the phone."}
+  journal: (empty)
+> reply_notification {}
+  answers: {"outcome":"not_sent","error_code":"busy","error":"Another input (phone_scroll) is still running on the phone."}
+  journal: (empty)
+> get_tree {}
+  answers: {"error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+> get_notifications {}
+  answers: {"error_code":"notification_listener_disabled","error":"Notification access is not enabled for DroidPod on the phone."}
+> status names the input that is running
+  busy_with: phone_scroll
+> the input ends
+  busy_with: (absent)
+> click {}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click (0,0)","error_code":"accessibility_disabled","took_ms":<took_ms>}

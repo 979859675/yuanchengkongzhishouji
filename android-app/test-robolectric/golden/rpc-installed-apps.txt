@@ -1,0 +1,33 @@
+== four apps on the launcher, one of them protected
+> list_apps {}
+  answers: {"count":5,"apps":[{"name":"com.example.maps.offline.Main","package":"com.example.maps.offline"},{"name":"com.google.android.apps.maps.MapsActivity","package":"com.google.android.apps.maps"},{"name":"com.whatsapp.Main","package":"com.whatsapp"},{"name":"com.x8bit.bitwarden.MainActivity","package":"com.x8bit.bitwarden"},{"name":"DroidPod","package":"me.hyunseob.droidpod"}]}
+> list_apps {"query":" MAPS "}
+  answers: {"count":2,"apps":[{"name":"com.example.maps.offline.Main","package":"com.example.maps.offline"},{"name":"com.google.android.apps.maps.MapsActivity","package":"com.google.android.apps.maps"}]}
+> list_apps {"query":"nothing"}
+  answers: {"count":0,"apps":[]}
+> open_app {"app":"maps"}
+  answers: {"outcome":"not_sent","error_code":"ambiguous_app","error":"2 apps match \"maps\".","candidates":[{"name":"com.example.maps.offline.Main","package":"com.example.maps.offline"},{"name":"com.google.android.apps.maps.MapsActivity","package":"com.google.android.apps.maps"}]}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"maps","error_code":"ambiguous_app","took_ms":<took_ms>}
+> open_app {"app":"com.whatsapp"}
+  answers: {"outcome":"sent","package":"com.whatsapp"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"sent","summary":"com.whatsapp","took_ms":<took_ms>}
+  opens: .Main android.intent.action.MAIN
+> open_app {"app":"whatsapp"}
+  answers: {"outcome":"sent","package":"com.whatsapp"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"sent","summary":"whatsapp -> com.whatsapp","took_ms":<took_ms>}
+  opens: .Main android.intent.action.MAIN
+> open_app {"app":"bitwarden"}
+  answers: {"outcome":"not_sent","error_code":"blocked_app","error":"com.x8bit.bitwarden is protected by Sensitive App Guard.","package":"com.x8bit.bitwarden"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"bitwarden -> com.x8bit.bitwarden","error_code":"blocked_app","took_ms":<took_ms>}
+> open_app {"app":"com.x8bit.bitwarden"}
+  answers: {"outcome":"not_sent","error_code":"blocked_app","error":"com.x8bit.bitwarden is protected by Sensitive App Guard.","package":"com.x8bit.bitwarden"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"com.x8bit.bitwarden","error_code":"blocked_app","took_ms":<took_ms>}
+> open_app {"app":"telegram"}
+  answers: {"outcome":"not_sent","error_code":"app_not_found","error":"No launchable app matches \"telegram\"."}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"not_sent","summary":"telegram","error_code":"app_not_found","took_ms":<took_ms>}
+== Sensitive App Guard off
+> open_app {"app":"bitwarden"}
+  answers: {"outcome":"sent","package":"com.x8bit.bitwarden"}
+  journal: {"tool":"phone_open_app","ts":<ts>,"outcome":"sent","summary":"bitwarden -> com.x8bit.bitwarden","took_ms":<took_ms>}
+  pref sensitive_guard: null -> false
+  opens: .MainActivity android.intent.action.MAIN

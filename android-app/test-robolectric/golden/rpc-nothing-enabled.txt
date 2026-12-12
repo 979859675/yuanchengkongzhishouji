@@ -1,0 +1,75 @@
+== no accessibility service, no notification access
+> pairing_code {}
+  answers: {"code":"123456"}
+> get_tree {}
+  answers: {"error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+> screenshot {}
+  answers: {"error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+> wait {"text":"Done"}
+  answers: {"error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+> get_notifications {}
+  answers: {"error_code":"notification_listener_disabled","error":"Notification access is not enabled for DroidPod on the phone."}
+> reply_notification {"key":"k1","message":"On my way"}
+  answers: {"outcome":"not_sent","error_code":"notification_listener_disabled","error":"Notification access is not enabled for DroidPod on the phone."}
+  journal: {"tool":"phone_reply_notification","ts":<ts>,"outcome":"not_sent","summary":"9 chars","error_code":"notification_listener_disabled","took_ms":<took_ms>}
+> reply_notification {"key":"k1","message":"On my way","operation_id":"op-0123456789-0123456789-0123456789-0123456789"}
+  answers: {"outcome":"not_sent","error_code":"notification_listener_disabled","error":"Notification access is not enabled for DroidPod on the phone."}
+  journal: {"tool":"phone_reply_notification","ts":<ts>,"outcome":"not_sent","summary":"9 chars op=op-0123456789-0123456789-0123456789-0123…","error_code":"notification_listener_disabled","took_ms":<took_ms>}
+> list_apps {}
+  answers: {"count":1,"apps":[{"name":"DroidPod","package":"me.hyunseob.droidpod"}]}
+> list_apps {"query":"maps"}
+  answers: {"count":0,"apps":[]}
+> reboot {}
+  answers: {"error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+>  {}
+  answers: {"error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+== inputs: refused, and what the journal keeps of each
+> click {"node_id":12}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click node_id=12","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"text":"Send"}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click text=\"Send\"","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"text":"A label that is a good deal longer than forty characters","res_id":"com.app:id/send"}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click text=\"A label that is a good deal longer than …\" res_id=com.app:id\/send","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"res_id":"com.app:id/send","long_click":true}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"long-click res_id=com.app:id\/send","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {"x":540,"y":1200}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click (540,1200)","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> click {}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click (0,0)","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> type {"text":"a secret message"}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_type","ts":<ts>,"outcome":"not_sent","summary":"set 16 chars","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> type {"text":"more","append":true,"node_id":7,"submit":true}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_type","ts":<ts>,"outcome":"not_sent","summary":"append 4 chars node_id=7 +submit","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> type {}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_type","ts":<ts>,"outcome":"not_sent","summary":"no text","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> type {"text":null}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_type","ts":<ts>,"outcome":"not_sent","summary":"no text","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> scroll {}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_scroll","ts":<ts>,"outcome":"not_sent","summary":"down","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> scroll {"direction":"up","until_text":"Terms of service"}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_scroll","ts":<ts>,"outcome":"not_sent","summary":"up until \"Terms of service\"","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> scroll {"x1":100,"y1":1500,"x2":100,"y2":300}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_scroll","ts":<ts>,"outcome":"not_sent","summary":"swipe (100,1500)->(100,300)","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> global_action {"action":"back"}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_global_action","ts":<ts>,"outcome":"not_sent","summary":"back","error_code":"accessibility_disabled","took_ms":<took_ms>}
+> global_action {}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_global_action","ts":<ts>,"outcome":"not_sent","summary":"","error_code":"accessibility_disabled","took_ms":<took_ms>}
+== a failed input without its screen
+> click {"text":"Send","return_tree":false}
+  answers: {"outcome":"not_sent","error_code":"accessibility_disabled","error":"The DroidPod accessibility service is not enabled on the phone."}
+  journal: {"tool":"phone_click","ts":<ts>,"outcome":"not_sent","summary":"click text=\"Send\"","error_code":"accessibility_disabled","took_ms":<took_ms>}

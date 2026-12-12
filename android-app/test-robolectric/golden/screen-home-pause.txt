@@ -1,0 +1,136 @@
+> open the app
+  starts service: .BridgeService
+== live
+ScrollView
+  LinearLayout pad=20,16,20,32
+    LinearLayout
+      LinearLayout
+        Image
+        Text "DroidPod" color=#FFF1F3F5 size=20
+        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
+          Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
+          Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+      LinearLayout top=18
+        LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
+          LinearLayout
+            LinearLayout
+              View bg=#FF56D364
+              Text "Live · Public Funnel" color=#FF56D364 size=16
+            Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
+          Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          LinearLayout
+            Text "Pairing code" color=#FF9AA4B0 size=13
+            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
+            Text "New" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "123 456" color=#FFF1F3F5 size=32 top=2
+          Text "Enter this code on the browser consent page when connecting a new client." color=#FF9AA4B0 size=12 top=6
+          View bg=#FF2A3038 top=16
+          LinearLayout top=10
+            Text "MCP URL" color=#FF9AA4B0 size=13
+            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
+            Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+          Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+          Text "Access & Protection" color=#FFF1F3F5 size=16
+          LinearLayout top=14
+            LinearLayout
+              Text "Connected clients" color=#FFF1F3F5 size=14
+              Text "None paired yet" color=#FF9AA4B0 size=13 top=2
+            Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
+          View bg=#FF2A3038 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Protect sensitive apps" color=#FFF1F3F5 size=14
+              Text "Blocks banking, 2FA authenticators, password managers, and wallets" color=#FF9AA4B0 size=12 top=2
+            Switch "" color=#FFFFFFFF size=14 on desc="Protect sensitive apps"
+          View bg=#FF2A3038 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Control indicator" color=#FFF1F3F5 size=14
+              Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF9AA4B0 size=12 top=2
+            Switch "" color=#FFFFFFFF size=14 on desc="Control indicator"
+> tap "Pause"
+  pref paused: null -> true
+  toast: "Paused. Remote access is off."
+  sent to tsfunnel: GET /control/status
+  sent to tsfunnel: POST /control/pause {"paused":true}
+== paused (changes)
+        LinearLayout top=18
+-         LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
++         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=18,16,18,16
+  ...
+              LinearLayout
+-               View bg=#FF56D364
+-               Text "Live · Public Funnel" color=#FF56D364 size=16
+-             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
+-           Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
++               View bg=#FFF0B072
++               Text "Paused" color=#FFF0B072 size=16
++             Text "Remote access and webhooks are off until you resume." color=#FF9AA4B0 size=13 top=3
++           Button "Resume" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
+> state: signed out while paused
+  state funnelReady: true -> false
+  state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d"
+== sign-in comes before the pause notice (changes)
+                View bg=#FFF0B072
+-               Text "Paused" color=#FFF0B072 size=16
+-             Text "Remote access and webhooks are off until you resume." color=#FF9AA4B0 size=13 top=3
+-           Button "Resume" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
++               Text "Tailscale login required" color=#FFF0B072 size=16
++             Text "Sign in to connect this device to your tailnet." color=#FF9AA4B0 size=13 top=3
++           Button "Sign In" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
+> state: signed in again, the certificate is being renewed
+  state authUrl: "https://login.tailscale.com/a/1a2b3c4d" -> ""
+  state certProvisioning: false -> true
+  state certProvisioningSince: 0 -> now
+== issuing a certificate while paused (changes)
+                View bg=#FFF0B072
+-               Text "Tailscale login required" color=#FFF0B072 size=16
+-             Text "Sign in to connect this device to your tailnet." color=#FF9AA4B0 size=13 top=3
+-           Button "Sign In" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
++               Text "Paused" color=#FFF0B072 size=16
++             Text "Remote access and webhooks are off until you resume." color=#FF9AA4B0 size=13 top=3
++           Button "Resume" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
+> state: still connecting
+  state mcpUrl: "https://droidpod.tail1234.ts.net/mcp" -> ""
+  state lastStatus: "Serving MCP over Tailscale Funnel." -> "Starting…"
+  state certProvisioning: true -> false
+  state certProvisioningSince: now -> 0
+== connecting while paused (changes)
+              Text "MCP URL" color=#FF9AA4B0 size=13
+-             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
+-             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+-           Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
++             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 disabled alpha=0.4 tappable
++             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 disabled alpha=0.4 tappable
++           Text "Appears once Tailscale is connected" color=#FF9AA4B0 size=13 top=2
+> state: live again
+  state funnelReady: false -> true
+  state mcpUrl: "" -> "https://droidpod.tail1234.ts.net/mcp"
+== paused and live (changes)
+              Text "MCP URL" color=#FF9AA4B0 size=13
+-             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 disabled alpha=0.4 tappable
+-             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 disabled alpha=0.4 tappable
+-           Text "Appears once Tailscale is connected" color=#FF9AA4B0 size=13 top=2
++             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
++             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
++           Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+> tap "Resume"
+  pref paused: true -> false
+  toast: "Resumed. Connected clients can reach this phone again."
+  sent to tsfunnel: GET /control/status
+== resumed (changes)
+        LinearLayout top=18
+-         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=18,16,18,16
++         LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
+  ...
+              LinearLayout
+-               View bg=#FFF0B072
+-               Text "Paused" color=#FFF0B072 size=16
+-             Text "Remote access and webhooks are off until you resume." color=#FF9AA4B0 size=13 top=3
+-           Button "Resume" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 tappable
++               View bg=#FF56D364
++               Text "Live · Public Funnel" color=#FF56D364 size=16
++             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
++           Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
