@@ -4,7 +4,7 @@
 
 <h1 align="center">DroidPod</h1>
 
-<p align="center"><strong>Turn an Android phone into a self-contained remote MCP server. No PC, no cloud relay, no root.</strong></p>
+<p align="center"><strong>Give your cloud agent a real Android phone. One APK. No PC, VPS or root.</strong></p>
 
 <p align="center">
   <a href="https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml"><img src="https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -14,12 +14,24 @@
   <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2B%20OAuth%202.0-8A2BE2" alt="MCP Streamable HTTP + OAuth 2.0">
 </p>
 
-DroidPod is one APK. Install it, sign in to Tailscale once, and the phone itself answers at
-`https://droidpod.<your-tailnet>.ts.net/mcp` as an HTTPS [Model Context Protocol](https://modelcontextprotocol.io) server:
-public by default, or [private to your tailnet](#network-mode-public-funnel-or-tailnet-only) if you prefer.
-Claude, ChatGPT, Meta Muse or any other MCP client can then read the screen, tap, type, scroll, open apps and
-answer notifications on that phone, with the screen off and nothing else running anywhere. The phone can also
-[push every new notification to a webhook](#notification-webhook) of yours.
+Connect a spare phone to a cloud agent like Muse or Grok Bot using a remote MCP connector.
+The agent can open native apps, read the screen and reply to notifications. It can wake the
+display on supported devices, but you must unlock a locked phone yourself.
+
+<p align="center">
+  <a href="https://hyunseob.github.io/droidpod/install.html"><img src="docs/assets/install-qr.png" width="164" alt="Scan on Android to install DroidPod"></a><br>
+  <strong>Scan on Android</strong> · <a href="https://hyunseob.github.io/droidpod/install.html">Install & connect</a> · <a href="https://github.com/HyunSeob/droidpod/releases/latest">GitHub Releases</a>
+</p>
+
+**Want your agent to guide you?** Paste this into a chat that can read [the setup skill](SKILL.md).
+
+```text
+Read https://github.com/HyunSeob/droidpod/blob/main/SKILL.md and help me connect my Android phone one step at a time. I’ll enter the pairing code only on the consent page.
+```
+
+The phone hosts its own HTTPS MCP server. Public Funnel (default) lets cloud agents reach it
+through Tailscale. OAuth protects access. Use [Tailnet Only](#network-mode-public-funnel-or-tailnet-only)
+for clients inside your tailnet. The phone can also [forward notifications to a webhook](#notification-webhook).
 
 <p align="center">
   <img src="docs/screenshots/droidpod-live.png" width="240" alt="DroidPod Home: Live status banner, Pause control, 6-digit pairing code, MCP URL, connected clients and Sensitive App Guard">
@@ -73,6 +85,8 @@ You need an arm64 phone on Android 9 or newer and a free [Tailscale](https://tai
 A spare phone is strongly recommended; see [Security and privacy](#security-and-privacy).
 
 ### 1. Install the APK
+
+> **v0.5.0 predates security fixes on main.** [Build from source](#build-from-source) or wait for a newer release before connecting a phone.
 
 Download `droidpod-<version>.apk` from [Releases](https://github.com/HyunSeob/droidpod/releases) (check it
 against `SHA256SUMS.txt`), or [build it yourself](#build-from-source), and install it. Android will ask you

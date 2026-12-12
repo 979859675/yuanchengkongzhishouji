@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Install DroidPod on Android</title>
+<link rel="icon" href="assets/droidpod-icon.png">
+<style>
+@font-face{font-family:Sans;src:url(assets/fonts/google-sans-flex-latin.woff2);font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#141619;color:#f1f3f5;font:16px/1.5 Sans,system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:32px 22px 56px}
+header{display:flex;gap:10px;align-items:center;font-weight:600;font-size:19px}
+h1{font-size:clamp(30px,7vw,40px);line-height:1.12;letter-spacing:-.035em;margin:28px 0 10px}
+p{color:#b4beca;margin:6px 0 16px}
+a{color:#8ec5ff;text-underline-offset:3px}
+#download,button{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:#1f7a31;color:white;font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+button{background:#262c34;border:1px solid #353d47}
+#info{font-size:14px;text-align:center;margin:10px 0 24px}
+ol{padding:0;list-style:none;counter-reset:step}
+li{position:relative;padding:16px 0 2px 44px;border-top:1px solid #2a3038;counter-increment:step}
+li:before{content:counter(step);position:absolute;left:0;top:16px;background:#16281e;color:#56d364;border:1px solid #274835;border-radius:50%;width:28px;line-height:28px;text-align:center}
+strong{font-size:18px}
+aside{display:flex;align-items:center;gap:20px;margin:24px 0;padding:16px;background:#1c2026;border-radius:16px}
+aside p{margin:4px 0}
+@media(max-width:600px),(pointer:coarse){aside{display:none}}
+details{padding:8px 0 20px}summary{cursor:pointer;color:#8ec5ff}
+#prompt{overflow-wrap:anywhere;font-size:15px}
+.columns{display:grid;gap:22px}
+section{min-width:0}
+#connect{align-self:start;padding:22px;background:#1c2026;border:1px solid #353d47;border-radius:18px}
+h2{font-size:23px;margin:0 0 6px}
+.fields,.actions{display:grid;gap:12px}
+input,output{display:block;width:100%;border-radius:9px;font:16px/1.5 monospace;padding:12px;background:#101316;color:#f1f3f5}
+input{margin-top:6px;border:1px solid #48525f}
+input:focus{outline:2px solid #8ec5ff}
+label{min-width:0;font-size:14px;font-weight:600}
+output{margin:18px 0 12px;overflow-wrap:anywhere;font-size:14px;color:#b4beca}
+output.ready{color:#70df86}
+.actions button:first-child{background:#1f7a31;border-color:transparent}
+button:disabled{opacity:.48;cursor:default}
+#message{font-size:14px;margin:10px 0}
+#generated{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;user-select:all}
+#connect details{padding-bottom:4px}
+@media(min-width:480px){.fields{grid-template-columns:1fr 1fr}.actions{grid-template-columns:1.65fr 1fr}}
+@media(min-width:960px){
+ main{max-width:1100px;padding-top:48px}
+ .columns{grid-template-columns:1fr 1.1fr;gap:48px;margin-top:30px}
+ aside{margin-top:0}
+ #connect{padding:28px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><img width="40" height="40" src="assets/droidpod-icon.png" alt="">DroidPod</header>
+<h1>Give your agent a phone.</h1>
+<p>Use a spare Android 9+ phone with an arm64 processor and a Tailscale account.</p>
+<div class="columns">
+<section>
+<aside><img src="assets/install-qr.png" width="144" height="144" alt="QR code for this install page"><div><strong>Scan on Android</strong><p>Install on the phone your agent will use. Keep this page open on your computer.</p></div></aside>
+<p id="version-note"><strong>Before installing v0.5.0</strong><br>This APK predates security fixes in the main branch. We recommend you <a href="https://github.com/HyunSeob/droidpod#build-from-source">build from source</a> or wait for the next release.</p>
+<a id="download" href="https://github.com/HyunSeob/droidpod/releases/latest">View release on GitHub</a>
+<p id="info">Choose the .apk file under Assets. <a href="https://github.com/HyunSeob/droidpod/releases/latest">Release notes &amp; checksums</a></p>
+<ol>
+<li><strong>Open the APK</strong><p>Allow installs from your browser if prompted. Tap Install, then open DroidPod.</p></li>
+<li><strong>Finish the five checks</strong><p>Grant access in the app and sign in to Tailscale. Keep Public Funnel for cloud agents like Muse or Grok Bot. Wait for Live.</p>
+<details><summary>Android blocked a setting?</summary><p>Try enabling Accessibility once. Go back to App info → ⋮ → Allow restricted settings, then retry the blocked step.</p></details></li>
+</ol>
+</section>
+<section id="connect">
+<h2>Connect your agent</h2>
+<p>Once DroidPod shows Live, copy the first two parts of the MCP hostname. For <code>droidpod.tail12345.ts.net</code>, enter <b>droidpod</b> and <b>tail12345</b>. Include any suffix like -1.</p>
+<div class="fields">
+<label>Device<input id="device" value="droidpod" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>Tailnet<input id="tailnet" placeholder="tail12345" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+</div>
+<output id="address" for="device tailnet">Enter both names to preview the MCP URL.</output>
+<div class="actions">
+<button id="setup" type="button" disabled>Copy setup prompt</button>
+<button id="url" type="button" disabled>Copy URL</button>
+</div>
+<p id="message" role="status"></p>
+<details id="review" hidden><summary>Review setup prompt</summary><p id="generated"></p></details>
+<p>Paste the prompt into your agent or add the URL in its connector settings. Check the address against your phone before approving.</p>
+<p>Enter the six-digit pairing code only on the DroidPod consent page. Never paste it into chat.</p>
+<details><summary>Already paired?</summary><p>Unlock the phone and ask your agent to open Calculator and show you the result of 123 × 456.</p></details>
+<noscript>Copy the full MCP URL from DroidPod. The two-name helper requires JavaScript.</noscript>
+</section>
+</div>
+<button id="copy" type="button">Copy guided setup prompt</button>
+<p id="prompt">Read https://github.com/HyunSeob/droidpod/blob/main/SKILL.md and walk me through connecting my Android phone one step at a time. I’ll enter the pairing code only on the consent page.</p>
+<a href="https://github.com/HyunSeob/droidpod#quick-start">Full setup guide</a>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const device = byId('device'), tailnet = byId('tailnet'), address = byId('address');
+const setup = byId('setup'), urlButton = byId('url'), generated = byId('generated');
+const message = byId('message'), review = byId('review');
+function updateAddress() {
+  const names = [device, tailnet].map(field => field.value.trim().toLowerCase());
+  const valid = names.every(name => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name));
+  const looksLikeCode = names.some(name => /^\d{3}\s?\d{3}$/.test(name));
+  const ready = valid && !looksLikeCode;
+  setup.disabled = urlButton.disabled = review.hidden = !ready;
+  message.textContent = '';
+  address.classList.toggle('ready', ready);
+  generated.textContent = '';
+  if (!ready) {
+    address.textContent = looksLikeCode ? 'Keep the pairing code on your phone. Use the names under MCP URL.'
+      : names.includes('') ? 'Enter both names to preview the MCP URL.'
+      : 'Use a single name per field, without dots, spaces or a URL.';
+    return;
+  }
+  const url = 'https://' + names.join('.') + '.ts.net/mcp';
+  address.textContent = url;
+  generated.textContent = 'Help me connect my Android phone via DroidPod at ' + url
+    + ' using Streamable HTTP and OAuth. If you cannot add a remote MCP server, guide me through connector settings.'
+    + ' I will enter the pairing code only on the DroidPod consent page.'
+    + ' Once authorized, call phone_status and report any setup issues.';
+}
+device.oninput = tailnet.oninput = updateAddress;
+window.addEventListener('pageshow', updateAddress);
+updateAddress();
+
+async function copyText(source, status, success) {
+  const text = source.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (source.textContent === text) status.textContent = success;
+  } catch {
+    if (source.textContent !== text) return;
+    if (source === generated) review.open = true;
+    window.getSelection().selectAllChildren(source);
+    status.textContent = 'Copy the selected text manually.';
+  }
+}
+setup.onclick = () => copyText(generated, message, 'Setup prompt copied.');
+urlButton.onclick = () => copyText(address, message, 'MCP URL copied.');
+byId('copy').onclick = () => copyText(byId('prompt'), byId('copy'), 'Copied');
+// Keep the release page usable without JavaScript or when GitHub rate limits requests.
+const download = document.querySelector('#download');
+if (download.href.startsWith('https://github.com/')) {
+  fetch('https://api.github.com/repos/HyunSeob/droidpod/releases/latest')
+    .then(response => response.json())
+    .then(release => {
+      if (release.tag_name === 'v0.5.0') return;
+      const apk = release.assets.find(asset => /^droidpod-v[0-9.]+\.apk$/.test(asset.name));
+      if (!apk || !apk.browser_download_url.startsWith('https://github.com/HyunSeob/droidpod/releases/download/')) return;
+      document.querySelector('#version-note').hidden = true;
+      download.href = apk.browser_download_url;
+      download.textContent = 'Download APK · ' + release.tag_name;
+      document.querySelector('#info').firstChild.textContent = (apk.size / 1048576).toFixed(1) + ' MB · ';
+    }).catch(() => {});
+}
+</script>
+</body>
+</html>
