@@ -18,6 +18,7 @@ javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/BridgeState.java" \
   "$PKG/GuardText.java" \
   "$PKG/LocalLink.java" \
+  "$PKG/MainUi.java" \
   "$PKG/OperationLog.java" \
   "$PKG/SafeUrls.java" \
   "$PKG/SetupExtras.java" \
