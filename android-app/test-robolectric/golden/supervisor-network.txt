@@ -1,0 +1,17 @@
+== the service is not running: nothing is sent
+== running, and Android knows nothing about the active network
+  sent to tsfunnel: POST /control/network {"ifaces":"","default_iface":"","online":false,"reason":"available"}
+== the network has the internet and two usable addresses
+> a change that is not forced
+  sent to tsfunnel: POST /control/network {"ifaces":"wlan0=192.168.1.5\/24;wlan0=2001:db8:0:0:0:0:0:5\/64","default_iface":"wlan0","online":true,"reason":"link_changed"}
+> the same again
+> the same, forced
+  sent to tsfunnel: POST /control/network {"ifaces":"wlan0=192.168.1.5\/24;wlan0=2001:db8:0:0:0:0:0:5\/64","default_iface":"wlan0","online":true,"reason":"available"}
+== three changes within half a second are one update, the last
+  sent to tsfunnel: POST /control/network {"ifaces":"wlan0=192.168.1.5\/24;wlan0=2001:db8:0:0:0:0:0:5\/64","default_iface":"wlan0","online":true,"reason":"lost"}
+== tsfunnel is not there
+> a forced update fails
+== tsfunnel is back: the next change is sent though nothing changed, the one after it is not
+  sent to tsfunnel: POST /control/network {"ifaces":"wlan0=192.168.1.5\/24;wlan0=2001:db8:0:0:0:0:0:5\/64","default_iface":"wlan0","online":true,"reason":"link_changed"}
+== the active network is gone
+  sent to tsfunnel: POST /control/network {"ifaces":"","default_iface":"","online":false,"reason":"lost"}

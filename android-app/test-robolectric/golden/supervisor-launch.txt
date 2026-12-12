@@ -1,0 +1,51 @@
+== the service starts and the tsfunnel binary is not there
+  state lastStatus: "Starting…" -> "Missing libtsfunnel.so at /tmp/droidpod-test-native/libtsfunnel.so"
+  pref ts_authkey: null -> tskey-auth-example
+  pref ts_hostname: null -> pixel
+  status notification: "Missing libtsfunnel.so at /tmp/droidpod-test-native/libtsfunnel.so"
+== the binary is there: the next try, 5 seconds after the last, launches it
+  state lastStatus: "Missing libtsfunnel.so at /tmp/droidpod-test-native/libtsfunnel.so" -> "Starting Tailscale as \"pixel\"…"
+  status notification: "Starting Tailscale as \"pixel\"…"
+  given: TS_HOSTNAME=pixel
+  given: TS_AUTHKEY=tskey-auth-example
+  given: TS_MODE=funnel
+  given: DROIDPOD_PAUSED is not set
+  given: LOCAL_RPC_URL=http://127.0.0.1:18787/rpc
+  given: LOCAL_CONTROL_ADDR=127.0.0.1:18788
+  given: LOCAL_SECRET is the secret of this app start: true
+  given: TS_STATE_DIR=<files>/tsnet-state
+  given: HOME=<files>
+  given: TMPDIR=<cache>
+  given: ANDROID_IFACES is not set
+  given: ANDROID_DEFAULT_IFACE is not set
+== tsfunnel prints lines: only those with this launch's tag count, from either stream
+  state funnelReady: false -> true
+  state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
+  state lastStatus: "Starting Tailscale as \"pixel\"…" -> "Serving MCP over Tailscale Funnel."
+  status notification: "Serving MCP over Tailscale Funnel."
+== the process ends with code 7
+  state funnelReady: true -> false
+  state lastStatus: "Serving MCP over Tailscale Funnel." -> "Tailscale process stopped (7). Restarting…"
+  status notification: "Tailscale process stopped (7). Restarting…"
+== 3 seconds later it is launched again, with what the settings say by then
+  state lastStatus: "Tailscale process stopped (7). Restarting…" -> "Starting Tailscale as \"pixel-two\"…"
+  pref network_mode: null -> tailnet
+  pref paused: null -> true
+  pref ts_authkey: tskey-auth-example -> null
+  pref ts_hostname: pixel -> pixel-two
+  status notification: "Paused. Remote access is off until you resume."
+  given: TS_HOSTNAME=pixel-two
+  given: TS_AUTHKEY is not set
+  given: TS_MODE=tailnet
+  given: DROIDPOD_PAUSED=1
+  given: LOCAL_RPC_URL=http://127.0.0.1:18787/rpc
+  given: LOCAL_CONTROL_ADDR=127.0.0.1:18788
+  given: LOCAL_SECRET is the secret of this app start: true
+  given: TS_STATE_DIR=<files>/tsnet-state
+  given: HOME=<files>
+  given: TMPDIR=<cache>
+  given: ANDROID_IFACES is not set
+  given: ANDROID_DEFAULT_IFACE is not set
+== the service stops: the loop ends after the process does
+  state lastStatus: "Starting Tailscale as \"pixel-two\"…" -> "Tailscale process stopped (7). Restarting…"
+  launches: 2
