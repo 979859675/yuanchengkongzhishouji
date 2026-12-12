@@ -41,7 +41,7 @@ for clients inside your tailnet. The phone can also [forward notifications to a 
   <img src="docs/screenshots/oauth-consent.png" width="240" alt="Browser OAuth consent page asking for the 6-digit pairing code">
 </p>
 
-> **Early release (v0.6.0).** Device testing is limited to [one phone](#tested-on).
+> **Early release (v0.7.0).** Device testing is limited to [one phone](#tested-on).
 > Expect rough edges on other devices.
 
 ## Why
@@ -158,7 +158,7 @@ Menu names move around between app versions; look for "connector" or "remote MCP
 The client opens DroidPod's consent page in your browser. Type the **6-digit pairing code** shown in the
 app and tap **Approve and connect**. That is the whole login: there is no account and no password.
 
-#### Connecting without a localhost callback
+#### Connecting without a localhost callback (v0.7.0+)
 
 If Dots, Pickle or another agent shows a blocked localhost page, ask it to call `phone_status` first.
 If that works, keep the connection. Otherwise, an agent that can make authenticated HTTP requests
@@ -221,7 +221,7 @@ the phone. Any other URL is sent over the open internet.
 ```http
 POST /hook HTTP/1.1
 Content-Type: application/json
-User-Agent: DroidPod/0.6.0
+User-Agent: DroidPod/0.7.0
 X-DroidPod-Event: notification
 X-DroidPod-Signature: sha256=3f6c…  (only when a signing secret is set)
 
