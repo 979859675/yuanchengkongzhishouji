@@ -1,0 +1,40 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.HyunSeob/droidpod",
+  "title": "DroidPod",
+  "description": "Turn a spare Android phone into a remote MCP server. Read screens, operate apps, reply to alerts.",
+  "version": "0.7.1",
+  "websiteUrl": "https://hyunseob.github.io/droidpod/",
+  "icons": [
+    {
+      "src": "https://hyunseob.github.io/droidpod/assets/droidpod-icon.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/HyunSeob/droidpod",
+    "source": "github",
+    "id": "1490733056"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://{hostname}.{tailnet}.ts.net/mcp",
+      "variables": {
+        "hostname": {
+          "description": "Tailscale device hostname shown in the DroidPod Android app",
+          "format": "string",
+          "isRequired": true,
+          "placeholder": "droidpod"
+        },
+        "tailnet": {
+          "description": "Your Tailscale tailnet DNS suffix (without .ts.net)",
+          "format": "string",
+          "isRequired": true,
+          "placeholder": "tail12345"
+        }
+      }
+    }
+  ]
+}

@@ -174,6 +174,10 @@ Remove pairing codes, tokens and private notification content before sharing log
 
 Please report vulnerabilities through a private GitHub security advisory, as described in [SECURITY.md](SECURITY.md).
 
+MCP Registry: `io.github.HyunSeob/droidpod`
+
+[![HyunSeob/droidpod MCP server](https://glama.ai/mcp/servers/HyunSeob/droidpod/badges/score.svg)](https://glama.ai/mcp/servers/HyunSeob/droidpod)
+
 ## License
 
 [MIT](LICENSE) © 2026 HyunSeob
