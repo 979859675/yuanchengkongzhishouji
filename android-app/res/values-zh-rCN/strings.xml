@@ -154,7 +154,7 @@
 
     <!-- Settings: Network -->
     <string name="settings_network_title">网络</string>
-    <string name="settings_network_mode_hint">Public Funnel：适用于 Muse、ChatGPT、Meta Muse · 仅 Tailnet：仅限你的 Tailscale 设备私密访问</string>
+    <string name="settings_network_mode_hint">Public Funnel：适用于 Claude、ChatGPT、Meta Muse · 仅 Tailnet：仅限你的 Tailscale 设备私密访问</string>
     <string name="settings_hostname_label">Tailscale 主机名</string>
     <string name="action_save_and_restart">保存并重启</string>
 
