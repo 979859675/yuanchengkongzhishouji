@@ -5,6 +5,8 @@
 # Environment (all optional):
 #   ANDROID_HOME / ANDROID_SDK_ROOT   Android SDK location
 #   JAVA_HOME                         JDK 17 or newer
+#   TARGET_ABI                        arm64-v8a (default) or armeabi-v7a;
+#                                     must match the libtsfunnel.so build
 #   KEYSTORE_PATH, KEYSTORE_PASS,     release signing key; without KEYSTORE_PATH
 #   KEY_ALIAS, KEY_PASS               the APK is signed with a local debug key
 set -euo pipefail
@@ -80,14 +82,22 @@ done
 echo "Using JDK $(javac -version 2>&1 | awk '{print $2}'), build-tools $BT_VERSION, platform $PLATFORM"
 
 # ---- Native binary -----------------------------------------------------------
+TARGET_ABI="${TARGET_ABI:-arm64-v8a}"
+case "$TARGET_ABI" in
+  arm64-v8a|armeabi-v7a) ;;
+  *) die "TARGET_ABI must be arm64-v8a or armeabi-v7a (got: $TARGET_ABI)." ;;
+esac
+
 TSBIN="$ROOT/tsfunnel/libtsfunnel.so"
 [ -f "$TSBIN" ] || die "$TSBIN not found. Build it first:
-  (cd tsfunnel && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags=\"-s -w\" -o libtsfunnel.so .)"
+  arm64-v8a:   (cd tsfunnel && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
+  armeabi-v7a: (cd tsfunnel && CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi28-clang go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
+  then re-run this script with TARGET_ABI=$TARGET_ABI"
 
 rm -rf "$BUILD"
-mkdir -p "$BUILD/gen" "$BUILD/classes" "$BUILD/dex" "$BUILD/native/lib/arm64-v8a"
-cp "$TSBIN" "$BUILD/native/lib/arm64-v8a/libtsfunnel.so"
-chmod 755 "$BUILD/native/lib/arm64-v8a/libtsfunnel.so"
+mkdir -p "$BUILD/gen" "$BUILD/classes" "$BUILD/dex" "$BUILD/native/lib/$TARGET_ABI"
+cp "$TSBIN" "$BUILD/native/lib/$TARGET_ABI/libtsfunnel.so"
+chmod 755 "$BUILD/native/lib/$TARGET_ABI/libtsfunnel.so"
 
 echo "[1/6] aapt2 compile..."
 "$BT/aapt2" compile --dir "$DIR/res" -o "$BUILD/res.zip"
@@ -114,7 +124,7 @@ echo "[5/6] package classes.dex + libtsfunnel.so & zipalign..."
 cp "$BUILD/unaligned.apk" "$BUILD/with-dex.apk"
 (cd "$BUILD/dex" && zip -q -u "$BUILD/with-dex.apk" classes.dex)
 # Stored, not compressed: the binary is run from the extracted native lib dir.
-(cd "$BUILD/native" && zip -q -u -0 "$BUILD/with-dex.apk" lib/arm64-v8a/libtsfunnel.so)
+(cd "$BUILD/native" && zip -q -u -0 "$BUILD/with-dex.apk" "lib/$TARGET_ABI/libtsfunnel.so")
 "$BT/zipalign" -f -p 4 "$BUILD/with-dex.apk" "$BUILD/aligned.apk"
 
 echo "[6/6] sign..."
