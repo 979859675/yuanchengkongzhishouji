@@ -69,3 +69,60 @@ jobs:
           name: droidpod-apk
           path: android-app/build/droidpod.apk
           if-no-files-found: error
+
+  build-armeabi-v7a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tsfunnel/go.mod
+          cache-dependency-path: tsfunnel/go.sum
+
+      # android/arm requires CGO external linking via the Android NDK clang.
+      - name: Build libtsfunnel.so (android/arm, armeabi-v7a)
+        working-directory: tsfunnel
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}}"
+          if [ -z "$NDK" ] && [ -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" ]; then
+            NDK="$(ls -1d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/ndk/* | sort -V | tail -n 1)"
+          fi
+          [ -n "$NDK" ] && [ -d "$NDK" ] || { echo "Android NDK not found on runner." >&2; exit 1; }
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi28-clang"
+          [ -x "$CC" ] || { echo "NDK clang not found at $CC." >&2; exit 1; }
+          CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 CC="$CC" \
+            go build -trimpath -ldflags="-s -w" -o libtsfunnel.so .
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
+
+      - name: Reject mismatched TARGET_ABI in build.sh
+        run: |
+          if TARGET_ABI=arm64-v8a ./android-app/build.sh; then
+            echo "Expected build.sh to reject an armeabi-v7a binary when TARGET_ABI=arm64-v8a." >&2
+            exit 1
+          fi
+
+      - name: Build APK (armeabi-v7a, debug-signed)
+        env:
+          TARGET_ABI: armeabi-v7a
+        run: ./android-app/build.sh
+
+      - name: Verify APK ABI and uncompressed native library
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging android-app/build/droidpod.apk \
+            | grep -Fq "native-code: 'armeabi-v7a'"
+          python3 -c '
+          import zipfile
+          with zipfile.ZipFile("android-app/build/droidpod.apk") as z:
+              info = z.getinfo("lib/armeabi-v7a/libtsfunnel.so")
+              assert info.compress_type == zipfile.ZIP_STORED, f"expected stored, got {info.compress_type}"
+              assert info.file_size > 0
+          '

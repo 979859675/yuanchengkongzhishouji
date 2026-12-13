@@ -52,6 +52,20 @@ adb install -r build/droidpod.apk
 `~/Library/Android/sdk` on macOS and `~/Android/Sdk` on Linux) and the JDK through `JAVA_HOME` (falling
 back to Homebrew's `openjdk@17` on macOS and the `javac` on your `PATH` elsewhere).
 
+**32-bit ARM (`armeabi-v7a`) devices.** For spare phones running a 32-bit Android build, cross-compile
+`tsfunnel` with an Android NDK clang (`android/arm` requires CGO external linking) and pass
+`TARGET_ABI=armeabi-v7a` to `build.sh` (which checks that `libtsfunnel.so` matches `TARGET_ABI`):
+
+```bash
+cd tsfunnel
+CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 \
+  CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi28-clang \
+  go build -ldflags="-s -w" -o libtsfunnel.so .
+
+cd ../android-app
+TARGET_ABI=armeabi-v7a ./build.sh
+```
+
 **Signing.** Without further configuration the APK is signed with a debug key that `build.sh` creates in
 `android-app/debug.keystore`. Android only installs an update over an app signed with the same key, so keep
 that file. To sign with your own key:
