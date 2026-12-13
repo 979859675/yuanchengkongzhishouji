@@ -9,10 +9,12 @@ tsfunnel/libtsfunnel.so
 .env
 .env.*
 
-# OS / IDE
+# OS / IDE / Python cache
 .DS_Store
 .idea/
 *.iml
+__pycache__/
+*.pyc
 
 # Host build of tsfunnel (go build without -o)
 tsfunnel/tsfunnel
