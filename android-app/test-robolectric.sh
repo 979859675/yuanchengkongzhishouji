@@ -25,8 +25,20 @@ die() {
 }
 
 # ---- JDK, Maven ----------------------------------------------------------------
+if [ -z "${JAVA_HOME:-}" ] && [ "$(uname -s)" = "Darwin" ]; then
+  for candidate in \
+    /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
+    /usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
+    "$(/usr/libexec/java_home -v 17 2>/dev/null || true)"; do
+    if [ -n "$candidate" ] && [ -x "$candidate/bin/javac" ]; then
+      JAVA_HOME="$candidate"
+      break
+    fi
+  done
+fi
 if [ -n "${JAVA_HOME:-}" ]; then
   [ -x "$JAVA_HOME/bin/javac" ] || die "JAVA_HOME=$JAVA_HOME has no bin/javac."
+  export JAVA_HOME
   export PATH="$JAVA_HOME/bin:$PATH"
 fi
 command -v javac >/dev/null 2>&1 || die "javac not found. Install JDK 17 or set JAVA_HOME."

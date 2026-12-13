@@ -1465,7 +1465,7 @@ html.og .stage-body{margin:0}
     </div>
     <div class="setup">
       <figure>
-        <div class="shot"><img src="screenshots/droidpod-live.png" width="1080" height="1900" loading="lazy" alt="DroidPod Home screen: Live banner, 6-digit pairing code, MCP URL, Revoke All and the sensitive app switch" data-i18n-alt="su_1_alt"></div>
+        <div class="shot"><img src="screenshots/droidpod-live.png" width="1080" height="2795" loading="lazy" alt="DroidPod Home screen: Live banner, 6-digit pairing code, Device and Tailnet labels, MCP URL, setup prompts, connected clients, Sensitive App Guard and Control indicator" data-i18n-alt="su_1_alt"></div>
         <figcaption><h3 data-i18n="su_1_t">Install one app</h3><p data-i18n="su_1_p">Complete five checks, including Tailscale sign-in.</p></figcaption>
       </figure>
       <figure>
@@ -1583,13 +1583,10 @@ html.og .stage-body{margin:0}
     details:"예약 상세 보기",
     search:"채팅방 검색",
     chats:"채팅방 1",
-    fd_p1:"32,500원",
     fee:"2,000원",
     discount:"−5,000원",
     subtotal:"34,500원",
     cart:"장바구니",
-    fd_r1:"슬라이스 하우스",
-    fd_i1:"페퍼로니 피자 (L) 1개 · 갈릭 디핑 소스 1개",
     food_price:"주문 금액",
     delivery_fee:"배달비",
     coupon:"할인 쿠폰",
@@ -1620,7 +1617,7 @@ html.og .stage-body{margin:0}
     lk_date:"12월 10일 목요일",lk_you:"나",
     su_h:"한 번만 설정하고 서랍에 넣어 두세요",
     su_p:"재부팅이나 업데이트 뒤에도, 화면이 꺼져 있어도 계속 동작합니다.",
-    su_1_alt:"DroidPod 홈 화면: Live 배너, 6자리 페어링 코드, MCP URL, Revoke All, 민감 앱 보호 스위치",
+    su_1_alt:"DroidPod 홈 화면: Live 배너, 6자리 페어링 코드, Device·Tailnet 표시, MCP URL, 설정 프롬프트 버튼, 연결된 클라이언트, 민감 앱 보호 및 제어 표시기 스위치",
     su_2_alt:"DroidPod 앱에 표시된 6자리 페어링 코드를 입력하는 브라우저 승인 페이지",
     su_3_alt:"DroidPod 설정 화면: Public Funnel과 Tailnet Only 전환, 호스트 이름, 알림 웹훅",
     su_1_t:"앱 하나만 설치",su_1_p:"Tailscale에 로그인하고 권한 다섯 가지를 허용하면 Live.",
@@ -1650,11 +1647,14 @@ html.og .stage-body{margin:0}
     sc_3_t:"코드는 에이전트에게 보이지 않습니다",sc_3_p:"DroidPod 자체 화면은 원격으로 캡처하거나 탭할 수 없습니다.",
     sc_4_t:"Pause와 Revoke All",sc_4_p:"Pause는 재부팅 뒤에도 유지됩니다. Revoke All은 모든 토큰을 한 번에 지웁니다.",
     st_h:"5분이면 시작합니다",st_p:"Android 9 이상의 arm64 폰과 무료 Tailscale 계정만 있으면 됩니다.",
-    st_1_t:"APK 설치",st_1_p:"GitHub Releases에서 받습니다.",
+    st_1_t:"APK 설치",st_1_p:"안드로이드 폰에서 설치 페이지를 엽니다.",
     st_2_t:"제한된 설정 허용",st_2_p:"Android 13 이상, 앱 정보에서.",
     st_3_t:"Tailscale 로그인",st_3_p:"앱의 확인 항목 다섯 가지를 따라갑니다.",
-    st_4_t:"에이전트 연결",st_4_p:"주소를 추가하고 코드를 입력합니다.",
+    st_4_t:"에이전트 연결",st_4_p:"설치 페이지에서 Device와 Tailnet을 맞추고, 승인 페이지에서만 코드를 입력합니다.",
     pp_label:"복사해서 붙여 넣기",pp_t1:"설치 프롬프트",pp_t3:"첫 프롬프트",
+    pp_1:"https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.md 를 읽고 DroidPod 설정을 한 단계씩 안내해 줘. 페어링 코드는 승인 페이지에만 입력할게. 연결은 phone_status로 확인해 줘.",
+    pp_3:"phone_status를 호출하고 내 목표에 맞는 작업 세 가지를 제안해 줘. 계산기 데모도 제안하고, 내가 고를 때까지 기다려.",
+    pp_f1:"GitHub 링크를 읽을 수 있는 에이전트에 붙여 넣으세요.",
     pp_f2:"폰이 Live가 되면 실행하고 코드를 입력합니다.",
     pp_f3:"연결했다면 Muse, Dots, Grok Bot에서 써 보세요.",
     copy:"복사",copied:"복사됨",
@@ -1861,7 +1861,7 @@ html.og .stage-body{margin:0}
   // Fixed, local examples. Read-only tools leave the underlying screen intact.
   var message=["person","Mina","Still on for lunch at noon?"];
   var examples={
-    shot:{text:"Settings → PNG · 1080 × 2340"},
+    shot:{text:"Settings → JPEG · 1080 × 2340"},
     status:{text:"Screen on · Unlocked\nAccessibility connected\nNotification access enabled"},
     wait:{title:"Notifications",rows:[message],text:"Wait for “Mina”\nMatch found · 1.2 s"},
     click:{title:"Network & internet",rows:[["wifi","Internet","Home Wi-Fi"],["cell","SIMs","Mobile data"],["link","Hotspot & tethering","Off"]],text:"Tap [7004] · Network & internet\nsent"},

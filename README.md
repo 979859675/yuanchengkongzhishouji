@@ -103,7 +103,7 @@ Read https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.m
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/droidpod-live.png" width="240" alt="DroidPod Home: Live status banner, Pause control, 6-digit pairing code, MCP URL, connected clients and Sensitive App Guard">
+  <img src="docs/screenshots/droidpod-live.png" width="240" alt="DroidPod Home: Live status banner, Pause control, 6-digit pairing code, Device and Tailnet labels, MCP URL, prompt buttons, connected clients, Sensitive App Guard and Control indicator">
   &nbsp;&nbsp;
   <img src="docs/screenshots/droidpod-settings.png" width="240" alt="DroidPod Settings: Public Funnel vs Tailnet Only switch, Tailscale hostname, and Notification webhook configuration">
   &nbsp;&nbsp;
@@ -172,11 +172,12 @@ Reports from other phones are especially useful. [Open an issue](https://github.
 with the device model, Android version, network mode and steps to reproduce the problem.
 Remove pairing codes, tokens and private notification content before sharing logs or screenshots.
 
-Please report vulnerabilities through a private GitHub security advisory.
+Please report vulnerabilities through a private GitHub security advisory, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
 [MIT](LICENSE) © 2026 HyunSeob
 
-DroidPod embeds [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause) and is not affiliated
-with Tailscale Inc., Anthropic, OpenAI or Meta.
+DroidPod embeds [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause). It is not affiliated
+with or endorsed by Tailscale Inc., Anthropic, OpenAI, Meta, xAI or Kakao. Product names mentioned in this
+repository are trademarks of their respective owners.

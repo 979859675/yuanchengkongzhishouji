@@ -8,7 +8,23 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 OUT="$DIR/build/jvm-test"
 PKG="$DIR/src/me/hyunseob/droidpod"
 
-command -v javac >/dev/null 2>&1 || { echo "javac not found. Install JDK 17." >&2; exit 1; }
+if [ -z "${JAVA_HOME:-}" ] && [ "$(uname -s)" = "Darwin" ]; then
+  for candidate in \
+    /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
+    /usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
+    "$(/usr/libexec/java_home -v 17 2>/dev/null || true)"; do
+    if [ -n "$candidate" ] && [ -x "$candidate/bin/javac" ]; then
+      JAVA_HOME="$candidate"
+      break
+    fi
+  done
+fi
+if [ -n "${JAVA_HOME:-}" ]; then
+  [ -x "$JAVA_HOME/bin/javac" ] || { echo "JAVA_HOME=$JAVA_HOME has no bin/javac." >&2; exit 1; }
+  export JAVA_HOME
+  export PATH="$JAVA_HOME/bin:$PATH"
+fi
+command -v javac >/dev/null 2>&1 || { echo "javac not found. Install JDK 17 or set JAVA_HOME." >&2; exit 1; }
 
 rm -rf "$OUT"
 mkdir -p "$OUT"

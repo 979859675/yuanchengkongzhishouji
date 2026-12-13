@@ -56,10 +56,10 @@ Every moving part lives inside one Android APK (`me.hyunseob.droidpod`): an embe
 
 ## Evidence on Hand
 
-- Working `v0.5.0` Android APK + Go `tsfunnel` server passing `go vet`, `go test -race`, and GitHub Actions CI.
-- Live test device connected (`POCO X3 Pro`, Android 17 / API 37).
-- Current reference screenshots: `docs/screenshots/droidpod-live.png`, `docs/screenshots/oauth-consent.png`.
-- Currently missing: app icon (`AndroidManifest.xml` has no `android:icon`), README logo/brand assets, separated onboarding vs headless-appliance dashboard/settings IA.
+- Released `v0.7.0` Android APK (version code 6) + Go `tsfunnel` server. GitHub Actions CI runs `go vet`, `go test -race`, the plain-JVM app tests (`android-app/test.sh`), and the Robolectric screen and service tests (`android-app/test-robolectric.sh`).
+- Verified on one physical device only (`POCO X3 Pro`, Android 17 / API 37).
+- Shipped: adaptive launcher icon (`@mipmap/ic_launcher`, `ic_launcher_round`, including the Android 13+ monochrome themed-icon layer `@drawable/ic_launcher_monochrome`); README branding and a GitHub Pages landing page with an install and connect flow (`docs/index.html`, `docs/install.html`); separated first-run Setup vs headless-appliance `Home` / `Settings` IA.
+- Reference screenshots live in `docs/screenshots/`.
 - No fabricated user counts, testimonials, or unverified device compatibility claims.
 
 ## Product Principles
