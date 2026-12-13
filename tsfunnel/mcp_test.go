@@ -608,7 +608,7 @@ func TestServerVersion(t *testing.T) {
 	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
 	resp := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize"})
 	info := resp["result"].(map[string]any)["serverInfo"].(map[string]any)
-	if info["name"] != "droidpod" || info["version"] != "0.7.0" {
-		t.Errorf("serverInfo = %v, want droidpod 0.7.0", info)
+	if info["name"] != "droidpod" || info["version"] != "0.7.1" {
+		t.Errorf("serverInfo = %v, want droidpod 0.7.1", info)
 	}
 }

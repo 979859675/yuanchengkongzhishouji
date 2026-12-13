@@ -23,7 +23,7 @@ the phone. Any other URL is sent over the open internet.
 ```http
 POST /hook HTTP/1.1
 Content-Type: application/json
-User-Agent: DroidPod/0.7.0
+User-Agent: DroidPod/0.7.1
 X-DroidPod-Event: notification
 X-DroidPod-Signature: sha256=3f6c…  (only when a signing secret is set)
 
