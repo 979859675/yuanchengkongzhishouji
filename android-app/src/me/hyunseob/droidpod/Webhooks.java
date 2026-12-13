@@ -110,9 +110,9 @@ final class Webhooks {
             // tsfunnel gives the receiver 8 seconds.
             JSONObject res = ControlClient.controlCall("POST", "/control/webhook", req, 12000);
             ok = res.optBoolean("ok", false);
-            line = describeDelivery("test", ok, res.optInt("status", 0), res.optString("error", ""), 0);
+            line = describeDelivery(app, "test", ok, res.optInt("status", 0), res.optString("error", ""), 0);
         } catch (Exception e) {
-            line = "Last test failed: the server is starting. Try again in a moment.";
+            line = app.getString(R.string.webhook_test_server_starting);
         }
         boolean accepted = ok;
         String result = line;
@@ -123,12 +123,19 @@ final class Webhooks {
         return ok;
     }
 
-    static String describeDelivery(String event, boolean ok, int status, String error, long atSeconds) {
-        String what = "test".equals(event) ? "test" : "notification";
-        String line = ok ? "Last " + what + ": " + status + " OK"
-                : "Last " + what + " failed: " + (error.isEmpty() ? "no answer" : error);
+    static String describeDelivery(Context ctx, String event, boolean ok, int status, String error, long atSeconds) {
+        boolean test = "test".equals(event);
+        String line;
+        if (ok) {
+            line = ctx.getString(test ? R.string.webhook_delivery_test_ok : R.string.webhook_delivery_notification_ok, status);
+        } else {
+            String reason = error.isEmpty() ? ctx.getString(R.string.webhook_delivery_no_answer) : error;
+            line = ctx.getString(test ? R.string.webhook_delivery_test_failed : R.string.webhook_delivery_notification_failed,
+                    reason);
+        }
         if (atSeconds > 0) {
-            line += " · " + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(atSeconds * 1000));
+            String time = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(atSeconds * 1000));
+            line = ctx.getString(R.string.webhook_delivery_with_time, line, time);
         }
         return line;
     }

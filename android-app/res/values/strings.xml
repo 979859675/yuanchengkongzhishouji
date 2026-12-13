@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App & Services -->
+    <string name="app_name" translatable="false">DroidPod</string>
+    <string name="service_accessibility_label">DroidPod Accessibility</string>
+    <string name="service_notifications_label">DroidPod Notifications</string>
+
+    <!-- Top Navigation -->
+    <string name="tab_home">Home</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- First-Run Setup -->
+    <string name="setup_title">Finish setup</string>
+    <string name="setup_progress">%1$d of 5 ready</string>
+    <string name="setup_intro">Complete these steps once to turn this phone into a standalone MCP server.</string>
+    <string name="setup_restricted_title">Allow restricted settings first (Android 13+)</string>
+    <string name="setup_restricted_body">Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return.</string>
+    <string name="setup_restricted_action">Open App Info</string>
+
+    <string name="setup_step_notifications_initial">Allow notifications</string>
+    <string name="setup_step_accessibility_initial">Enable Accessibility service</string>
+    <string name="setup_step_notification_access_initial">Enable Notification access</string>
+    <string name="setup_step_battery_initial">Disable battery optimization</string>
+    <string name="setup_step_tailscale_initial">Connect Tailscale &amp; Funnel</string>
+
+    <string name="setup_step_notifications_title">Notifications</string>
+    <string name="setup_step_notifications_desc">Shows the persistent status notification that keeps the server alive.</string>
+    <string name="setup_step_notifications_action">Allow Notifications</string>
+
+    <string name="setup_step_accessibility_title">Accessibility service</string>
+    <string name="setup_step_accessibility_desc">Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility.</string>
+    <string name="setup_step_accessibility_action">Open Accessibility Settings</string>
+
+    <string name="setup_step_notification_access_title">Notification access</string>
+    <string name="setup_step_notification_access_desc">Lets agents read incoming notifications and send inline replies. Turn on DroidPod Notifications.</string>
+    <string name="setup_step_notification_access_action">Open Notification Access</string>
+
+    <string name="setup_step_battery_title">Battery optimization</string>
+    <string name="setup_step_battery_desc">Prevents Android from freezing the server while the device sits idle.</string>
+    <string name="setup_step_battery_action">Allow Background Use</string>
+
+    <string name="setup_tailnet_switch_hint">Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →</string>
+
+    <!-- Tailscale Step (shared by Setup and Settings System Checks) -->
+    <string name="ts_step_title_funnel">Tailscale &amp; Funnel</string>
+    <string name="ts_step_title_tailnet">Tailscale (Tailnet only)</string>
+    <string name="ts_step_login_desc">Sign in to add this device to your Tailscale tailnet.</string>
+    <string name="ts_step_login_action">Open Tailscale Login</string>
+    <string name="ts_step_tailnet_dns_desc">Enable MagicDNS and HTTPS certificates in the Tailscale admin console.</string>
+    <string name="ts_step_tailnet_dns_action">Open DNS Settings</string>
+    <string name="ts_step_https_desc">HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console.</string>
+    <string name="ts_step_funnel_desc">Funnel is not enabled for this node yet. Allow it in the Tailscale admin console.</string>
+    <string name="ts_step_funnel_action">Open Funnel Settings</string>
+    <string name="ts_step_sub_connected">Tailscale connected</string>
+    <string name="ts_step_sub_cert_prefix">Issuing HTTPS certificate via Let\'s Encrypt</string>
+    <string name="ts_step_sub_opening_funnel">Opening Tailscale Funnel…</string>
+    <string name="ts_step_sub_starting_tailnet">Starting Tailnet-only HTTPS listener…</string>
+    <string name="ts_step_sub_connecting">Connecting to Tailscale…</string>
+
+    <!-- Certificate wait formatting -->
+    <string name="cert_wait_initial">%1$s (usually 20–45s)…</string>
+    <string name="cert_wait_elapsed">%1$s (usually 20–45s · %2$ds)</string>
+    <string name="cert_wait_slow">%1$s (still working · %2$ds)</string>
+
+    <!-- Home Status Hero Banner -->
+    <string name="mode_public_funnel">Public Funnel</string>
+    <string name="mode_tailnet_only">Tailnet Only</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_sign_in">Sign In</string>
+    <string name="action_configure">Configure</string>
+    <string name="action_fix">Fix</string>
+    <string name="action_console">Console</string>
+    <string name="action_dismiss">Dismiss</string>
+
+    <string name="banner_paused_title">Paused</string>
+    <string name="banner_paused_detail">Remote access and webhooks are off until you resume.</string>
+    <string name="banner_reconnecting_title">Reconnecting…</string>
+    <string name="banner_reconnecting_detail">Tailscale connection interrupted. Reconnecting automatically.</string>
+    <string name="banner_live_title">Live · %1$s</string>
+    <string name="banner_live_detail">%1$s · TLS active</string>
+    <string name="banner_clients_checking">Checking clients…</string>
+    <string name="banner_clients_none">No clients paired yet</string>
+    <plurals name="banner_clients_count">
+        <item quantity="one">%1$d client</item>
+        <item quantity="other">%1$d clients</item>
+    </plurals>
+    <string name="banner_key_expired_title">Tailscale key expired</string>
+    <string name="banner_key_expired_detail">Sign in again and disable key expiry in the Tailscale admin console.</string>
+    <string name="banner_login_title">Tailscale login required</string>
+    <string name="banner_login_detail">Sign in to connect this device to your tailnet.</string>
+    <string name="banner_https_setup_title">HTTPS setup required</string>
+    <string name="banner_funnel_setup_title">Funnel setup required</string>
+    <string name="banner_cert_title">Issuing HTTPS certificate…</string>
+    <string name="banner_cert_detail">Tailscale connected · %1$s</string>
+    <string name="banner_starting_listener_title">Starting listener…</string>
+    <string name="banner_connecting_title">Connecting to Tailscale…</string>
+
+    <!-- Home Warning Banner -->
+    <string name="warning_accessibility_off">Accessibility service is off.</string>
+    <string name="warning_notification_access_off">Notification access is off.</string>
+    <string name="warning_notifications_off">Notifications are disabled.</string>
+    <string name="warning_battery_restricted">Battery optimization is restricting background use.</string>
+    <string name="warning_key_expires_24h">Tailscale key expires within 24 hours. Disable key expiry in the admin console.</string>
+    <plurals name="warning_key_expires_days">
+        <item quantity="one">Tailscale key expires in %1$d day. Disable key expiry in the admin console.</item>
+        <item quantity="other">Tailscale key expires in %1$d days. Disable key expiry in the admin console.</item>
+    </plurals>
+
+    <!-- Home Connect Card -->
+    <string name="pairing_code_label">Pairing code</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_new">New</string>
+    <string name="action_share">Share</string>
+    <string name="action_unlock">Unlock</string>
+    <string name="pairing_code_hint">Enter this code on the browser consent page when connecting a new client.</string>
+    <string name="pairing_lock_less_than_minute">Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing.</string>
+    <plurals name="pairing_lock_minutes">
+        <item quantity="one">Pairing is locked for %1$d minute after wrong codes. If that was not you, someone else is guessing.</item>
+        <item quantity="other">Pairing is locked for %1$d minutes after wrong codes. If that was not you, someone else is guessing.</item>
+    </plurals>
+
+    <string name="mcp_url_label">MCP URL</string>
+    <string name="mcp_url_placeholder">Appears once Tailscale is connected</string>
+    <string name="mcp_url_share_title">Share MCP URL</string>
+    <string name="connection_names_format">"Device   %1$s\nTailnet  %2$s"</string>
+
+    <string name="agent_hint_paired">Paste the first prompt into a paired agent to check the connection and get ideas.</string>
+    <string name="agent_hint_tailnet">Use a client on your tailnet. Cloud agents need Public Funnel in Settings.</string>
+    <string name="agent_hint_funnel">Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings.</string>
+    <string name="action_copy_first_prompt">Copy first prompt</string>
+    <string name="action_copy_setup_prompt">Copy setup prompt</string>
+    <string name="clipboard_agent_prompt">Agent prompt</string>
+    <!-- Keep MCP tool names and OAuth protocol identifiers (RFC 8628, phone:read, phone_status) untranslated. -->
+    <string name="prompt_setup_funnel">Help me connect my Android phone via DroidPod at %1$s using Streamable HTTP and OAuth. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the DroidPod consent page. Once authorized, call phone_status and report any setup issues.</string>
+    <string name="prompt_setup_tailnet">Help me connect my Android phone via DroidPod at %1$s using Streamable HTTP and OAuth. The MCP client must be on my tailnet. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the DroidPod consent page. Once authorized, call phone_status and report any setup issues.</string>
+    <string name="prompt_first">Call phone_status to check my Android phone. Based on my goals, suggest three useful tasks you can do with it. Offer a Calculator demo. Wait for me to choose.</string>
+
+    <!-- Home Access & Protection Card -->
+    <string name="access_card_title">Access &amp; Protection</string>
+    <string name="clients_label">Connected clients</string>
+    <string name="clients_checking">Checking…</string>
+    <string name="clients_none">None paired yet</string>
+    <string name="clients_connected_count">%1$d connected</string>
+    <string name="clients_connected_with_names">%1$d connected · %2$s</string>
+    <string name="clients_paired_meta">Paired %1$s · %2$s</string>
+    <string name="action_revoke">Revoke</string>
+    <string name="action_revoking">Revoking…</string>
+    <string name="action_revoke_client_desc">Revoke %1$s</string>
+    <string name="action_revoke_all">Revoke All</string>
+
+    <string name="guard_title">Protect sensitive apps</string>
+    <string name="guard_desc">Blocks banking, 2FA authenticators, password managers, and wallets</string>
+    <string name="overlay_title">Control indicator</string>
+    <string name="overlay_desc">Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor.</string>
+    <string name="overlay_controlling">%1$s is controlling</string>
+    <string name="overlay_default_agent">Agent</string>
+
+    <!-- Settings: Network -->
+    <string name="settings_network_title">Network</string>
+    <string name="settings_network_mode_hint">Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices</string>
+    <string name="settings_hostname_label">Tailscale hostname</string>
+    <string name="action_save_and_restart">Save &amp; Restart</string>
+
+    <!-- Settings: Notification Webhook -->
+    <string name="settings_webhook_title">Notification webhook</string>
+    <string name="settings_webhook_desc">Pushes each new notification as JSON to a public or tailnet endpoint.</string>
+    <string name="settings_webhook_url_label">Webhook URL</string>
+    <string name="settings_webhook_url_hint" translatable="false">https://example.com/hook</string>
+    <string name="settings_webhook_secret_label">Signing secret (optional)</string>
+    <string name="settings_webhook_secret_hint">Signs each delivery with HMAC-SHA256</string>
+    <string name="settings_webhook_packages_label">Apps filter (optional)</string>
+    <string name="settings_webhook_packages_hint" translatable="false">com.whatsapp, com.kakao.talk</string>
+    <string name="settings_webhook_packages_desc">Leave blank to send every app allowed by Sensitive App Guard.</string>
+    <string name="action_save">Save</string>
+    <string name="action_send_test">Send Test</string>
+    <string name="webhook_badge_off">Off</string>
+    <string name="webhook_badge_on">On</string>
+    <string name="webhook_badge_paused">Paused</string>
+    <string name="webhook_status_testing">Sending test…</string>
+    <string name="webhook_status_off">Off. Add a URL to push new notifications as they arrive.</string>
+    <string name="webhook_status_paused_idle">Paused. Notifications are not pushed until you resume.</string>
+    <string name="webhook_status_active_idle">Active. No notifications sent yet.</string>
+    <string name="webhook_status_paused_last">Paused · %1$s</string>
+    <string name="webhook_delivery_test_ok">Last test: %1$d OK</string>
+    <string name="webhook_delivery_notification_ok">Last notification: %1$d OK</string>
+    <string name="webhook_delivery_test_failed">Last test failed: %1$s</string>
+    <string name="webhook_delivery_notification_failed">Last notification failed: %1$s</string>
+    <string name="webhook_delivery_no_answer">no answer</string>
+    <string name="webhook_delivery_with_time">%1$s · %2$s</string>
+    <string name="webhook_test_server_starting">Last test failed: the server is starting. Try again in a moment.</string>
+
+    <!-- Settings: System Checks -->
+    <string name="settings_checks_title">System checks</string>
+    <string name="checks_summary_show">%1$d/5 ready · Show</string>
+    <string name="checks_summary_hide">%1$d/5 ready · Hide</string>
+    <string name="checks_notifications_desc">Keeps the server status notification visible.</string>
+    <string name="checks_accessibility_desc">Turn on DroidPod Accessibility to read and operate the screen.</string>
+    <string name="checks_notification_access_desc">Turn on DroidPod Notifications to read and reply to notifications.</string>
+    <string name="checks_battery_desc">Allow unrestricted background operation.</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="settings_footer">DroidPod v%1$s · OAuth 2.0 (PKCE S256) · Standalone tsnet</string>
+
+    <!-- Dialogs -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ignore">Ignore</string>
+    <string name="action_apply">Apply</string>
+    <string name="dialog_revoke_client_title">Revoke %1$s?</string>
+    <string name="dialog_revoke_client_message">This client loses access right away. To connect again, it has to be approved with the pairing code.</string>
+    <string name="dialog_revoke_all_title">Revoke all clients?</string>
+    <string name="dialog_revoke_all_message">Every connected client loses access right away. To connect again, a client has to be approved with the pairing code.</string>
+    <string name="dialog_incoming_title">Apply Tailscale settings?</string>
+    <string name="dialog_incoming_intro">Something outside the app (adb, or another app on this phone) asked to change DroidPod\'s Tailscale settings:</string>
+    <string name="dialog_incoming_hostname">• Hostname: %1$s</string>
+    <string name="dialog_incoming_authkey">• A Tailscale auth key. This phone will join the tailnet the key belongs to.</string>
+    <string name="dialog_incoming_footer">Apply only if you started this yourself. The server restarts.</string>
+
+    <!-- Toasts -->
+    <string name="toast_code_rotated">New pairing code. Existing clients stay connected.</string>
+    <string name="toast_guard_on">Sensitive apps are protected.</string>
+    <string name="toast_guard_off">Sensitive apps are no longer protected.</string>
+    <string name="toast_overlay_on">Control indicator enabled.</string>
+    <string name="toast_overlay_off">Control indicator hidden.</string>
+    <string name="toast_paused">Paused. Remote access is off.</string>
+    <string name="toast_resumed">Resumed. Connected clients can reach this phone again.</string>
+    <string name="toast_client_revoked">Revoked %1$s.</string>
+    <string name="toast_client_already_revoked">%1$s was already revoked.</string>
+    <string name="toast_revoke_unreachable">Could not reach the server. Nothing was revoked; try again in a moment.</string>
+    <string name="toast_pairing_unlocked">Pairing unlocked. Enter the code again on the consent page.</string>
+    <string name="toast_pairing_unlock_unreachable">Could not reach the server. Pairing is still locked; try again in a moment.</string>
+    <plurals name="toast_revoked_all">
+        <item quantity="one">Revoked %1$d client.</item>
+        <item quantity="other">Revoked %1$d clients.</item>
+    </plurals>
+    <string name="toast_hostname_invalid">Use letters, digits and hyphens.</string>
+    <string name="toast_hostname_restarting">Restarting as %1$s</string>
+    <string name="toast_mode_tailnet">Tailnet Only. Restarting; public access is off.</string>
+    <string name="toast_mode_funnel">Public Funnel. Restarting; the MCP URL is public again.</string>
+    <string name="toast_webhook_url_invalid">Enter a full http:// or https:// URL.</string>
+    <string name="toast_webhook_off">Webhook is off.</string>
+    <string name="toast_webhook_saved">Webhook saved.</string>
+    <string name="toast_webhook_add_url_first">Add a webhook URL first.</string>
+    <string name="toast_copied">%1$s copied</string>
+    <string name="toast_not_tailscale_link">That link is not a Tailscale link, so it was not opened.</string>
+    <string name="toast_cannot_open_screen">Could not open that screen on this device.</string>
+    <string name="toast_ignored_bad_authkey">Ignored setup data that is not a Tailscale auth key.</string>
+
+    <!-- Foreground Service, Channels & Runtime Status -->
+    <string name="channel_alerts_name">DroidPod Alerts</string>
+    <string name="channel_alerts_desc">Connectivity, battery restriction, and Tailscale key expiry warnings</string>
+    <string name="status_starting">Starting…</string>
+    <string name="status_standalone_starting">DroidPod standalone starting...</string>
+    <string name="status_paused">Paused. Remote access is off until you resume.</string>
+    <string name="status_switching_tailnet">Switching to Tailnet Only…</string>
+    <string name="status_switching_funnel">Switching to Public Funnel…</string>
+    <string name="status_starting_hostname">Starting Tailscale as \"%1$s\"…</string>
+    <string name="status_missing_binary">Missing libtsfunnel.so at %1$s</string>
+    <string name="status_ts_stopped">Tailscale process stopped (%1$d). Restarting…</string>
+    <string name="status_supervisor_error">Error: %1$s</string>
+    <string name="status_funnel_not_enabled">Funnel is not enabled for this tailnet yet.</string>
+    <string name="status_tailnet_https_not_enabled">MagicDNS and HTTPS certificates are not enabled for this tailnet yet.</string>
+    <string name="status_joined_tailnet_only">Joined the tailnet. Starting the Tailnet-only listener…</string>
+    <string name="status_joined_funnel">Joined the tailnet. Opening Funnel…</string>
+    <string name="status_cert_provisioning">Getting a Let\'s Encrypt certificate… The first time can take a minute.</string>
+    <string name="status_cert_retrying">Certificate request failed, retrying: %1$s</string>
+    <string name="status_serving_funnel">Serving MCP over Tailscale Funnel.</string>
+    <string name="status_serving_tailnet">Serving MCP on your Tailnet only.</string>
+    <string name="status_ts_needs_login">Tailscale sign-in required. Open DroidPod to reconnect.</string>
+    <string name="status_ts_key_expired">Tailscale key expired. Sign in again to reconnect.</string>
+    <string name="status_ts_login_required">Tailscale sign-in required.</string>
+    <string name="status_ts_reconnecting">Tailscale connection interrupted. Reconnecting…</string>
+    <string name="status_ts_sign_in_bring_online">Sign in to Tailscale to bring this phone online.</string>
+    <string name="notice_bg_kill_low_memory">Android stopped DroidPod due to low memory. Keep battery usage Unrestricted.</string>
+    <string name="notice_bg_kill_generic">Android stopped DroidPod in the background earlier. Check battery and autostart settings.</string>
+
+    <!-- Heads-up Alert Notifications -->
+    <string name="alert_key_expired_title">Tailscale key expired</string>
+    <string name="alert_key_expired_body">Sign in again and disable key expiry in the Tailscale admin console.</string>
+    <string name="alert_needs_login_title">Tailscale sign-in required</string>
+    <string name="alert_needs_login_body">Open DroidPod to reconnect this phone to your tailnet.</string>
+    <string name="alert_battery_title">Battery optimization is on</string>
+    <string name="alert_battery_body">Set DroidPod battery usage to Unrestricted so Android does not stop it.</string>
+    <string name="alert_key_expiring_title">Tailscale key expires soon</string>
+    <string name="alert_key_expiring_24h">Expires within 24 hours. Disable key expiry in the Tailscale admin console.</string>
+    <plurals name="alert_key_expiring_days">
+        <item quantity="one">Expires in %1$d day. Disable key expiry in the Tailscale admin console.</item>
+        <item quantity="other">Expires in %1$d days. Disable key expiry in the Tailscale admin console.</item>
+    </plurals>
+    <string name="alert_bg_kill_title">DroidPod was stopped by Android</string>
+</resources>

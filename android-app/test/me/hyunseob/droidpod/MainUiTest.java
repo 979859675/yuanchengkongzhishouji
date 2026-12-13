@@ -10,6 +10,7 @@ final class MainUiTest {
         setup();
         cards();
         connectionNames();
+        localized();
         BridgeState.update(bs -> reset(bs));
     }
 
@@ -217,5 +218,43 @@ final class MainUiTest {
         Check.eq("Off", ui.webhookBadge, "no webhook is off");
         in.elapsedNow = 200_000L;
         Check.eq(null, MainUi.of(in).pairingLockText, "a lock that has run out is not shown");
+    }
+
+    private static void localized() {
+        java.io.File koFile = new java.io.File(UiStrings.XmlLoader.locateResDir(), "values-ko/strings.xml");
+        UiStrings ko = UiStrings.XmlLoader.load(koFile, UiStrings.english());
+
+        MainUi.Inputs in = inputs(bs -> {
+            bs.funnelReady = true;
+            bs.clientCount = 2;
+            bs.mcpUrl = "https://droidpod.green-fox.ts.net/mcp";
+        });
+        in.strings = ko;
+        MainUi ui = MainUi.of(in);
+        Check.eq("실행 중 · Public Funnel", ui.statusTitle, "Korean banner title renders from strings.xml");
+        Check.eq("클라이언트 2개 · TLS 활성", ui.statusDetail, "Korean plurals and formatting work");
+        Check.eq("일시정지", ui.statusAction, "Korean action label");
+        Check.eq("기기     droidpod\nTailnet  green-fox", ui.connectionNames, "quoted spacing is preserved in Korean");
+
+        // Background kill notices stay English in BridgeState (for MCP phone_status)
+        // and are localized only when rendered in the UI or notifications.
+        MainUi.Inputs bgIn = inputs(bs -> {
+            bs.funnelReady = true;
+            bs.recentBackgroundKillNotice = BridgeState.BG_KILL_LOW_MEMORY;
+        });
+        bgIn.strings = ko;
+        Check.eq("메모리 부족으로 Android가 DroidPod를 중지했습니다. 배터리 사용을 제한 없음으로 유지하세요.",
+                MainUi.of(bgIn).warningText, "Korean UI localizes standard background-kill notice");
+        Check.eq(BridgeState.BG_KILL_LOW_MEMORY,
+                StatusIssues.collect(bgIn.st, true, true, true, true, NOW).get(0).userAction,
+                "phone_status issue keeps English text regardless of UI locale");
+
+        Alerts.Alert alert = Alerts.pick(BridgeState.update(bs -> {
+            reset(bs);
+            bs.tsKeyExpiringSoon = true;
+            bs.tsKeyExpiryAt = NOW + 3 * 86400L;
+        }), true, true, NOW, ko);
+        Check.eq("Tailscale 키 곧 만료", alert.title, "Korean alert title");
+        Check.eq("3일 후 만료됩니다. Tailscale 관리 콘솔에서 키 만료를 해제하세요.", alert.body, "Korean alert plural body");
     }
 }

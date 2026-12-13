@@ -23,8 +23,12 @@ final class ControlClient {
         return t;
     });
     private static final AtomicBoolean controlSyncQueued = new AtomicBoolean();
-    /** Which delivery {@link BridgeState#webhookLast} describes, so a poll does not repeat an old one. */
+    /** Tracks the last delivery already described in BridgeState; reset on locale change. */
     private static volatile long webhookLastAt = -1;
+
+    static void resetWebhookLocaleCache() {
+        webhookLastAt = -1;
+    }
 
     /** Refreshes {@link BridgeState#clientCount} in the background; at most one refresh waits at a time. */
     public static void pollControl(Context ctx) {
@@ -77,7 +81,7 @@ final class ControlClient {
                     && last.optLong("at") != webhookLastAt) {
                 webhookLastAt = last.optLong("at");
                 boolean ok = last.optBoolean("ok", false);
-                String line = Webhooks.describeDelivery("notification", ok, last.optInt("status", 0),
+                String line = Webhooks.describeDelivery(ctx, "notification", ok, last.optInt("status", 0),
                         last.optString("error", ""), webhookLastAt);
                 BridgeState.update(bs -> {
                     bs.webhookLastOk = ok;

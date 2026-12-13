@@ -13,6 +13,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
 import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -44,7 +45,6 @@ public class BridgeService extends Service {
     static final int LOCAL_RPC_PORT = 18787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
     static final int LOCAL_CONTROL_PORT = 18788;
-    private static final String PAUSED_STATUS = "Paused. Remote access is off until you resume.";
 
     // What the activity and the accessibility service read about this service
     // lives in BridgeState, as one value that is replaced as a whole.
@@ -111,7 +111,9 @@ public class BridgeService extends Service {
         BridgeService svc = instance;
         if (svc != null) {
             BridgeState.update(bs -> bs.funnelReady = false);
-            svc.updateStatus(Prefs.MODE_TAILNET.equals(want) ? "Switching to Tailnet Only…" : "Switching to Public Funnel…");
+            svc.updateStatus(svc.getString(Prefs.MODE_TAILNET.equals(want)
+                    ? R.string.status_switching_tailnet
+                    : R.string.status_switching_funnel));
             svc.supervisor.restartTsProcess();
         } else {
             ensureStarted(app);
@@ -172,7 +174,7 @@ public class BridgeService extends Service {
     public void onCreate() {
         super.onCreate();
         createChannel();
-        Notification notif = buildNotification("DroidPod standalone starting...");
+        Notification notif = buildNotification(getString(R.string.status_standalone_starting));
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
@@ -244,11 +246,11 @@ public class BridgeService extends Service {
 
             int reason = latest.getReason();
             if (reason == ApplicationExitInfo.REASON_LOW_MEMORY) {
-                BridgeState.update(bs -> bs.recentBackgroundKillNotice = "Android stopped DroidPod due to low memory. Keep battery usage Unrestricted.");
+                BridgeState.update(bs -> bs.recentBackgroundKillNotice = BridgeState.BG_KILL_LOW_MEMORY);
             } else if (reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE
                     || reason == ApplicationExitInfo.REASON_FREEZER
                     || reason == ApplicationExitInfo.REASON_OTHER) {
-                BridgeState.update(bs -> bs.recentBackgroundKillNotice = "Android stopped DroidPod in the background earlier. Check battery and autostart settings.");
+                BridgeState.update(bs -> bs.recentBackgroundKillNotice = BridgeState.BG_KILL_GENERIC);
             }
         } catch (Exception e) {
             Log.w(TAG, "checkRecentBackgroundKill failed: " + e.getClass().getSimpleName());
@@ -368,7 +370,8 @@ public class BridgeService extends Service {
         boolean tailnetOnly = Prefs.MODE_TAILNET.equals(Prefs.networkMode(this));
         long elapsedNow = SystemClock.elapsedRealtime();
         TsEvents.Outcome[] out = new TsEvents.Outcome[1];
-        BridgeState.update(bs -> out[0] = TsEvents.apply(bs, event, tailnetOnly, elapsedNow));
+        UiStrings strings = AndroidStrings.of(this);
+        BridgeState.update(bs -> out[0] = TsEvents.apply(bs, event, tailnetOnly, elapsedNow, strings));
         if (out[0].status != null) updateStatus(out[0].status);
         if (out[0].refreshAlert) refreshAlertNotification(this);
     }
@@ -378,11 +381,11 @@ public class BridgeService extends Service {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm == null) return;
             NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "DroidPod", NotificationManager.IMPORTANCE_LOW);
+                    CHANNEL_ID, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW);
             nm.createNotificationChannel(ch);
             NotificationChannel alerts = new NotificationChannel(
-                    ALERT_CHANNEL_ID, "DroidPod Alerts", NotificationManager.IMPORTANCE_DEFAULT);
-            alerts.setDescription("Connectivity, battery restriction, and Tailscale key expiry warnings");
+                    ALERT_CHANNEL_ID, getString(R.string.channel_alerts_name), NotificationManager.IMPORTANCE_DEFAULT);
+            alerts.setDescription(getString(R.string.channel_alerts_desc));
             nm.createNotificationChannel(alerts);
         }
     }
@@ -398,7 +401,7 @@ public class BridgeService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-        return b.setContentTitle("DroidPod")
+        return b.setContentTitle(getString(R.string.app_name))
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_stat_droidpod)
                 .setContentIntent(launchMainIntent(this))
@@ -421,7 +424,8 @@ public class BridgeService extends Service {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             boolean batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
 
-            Alerts.Alert alert = Alerts.pick(BridgeState.get(), setupDone, batteryOk, System.currentTimeMillis() / 1000L);
+            Alerts.Alert alert = Alerts.pick(BridgeState.get(), setupDone, batteryOk,
+                    System.currentTimeMillis() / 1000L, AndroidStrings.of(ctx));
             if (alert == null) {
                 if (!lastAlertKey.isEmpty()) {
                     lastAlertKey = "";
@@ -458,7 +462,9 @@ public class BridgeService extends Service {
     private void postStatus() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) {
-            nm.notify(1, buildNotification(Prefs.isPaused(this) ? PAUSED_STATUS : BridgeState.get().lastStatus));
+            String status = BridgeState.get().lastStatus;
+            if ("Starting…".equals(status)) status = getString(R.string.status_starting);
+            nm.notify(1, buildNotification(Prefs.isPaused(this) ? getString(R.string.status_paused) : status));
         }
     }
 
@@ -475,6 +481,17 @@ public class BridgeService extends Service {
             Thread.sleep(ms);
         } catch (InterruptedException ignored) {
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // Re-post channels, status and alert notifications in the new locale.
+        createChannel();
+        lastAlertKey = "";
+        ControlClient.resetWebhookLocaleCache();
+        postStatus();
+        refreshAlertNotification(this);
     }
 
     @Override

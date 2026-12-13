@@ -40,8 +40,9 @@ javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/SetupExtras.java" \
   "$PKG/StatusIssues.java" \
   "$PKG/TsEvents.java" \
+  "$PKG/UiStrings.java" \
   $(find "$DIR/test" -name "*.java")
-java -ea -cp "$OUT" me.hyunseob.droidpod.Tests
+java -ea -Ddroidpod.res.dir="$DIR/res" -cp "$OUT" me.hyunseob.droidpod.Tests
 
 if command -v go >/dev/null 2>&1; then
   (cd "$DIR/../tsfunnel" && DROIDPOD_LINK_JAVA_CP="$OUT" go test -count=1 -run 'TestLocalLinkJavaInterop' -v .)

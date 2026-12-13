@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App & Services -->
+    <string name="service_accessibility_label">DroidPod 접근성</string>
+    <string name="service_notifications_label">DroidPod 알림</string>
+
+    <!-- Top Navigation -->
+    <string name="tab_home">홈</string>
+    <string name="tab_settings">설정</string>
+
+    <!-- First-Run Setup -->
+    <string name="setup_title">설정 완료하기</string>
+    <string name="setup_progress">5개 중 %1$d개 완료</string>
+    <string name="setup_intro">이 단계를 한 번만 완료하면 이 스마트폰이 독립 실행형 MCP 서버로 동작합니다.</string>
+    <string name="setup_restricted_title">제한된 설정 먼저 허용 (Android 13 이상)</string>
+    <string name="setup_restricted_body">Android는 직접 설치한 앱의 접근성 및 알림 접근을 차단합니다. 앱 정보 → 오른쪽 상단 ⋮ 메뉴 → 제한된 설정 허용을 선택하세요. 메뉴가 보이지 않으면 접근성을 한 번 켜보신 뒤 돌아오세요.</string>
+    <string name="setup_restricted_action">앱 정보 열기</string>
+
+    <string name="setup_step_notifications_initial">알림 허용</string>
+    <string name="setup_step_accessibility_initial">접근성 서비스 켜기</string>
+    <string name="setup_step_notification_access_initial">알림 접근 허용</string>
+    <string name="setup_step_battery_initial">배터리 최적화 해제</string>
+    <string name="setup_step_tailscale_initial">Tailscale 및 Funnel 연결</string>
+
+    <string name="setup_step_notifications_title">알림</string>
+    <string name="setup_step_notifications_desc">서버를 백그라운드에서 유지하기 위한 상단 상태 알림을 표시합니다.</string>
+    <string name="setup_step_notifications_action">알림 허용</string>
+
+    <string name="setup_step_accessibility_title">접근성 서비스</string>
+    <string name="setup_step_accessibility_desc">연결된 에이전트가 화면을 읽고 탭할 수 있도록 합니다. DroidPod 접근성을 켜세요.</string>
+    <string name="setup_step_accessibility_action">접근성 설정 열기</string>
+
+    <string name="setup_step_notification_access_title">알림 접근</string>
+    <string name="setup_step_notification_access_desc">에이전트가 수신 알림을 읽고 인라인 답장을 보낼 수 있도록 합니다. DroidPod 알림을 켜세요.</string>
+    <string name="setup_step_notification_access_action">알림 접근 설정 열기</string>
+
+    <string name="setup_step_battery_title">배터리 최적화</string>
+    <string name="setup_step_battery_desc">기기가 대기 상태일 때 Android가 서버를 중지하지 않도록 합니다.</string>
+    <string name="setup_step_battery_action">백그라운드 사용 허용</string>
+
+    <string name="setup_tailnet_switch_hint">Public Funnel 대신 비공개 Tailnet 전용으로 쓰시겠어요? 설정에서 모드 전환 →</string>
+
+    <!-- Tailscale Step -->
+    <string name="ts_step_title_funnel">Tailscale 및 Funnel</string>
+    <string name="ts_step_title_tailnet">Tailscale (Tailnet 전용)</string>
+    <string name="ts_step_login_desc">이 기기를 Tailscale tailnet에 추가하려면 로그인하세요.</string>
+    <string name="ts_step_login_action">Tailscale 로그인 열기</string>
+    <string name="ts_step_tailnet_dns_desc">Tailscale 관리 콘솔에서 MagicDNS와 HTTPS 인증서를 켜세요.</string>
+    <string name="ts_step_tailnet_dns_action">DNS 설정 열기</string>
+    <string name="ts_step_https_desc">HTTPS 인증서가 꺼져 있습니다. Tailscale 관리 콘솔에서 HTTPS와 Funnel을 켜세요.</string>
+    <string name="ts_step_funnel_desc">이 노드에 Funnel이 아직 활성화되지 않았습니다. Tailscale 관리 콘솔에서 허용하세요.</string>
+    <string name="ts_step_funnel_action">Funnel 설정 열기</string>
+    <string name="ts_step_sub_connected">Tailscale 연결됨</string>
+    <string name="ts_step_sub_cert_prefix">Let\'s Encrypt로 HTTPS 인증서 발급 중</string>
+    <string name="ts_step_sub_opening_funnel">Tailscale Funnel 여는 중…</string>
+    <string name="ts_step_sub_starting_tailnet">Tailnet 전용 HTTPS 리스너 시작 중…</string>
+    <string name="ts_step_sub_connecting">Tailscale에 연결 중…</string>
+
+    <!-- Certificate wait formatting -->
+    <string name="cert_wait_initial">%1$s (보통 20–45초)…</string>
+    <string name="cert_wait_elapsed">%1$s (보통 20–45초 · %2$d초)</string>
+    <string name="cert_wait_slow">%1$s (계속 진행 중 · %2$d초)</string>
+
+    <!-- Home Status Hero Banner -->
+    <string name="mode_public_funnel">Public Funnel</string>
+    <string name="mode_tailnet_only">Tailnet 전용</string>
+    <string name="action_pause">일시정지</string>
+    <string name="action_resume">재개</string>
+    <string name="action_sign_in">로그인</string>
+    <string name="action_configure">설정</string>
+    <string name="action_fix">해결</string>
+    <string name="action_console">콘솔</string>
+    <string name="action_dismiss">닫기</string>
+
+    <string name="banner_paused_title">일시정지됨</string>
+    <string name="banner_paused_detail">재개할 때까지 원격 접근과 웹훅이 꺼집니다.</string>
+    <string name="banner_reconnecting_title">재연결 중…</string>
+    <string name="banner_reconnecting_detail">Tailscale 연결이 끊겼습니다. 자동으로 다시 연결하고 있습니다.</string>
+    <string name="banner_live_title">실행 중 · %1$s</string>
+    <string name="banner_live_detail">%1$s · TLS 활성</string>
+    <string name="banner_clients_checking">클라이언트 확인 중…</string>
+    <string name="banner_clients_none">페어링된 클라이언트 없음</string>
+    <plurals name="banner_clients_count">
+        <item quantity="other">클라이언트 %1$d개</item>
+    </plurals>
+    <string name="banner_key_expired_title">Tailscale 키 만료됨</string>
+    <string name="banner_key_expired_detail">다시 로그인하고 Tailscale 관리 콘솔에서 키 만료를 해제하세요.</string>
+    <string name="banner_login_title">Tailscale 로그인 필요</string>
+    <string name="banner_login_detail">이 기기를 tailnet에 연결하려면 로그인하세요.</string>
+    <string name="banner_https_setup_title">HTTPS 설정 필요</string>
+    <string name="banner_funnel_setup_title">Funnel 설정 필요</string>
+    <string name="banner_cert_title">HTTPS 인증서 발급 중…</string>
+    <string name="banner_cert_detail">Tailscale 연결됨 · %1$s</string>
+    <string name="banner_starting_listener_title">리스너 시작 중…</string>
+    <string name="banner_connecting_title">Tailscale에 연결 중…</string>
+
+    <!-- Home Warning Banner -->
+    <string name="warning_accessibility_off">접근성 서비스가 꺼져 있습니다.</string>
+    <string name="warning_notification_access_off">알림 접근이 꺼져 있습니다.</string>
+    <string name="warning_notifications_off">알림이 꺼져 있습니다.</string>
+    <string name="warning_battery_restricted">배터리 최적화가 백그라운드 실행을 제한하고 있습니다.</string>
+    <string name="warning_key_expires_24h">Tailscale 키가 24시간 내에 만료됩니다. 관리 콘솔에서 키 만료를 해제하세요.</string>
+    <plurals name="warning_key_expires_days">
+        <item quantity="other">Tailscale 키가 %1$d일 후 만료됩니다. 관리 콘솔에서 키 만료를 해제하세요.</item>
+    </plurals>
+
+    <!-- Home Connect Card -->
+    <string name="pairing_code_label">페어링 코드</string>
+    <string name="action_copy">복사</string>
+    <string name="action_new">새로 발급</string>
+    <string name="action_share">공유</string>
+    <string name="action_unlock">잠금 해제</string>
+    <string name="pairing_code_hint">새 클라이언트를 연결할 때 브라우저 승인 페이지에 이 코드를 입력하세요.</string>
+    <string name="pairing_lock_less_than_minute">잘못된 코드 입력으로 페어링이 1분 미만 동안 잠겼습니다. 본인이 입력하지 않았다면 다른 사람이 추측을 시도 중일 수 있습니다.</string>
+    <plurals name="pairing_lock_minutes">
+        <item quantity="other">잘못된 코드 입력으로 페어링이 %1$d분 동안 잠겼습니다. 본인이 입력하지 않았다면 다른 사람이 추측을 시도 중일 수 있습니다.</item>
+    </plurals>
+
+    <string name="mcp_url_label">MCP URL</string>
+    <string name="mcp_url_placeholder">Tailscale이 연결되면 표시됩니다</string>
+    <string name="mcp_url_share_title">MCP URL 공유</string>
+    <string name="connection_names_format">"기기     %1$s\nTailnet  %2$s"</string>
+
+    <string name="agent_hint_paired">페어링된 에이전트에 첫 프롬프트를 붙여넣어 연결을 확인하고 활용 아이디어를 받아보세요.</string>
+    <string name="agent_hint_tailnet">tailnet 안의 클라이언트를 사용하세요. 클라우드 에이전트는 설정에서 Public Funnel이 필요합니다.</string>
+    <string name="agent_hint_funnel">Muse, Grok Bot 등 에이전트에 설정 프롬프트를 붙여넣으세요. 필요하면 커넥터 설정에 MCP URL을 추가하세요.</string>
+    <string name="action_copy_first_prompt">첫 프롬프트 복사</string>
+    <string name="action_copy_setup_prompt">설정 프롬프트 복사</string>
+    <string name="clipboard_agent_prompt">에이전트 프롬프트</string>
+    <string name="prompt_setup_funnel">Streamable HTTP와 OAuth를 사용해 %1$s의 DroidPod로 내 Android 폰을 연결해 줘. OAuth를 직접 처리한다면 RFC 8628 Device Flow가 지원될 때 이를 사용해 줘. urn:ietf:params:oauth:grant-type:device_code로 등록하고 localhost 콜백 없이 phone:read 권한을 요청해 줘. 요청 코드와 인증 링크를 보여주고 토큰은 비공개로 유지하면서 승인을 폴링해 줘. 원격 MCP 서버를 직접 추가할 수 없다면 커넥터 설정 방법을 안내해 줘. 페어링 코드는 DroidPod 승인 페이지에만 직접 입력할게. 인증이 끝나면 phone_status를 호출해서 설정 문제를 알려줘.</string>
+    <string name="prompt_setup_tailnet">Streamable HTTP와 OAuth를 사용해 %1$s의 DroidPod로 내 Android 폰을 연결해 줘. MCP 클라이언트는 내 tailnet 안에 있어야 해. OAuth를 직접 처리한다면 RFC 8628 Device Flow가 지원될 때 이를 사용해 줘. urn:ietf:params:oauth:grant-type:device_code로 등록하고 localhost 콜백 없이 phone:read 권한을 요청해 줘. 요청 코드와 인증 링크를 보여주고 토큰은 비공개로 유지하면서 승인을 폴링해 줘. 원격 MCP 서버를 직접 추가할 수 없다면 커넥터 설정 방법을 안내해 줘. 페어링 코드는 DroidPod 승인 페이지에만 직접 입력할게. 인증이 끝나면 phone_status를 호출해서 설정 문제를 알려줘.</string>
+    <string name="prompt_first">phone_status를 호출해서 내 Android 폰 상태를 확인해 줘. 내 목표에 맞춰 이 폰으로 할 수 있는 유용한 작업 3가지를 제안하고, 계산기 데모도 권해 줘. 내가 고를 때까지 기다려 줘.</string>
+
+    <!-- Home Access & Protection Card -->
+    <string name="access_card_title">접근 및 보호</string>
+    <string name="clients_label">연결된 클라이언트</string>
+    <string name="clients_checking">확인 중…</string>
+    <string name="clients_none">페어링된 클라이언트 없음</string>
+    <string name="clients_connected_count">%1$d개 연결됨</string>
+    <string name="clients_connected_with_names">%1$d개 연결됨 · %2$s</string>
+    <string name="clients_paired_meta">%1$s 페어링됨 · %2$s</string>
+    <string name="action_revoke">연결 해제</string>
+    <string name="action_revoking">해제 중…</string>
+    <string name="action_revoke_client_desc">%1$s 연결 해제</string>
+    <string name="action_revoke_all">모두 해제</string>
+
+    <string name="guard_title">민감한 앱 보호</string>
+    <string name="guard_desc">금융, 2단계 인증기, 비밀번호 관리자, 지갑 앱을 차단합니다</string>
+    <string name="overlay_title">제어 표시기</string>
+    <string name="overlay_desc">에이전트가 제어하는 동안 화면 테두리 빛, 상태 라벨, 탭과 스와이프를 따라 이동하는 커서를 표시합니다. 입력은 커서를 위해 최대 0.3초 대기합니다.</string>
+    <string name="overlay_controlling">%1$s 제어 중</string>
+    <string name="overlay_default_agent">에이전트</string>
+
+    <!-- Settings: Network -->
+    <string name="settings_network_title">네트워크</string>
+    <string name="settings_network_mode_hint">Public Funnel: Claude, ChatGPT, Meta Muse용 · Tailnet 전용: 내 Tailscale 기기 전용</string>
+    <string name="settings_hostname_label">Tailscale 호스트명</string>
+    <string name="action_save_and_restart">저장 및 재시작</string>
+
+    <!-- Settings: Notification Webhook -->
+    <string name="settings_webhook_title">알림 웹훅</string>
+    <string name="settings_webhook_desc">새 알림을 공개 또는 tailnet 엔드포인트로 JSON 전송합니다.</string>
+    <string name="settings_webhook_url_label">웹훅 URL</string>
+    <string name="settings_webhook_secret_label">서명 시크릿 (선택)</string>
+    <string name="settings_webhook_secret_hint">각 전송을 HMAC-SHA256으로 서명</string>
+    <string name="settings_webhook_packages_label">앱 필터 (선택)</string>
+    <string name="settings_webhook_packages_desc">비워 두면 민감한 앱 보호가 허용하는 모든 앱의 알림을 전송합니다.</string>
+    <string name="action_save">저장</string>
+    <string name="action_send_test">테스트 전송</string>
+    <string name="webhook_badge_off">꺼짐</string>
+    <string name="webhook_badge_on">켜짐</string>
+    <string name="webhook_badge_paused">일시정지</string>
+    <string name="webhook_status_testing">테스트 전송 중…</string>
+    <string name="webhook_status_off">꺼짐. 새 알림을 받으려면 URL을 추가하세요.</string>
+    <string name="webhook_status_paused_idle">일시정지됨. 재개할 때까지 알림이 전송되지 않습니다.</string>
+    <string name="webhook_status_active_idle">활성. 아직 전송된 알림이 없습니다.</string>
+    <string name="webhook_status_paused_last">일시정지됨 · %1$s</string>
+    <string name="webhook_delivery_test_ok">최근 테스트: %1$d OK</string>
+    <string name="webhook_delivery_notification_ok">최근 알림: %1$d OK</string>
+    <string name="webhook_delivery_test_failed">최근 테스트 실패: %1$s</string>
+    <string name="webhook_delivery_notification_failed">최근 알림 실패: %1$s</string>
+    <string name="webhook_delivery_no_answer">응답 없음</string>
+    <string name="webhook_delivery_with_time">%1$s · %2$s</string>
+    <string name="webhook_test_server_starting">최근 테스트 실패: 서버가 시작 중입니다. 잠시 후 다시 시도하세요.</string>
+
+    <!-- Settings: System Checks -->
+    <string name="settings_checks_title">시스템 점검</string>
+    <string name="checks_summary_show">%1$d/5 완료 · 보기</string>
+    <string name="checks_summary_hide">%1$d/5 완료 · 숨기기</string>
+    <string name="checks_notifications_desc">서버 상태 알림을 계속 표시합니다.</string>
+    <string name="checks_accessibility_desc">화면을 읽고 조작하려면 DroidPod 접근성을 켜세요.</string>
+    <string name="checks_notification_access_desc">알림을 읽고 답장하려면 DroidPod 알림을 켜세요.</string>
+    <string name="checks_battery_desc">제한 없는 백그라운드 실행을 허용합니다.</string>
+    <string name="action_allow">허용</string>
+    <string name="action_open_settings">설정 열기</string>
+    <string name="settings_footer">DroidPod v%1$s · OAuth 2.0 (PKCE S256) · 독립 실행형 tsnet</string>
+
+    <!-- Dialogs -->
+    <string name="action_cancel">취소</string>
+    <string name="action_ignore">무시</string>
+    <string name="action_apply">적용</string>
+    <string name="dialog_revoke_client_title">%1$s 연결을 해제할까요?</string>
+    <string name="dialog_revoke_client_message">이 클라이언트의 접근 권한이 즉시 사라집니다. 다시 연결하려면 페어링 코드로 승인해야 합니다.</string>
+    <string name="dialog_revoke_all_title">모든 클라이언트를 해제할까요?</string>
+    <string name="dialog_revoke_all_message">연결된 모든 클라이언트의 접근 권한이 즉시 사라집니다. 다시 연결하려면 페어링 코드로 승인해야 합니다.</string>
+    <string name="dialog_incoming_title">Tailscale 설정을 적용할까요?</string>
+    <string name="dialog_incoming_intro">앱 외부(adb 또는 이 기기의 다른 앱)에서 DroidPod의 Tailscale 설정 변경을 요청했습니다:</string>
+    <string name="dialog_incoming_hostname">• 호스트명: %1$s</string>
+    <string name="dialog_incoming_authkey">• Tailscale 인증 키. 이 기기가 해당 키의 tailnet에 참여합니다.</string>
+    <string name="dialog_incoming_footer">직접 시작한 요청일 때만 적용하세요. 서버가 재시작됩니다.</string>
+
+    <!-- Toasts -->
+    <string name="toast_code_rotated">새 페어링 코드가 발급되었습니다. 기존 클라이언트는 계속 연결됩니다.</string>
+    <string name="toast_guard_on">민감한 앱이 보호됩니다.</string>
+    <string name="toast_guard_off">민감한 앱 보호가 꺼졌습니다.</string>
+    <string name="toast_overlay_on">제어 표시기가 켜졌습니다.</string>
+    <string name="toast_overlay_off">제어 표시기가 숨겨졌습니다.</string>
+    <string name="toast_paused">일시정지됨. 원격 접근이 꺼졌습니다.</string>
+    <string name="toast_resumed">재개됨. 연결된 클라이언트가 이 기기에 다시 접근할 수 있습니다.</string>
+    <string name="toast_client_revoked">%1$s 연결을 해제했습니다.</string>
+    <string name="toast_client_already_revoked">%1$s은(는) 이미 해제되었습니다.</string>
+    <string name="toast_revoke_unreachable">서버에 연결할 수 없습니다. 해제되지 않았으니 잠시 후 다시 시도하세요.</string>
+    <string name="toast_pairing_unlocked">페어링 잠금이 해제되었습니다. 승인 페이지에서 코드를 다시 입력하세요.</string>
+    <string name="toast_pairing_unlock_unreachable">서버에 연결할 수 없습니다. 페어링이 여전히 잠겨 있으니 잠시 후 다시 시도하세요.</string>
+    <plurals name="toast_revoked_all">
+        <item quantity="other">클라이언트 %1$d개를 해제했습니다.</item>
+    </plurals>
+    <string name="toast_hostname_invalid">영문자, 숫자, 하이픈(-)만 사용하세요.</string>
+    <string name="toast_hostname_restarting">%1$s(으)로 재시작 중</string>
+    <string name="toast_mode_tailnet">Tailnet 전용. 재시작 중이며 공개 접근이 꺼집니다.</string>
+    <string name="toast_mode_funnel">Public Funnel. 재시작 중이며 MCP URL이 다시 공개됩니다.</string>
+    <string name="toast_webhook_url_invalid">http:// 또는 https://로 시작하는 전체 URL을 입력하세요.</string>
+    <string name="toast_webhook_off">웹훅이 꺼졌습니다.</string>
+    <string name="toast_webhook_saved">웹훅이 저장되었습니다.</string>
+    <string name="toast_webhook_add_url_first">먼저 웹훅 URL을 입력하세요.</string>
+    <string name="toast_copied">%1$s 복사됨</string>
+    <string name="toast_not_tailscale_link">Tailscale 링크가 아니어서 열지 않았습니다.</string>
+    <string name="toast_cannot_open_screen">이 기기에서 해당 화면을 열 수 없습니다.</string>
+    <string name="toast_ignored_bad_authkey">Tailscale 인증 키 형식이 아닌 설정 데이터를 무시했습니다.</string>
+
+    <!-- Foreground Service, Channels & Runtime Status -->
+    <string name="channel_alerts_name">DroidPod 경고</string>
+    <string name="channel_alerts_desc">연결 상태, 배터리 제한, Tailscale 키 만료 경고</string>
+    <string name="status_starting">시작 중…</string>
+    <string name="status_standalone_starting">DroidPod 시작 중...</string>
+    <string name="status_paused">일시정지됨. 재개할 때까지 원격 접근이 꺼집니다.</string>
+    <string name="status_switching_tailnet">Tailnet 전용으로 전환 중…</string>
+    <string name="status_switching_funnel">Public Funnel로 전환 중…</string>
+    <string name="status_starting_hostname">\"%1$s\"(으)로 Tailscale 시작 중…</string>
+    <string name="status_missing_binary">%1$s에 libtsfunnel.so가 없습니다</string>
+    <string name="status_ts_stopped">Tailscale 프로세스가 중지되었습니다(%1$d). 재시작 중…</string>
+    <string name="status_supervisor_error">오류: %1$s</string>
+    <string name="status_funnel_not_enabled">이 tailnet에 아직 Funnel이 활성화되지 않았습니다.</string>
+    <string name="status_tailnet_https_not_enabled">이 tailnet에 아직 MagicDNS와 HTTPS 인증서가 활성화되지 않았습니다.</string>
+    <string name="status_joined_tailnet_only">tailnet에 연결되었습니다. Tailnet 전용 리스너를 시작하는 중…</string>
+    <string name="status_joined_funnel">tailnet에 연결되었습니다. Funnel을 여는 중…</string>
+    <string name="status_cert_provisioning">Let\'s Encrypt 인증서를 발급받는 중… 처음에는 1분 정도 걸릴 수 있습니다.</string>
+    <string name="status_cert_retrying">인증서 요청 실패, 재시도 중: %1$s</string>
+    <string name="status_serving_funnel">Tailscale Funnel로 MCP를 서비스하고 있습니다.</string>
+    <string name="status_serving_tailnet">Tailnet 전용으로 MCP를 서비스하고 있습니다.</string>
+    <string name="status_ts_needs_login">Tailscale 로그인이 필요합니다. 다시 연결하려면 DroidPod를 여세요.</string>
+    <string name="status_ts_key_expired">Tailscale 키가 만료되었습니다. 다시 연결하려면 로그인하세요.</string>
+    <string name="status_ts_login_required">Tailscale 로그인이 필요합니다.</string>
+    <string name="status_ts_reconnecting">Tailscale 연결이 끊겼습니다. 재연결 중…</string>
+    <string name="status_ts_sign_in_bring_online">이 기기를 온라인으로 연결하려면 Tailscale에 로그인하세요.</string>
+    <string name="notice_bg_kill_low_memory">메모리 부족으로 Android가 DroidPod를 중지했습니다. 배터리 사용을 제한 없음으로 유지하세요.</string>
+    <string name="notice_bg_kill_generic">이전에 Android가 백그라운드에서 DroidPod를 중지했습니다. 배터리 및 자동 시작 설정을 확인하세요.</string>
+
+    <!-- Heads-up Alert Notifications -->
+    <string name="alert_key_expired_title">Tailscale 키 만료됨</string>
+    <string name="alert_key_expired_body">다시 로그인하고 Tailscale 관리 콘솔에서 키 만료를 해제하세요.</string>
+    <string name="alert_needs_login_title">Tailscale 로그인 필요</string>
+    <string name="alert_needs_login_body">이 기기를 tailnet에 다시 연결하려면 DroidPod를 여세요.</string>
+    <string name="alert_battery_title">배터리 최적화가 켜져 있음</string>
+    <string name="alert_battery_body">Android가 중지하지 않도록 DroidPod 배터리 사용을 제한 없음으로 설정하세요.</string>
+    <string name="alert_key_expiring_title">Tailscale 키 곧 만료</string>
+    <string name="alert_key_expiring_24h">24시간 내에 만료됩니다. Tailscale 관리 콘솔에서 키 만료를 해제하세요.</string>
+    <plurals name="alert_key_expiring_days">
+        <item quantity="other">%1$d일 후 만료됩니다. Tailscale 관리 콘솔에서 키 만료를 해제하세요.</item>
+    </plurals>
+    <string name="alert_bg_kill_title">Android가 DroidPod를 중지했습니다</string>
+</resources>

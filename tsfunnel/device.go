@@ -105,13 +105,17 @@ func (a *App) handleDevice(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func devicePage(w http.ResponseWriter, status int, title, body string) {
-	writeConsentPage(w, status, consentHead+consentBrandMark+"<h1>"+esc(title)+"</h1></div>"+body, true)
+func devicePage(w http.ResponseWriter, status int, cat *catalog, title, bodyHTML string) {
+	if cat == nil {
+		cat = defaultCatalog
+	}
+	writeConsentPage(w, status, cat, consentHeadHTML(cat)+consentBrandMark+"<h1>"+esc(title)+"</h1></div>"+bodyHTML, true)
 }
 
 func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
+	cat := catalogForRequest(r)
 	if a.isPaused() {
-		devicePage(w, 503, "Pairing paused", pausedPageMessage)
+		devicePage(w, 503, cat, cat.T("device_paused_title"), esc(cat.T("err_paused")))
 		return
 	}
 	var form url.Values
@@ -119,18 +123,18 @@ func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		form = r.URL.Query()
 		if form.Get("user_code") == "" {
-			devicePage(w, 200, "Connect to DroidPod", `<form method="get" action="/oauth/verify"><label for="request">Request code from your agent</label><input type="text" id="request" name="user_code" required pattern="[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}" maxlength="14" style="font-size:16px;letter-spacing:.08em" placeholder="XXXX-XXXX-XXXX"><button>Review request</button></form>`)
+			devicePage(w, 200, cat, cat.T("consent_heading"), `<form method="get" action="/oauth/verify"><label for="request">`+esc(cat.T("device_code_label"))+`</label><input type="text" id="request" name="user_code" required pattern="[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}" maxlength="14" style="font-size:16px;letter-spacing:.08em" placeholder="XXXX-XXXX-XXXX"><button>`+esc(cat.T("device_btn_review"))+`</button></form>`)
 			return
 		}
 	case http.MethodPost:
 		raw, err := readBody(w, r, maxAuthorizeBody, a.bodyTimeout)
 		if err != nil {
-			devicePage(w, bodyErrorStatus(err), "Cannot read request", "Try again.")
+			devicePage(w, bodyErrorStatus(err), cat, cat.T("device_err_read_title"), esc(cat.T("device_err_try_again")))
 			return
 		}
 		form, err = url.ParseQuery(string(raw))
 		if err != nil {
-			devicePage(w, 400, "Invalid request", "Try again.")
+			devicePage(w, 400, cat, cat.T("device_err_invalid_title"), esc(cat.T("device_err_try_again")))
 			return
 		}
 	default:
@@ -142,7 +146,7 @@ func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
 		user = user[:4] + "-" + user[4:8] + "-" + user[8:]
 	}
 	invalid := func() {
-		devicePage(w, 400, "Request unavailable", "Check the request code or start a new connection in your agent.")
+		devicePage(w, 400, cat, cat.T("device_err_unavailable_title"), esc(cat.T("device_err_unavailable_body")))
 	}
 	a.mu.Lock()
 	a.expireDevicesLocked(a.now())
@@ -161,11 +165,11 @@ func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		renderConsent(w, 200, d)
+		renderConsent(w, 200, cat, d)
 		return
 	}
 	deny := form.Get("deny") == "1"
-	if !deny && !a.approvePairing(w, d, form.Get("pairing_code")) {
+	if !deny && !a.approvePairing(w, cat, d, form.Get("pairing_code")) {
 		return
 	}
 
@@ -180,10 +184,10 @@ func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
 	g.approved, g.denied = !deny, deny
 	a.mu.Unlock()
 	if deny {
-		devicePage(w, 200, "Request declined", "You can close this page.")
+		devicePage(w, 200, cat, cat.T("device_declined_title"), esc(cat.T("device_declined_body")))
 		return
 	}
-	devicePage(w, 200, "Request approved", "Return to your agent to confirm the connection. You can close this page.")
+	devicePage(w, 200, cat, cat.T("device_approved_title"), esc(cat.T("device_approved_body")))
 }
 
 func (a *App) exchangeDevice(w http.ResponseWriter, r *http.Request, form url.Values) {

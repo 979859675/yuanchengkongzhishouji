@@ -30,6 +30,11 @@ final class BridgeState {
         }
     }
 
+    static final String BG_KILL_LOW_MEMORY =
+            "Android stopped DroidPod due to low memory. Keep battery usage Unrestricted.";
+    static final String BG_KILL_GENERIC =
+            "Android stopped DroidPod in the background earlier. Check battery and autostart settings.";
+
     final boolean funnelReady;
     final String mcpUrl;
     final String authUrl;

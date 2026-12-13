@@ -39,12 +39,3 @@ func normalizeScope(raw string) string {
 func scopeAllowsControl(stored string) bool {
 	return normalizeScope(stored) == scopeFull
 }
-
-// scopeSummary says in plain words what a scope lets a client do, for the
-// consent page.
-func scopeSummary(scope string) string {
-	if scopeAllowsControl(scope) {
-		return "it can read and control the screen, and read and reply to notifications"
-	}
-	return "it can read the screen and notifications, but cannot tap, type, open apps or reply"
-}

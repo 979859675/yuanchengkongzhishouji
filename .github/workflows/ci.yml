@@ -24,6 +24,9 @@ jobs:
           go-version-file: tsfunnel/go.mod
           cache-dependency-path: tsfunnel/go.sum
 
+      - name: Check translations
+        run: python3 scripts/check-i18n.py
+
       - name: Vet
         working-directory: tsfunnel
         run: go vet ./...

@@ -25,7 +25,8 @@
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:label="DroidPod"
+        android:localeConfig="@xml/locales_config"
+        android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:extractNativeLibs="true"
@@ -67,7 +68,7 @@
         <service
             android:name=".PhoneAccessibilityService"
             android:exported="true"
-            android:label="DroidPod Accessibility"
+            android:label="@string/service_accessibility_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -80,7 +81,7 @@
         <service
             android:name=".NotificationBridgeService"
             android:exported="true"
-            android:label="DroidPod Notifications"
+            android:label="@string/service_notifications_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

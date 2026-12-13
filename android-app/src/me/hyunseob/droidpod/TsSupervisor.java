@@ -45,7 +45,7 @@ final class TsSupervisor {
                 try {
                     File bin = new File(svc.getApplicationInfo().nativeLibraryDir, "libtsfunnel.so");
                     if (!bin.exists()) {
-                        svc.updateStatus("Missing libtsfunnel.so at " + bin.getAbsolutePath());
+                        svc.updateStatus(svc.getString(R.string.status_missing_binary, bin.getAbsolutePath()));
                         BridgeService.sleepMs(5000);
                         continue;
                     }
@@ -90,7 +90,7 @@ final class TsSupervisor {
                         bs.certProvisioning = false;
                         bs.certProvisioningSince = 0L;
                     });
-                    svc.updateStatus("Starting Tailscale as \"" + hostname + "\"…");
+                    svc.updateStatus(svc.getString(R.string.status_starting_hostname, hostname));
                     Log.i(TAG, "Launching " + bin.getAbsolutePath() + " hostname=" + hostname + " mode=" + mode);
                     Process proc = pb.start();
                     tsProcess = proc;
@@ -115,11 +115,11 @@ final class TsSupervisor {
                         bs.certProvisioning = false;
                         bs.certProvisioningSince = 0L;
                     });
-                    svc.updateStatus("Tailscale process stopped (" + code + "). Restarting…");
+                    svc.updateStatus(svc.getString(R.string.status_ts_stopped, code));
                 } catch (Exception e) {
                     BridgeState.update(bs -> bs.funnelReady = false);
                     Log.e(TAG, "tsfunnel supervisor error", e);
-                    svc.updateStatus("Error: " + e.getMessage());
+                    svc.updateStatus(svc.getString(R.string.status_supervisor_error, e.getMessage()));
                 }
                 BridgeService.sleepMs(3000);
             }

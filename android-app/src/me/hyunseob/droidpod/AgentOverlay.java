@@ -118,7 +118,6 @@ public final class AgentOverlay {
     private static final int LABEL_FILL = 0xFF0B1220;
     private static final int LABEL_TEXT = 0xFFF3F7FF;
     private static final int LABEL_DOT = 0xFF5AB0FF;
-    private static final String LABEL_SUFFIX = " is controlling";
     private static final long LABEL_ENTER_MS = 260L;
     private static final long LABEL_FLIP_OUT_MS = 90L;
     private static final long LABEL_FLIP_IN_MS = 140L;
@@ -582,10 +581,10 @@ public final class AgentOverlay {
         }
     }
 
-    private static String sanitizeOwner(String name) {
-        if (name == null) return "Agent";
+    private String sanitizeOwner(String name) {
+        if (name == null) return service.getString(R.string.overlay_default_agent);
         String s = name.replaceAll("\\s+", " ").trim();
-        if (s.isEmpty()) return "Agent";
+        if (s.isEmpty()) return service.getString(R.string.overlay_default_agent);
         // The label ellipsizes to the room it has; this only bounds the measuring work.
         return s.length() > 48 ? s.substring(0, 48) : s;
     }
@@ -762,7 +761,6 @@ public final class AgentOverlay {
         private final RectF labelBottomRect = new RectF();
         private final RectF labelTopRect = new RectF();
         private final float labelBaselineShift;
-        private final float suffixW;
         private String shownOwner = "";
         private String labelText = "";
         private boolean labelDirty = true;
@@ -835,7 +833,6 @@ public final class AgentOverlay {
             labelPaint.setLetterSpacing(0.01f);
             Paint.FontMetrics fm = labelPaint.getFontMetrics();
             labelBaselineShift = -(fm.ascent + fm.descent) / 2f;
-            suffixW = labelPaint.measureText(LABEL_SUFFIX);
 
             // An arrowhead symmetric about its diagonal, pointing up and left.
             // The outline is a round-joined stroke centred on this path, so the
@@ -1187,11 +1184,15 @@ public final class AgentOverlay {
             float gap = dp(8f);
             float padR = dp(14f);
             float fixed = padL + dot + gap + padR;
+            float templateW = labelPaint.measureText(service.getString(R.string.overlay_controlling, ""));
             float maxPill = Math.min(w - dp(48f), dp(300f));
-            float maxName = Math.max(dp(40f), maxPill - fixed - suffixW);
-            // Only the name gives way; "is controlling" always shows in full.
+            float maxText = Math.max(dp(40f), maxPill - fixed);
+            float maxName = Math.max(dp(40f), maxText - templateW);
+            // Prefer shrinking only the agent name; if the localized phrase itself is long,
+            // clamp the final formatted label so the pill never overflows the screen.
             String name = TextUtils.ellipsize(shownOwner, labelPaint, maxName, TextUtils.TruncateAt.END).toString();
-            labelText = name + LABEL_SUFFIX;
+            String formatted = service.getString(R.string.overlay_controlling, name);
+            labelText = TextUtils.ellipsize(formatted, labelPaint, maxText, TextUtils.TruncateAt.END).toString();
             float labelW = fixed + labelPaint.measureText(labelText);
             float labelH = dp(32f);
             float left = Math.max(dp(8f), (w - labelW) / 2f);
