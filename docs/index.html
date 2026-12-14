@@ -30,9 +30,9 @@
   --green:#56D364; --green-dot:#3FB950; --green-cta:#1F7A31; --green-cta-hover:#196829;
   --green-bg:#16281E; --green-stroke:#274835; --red:#F87171;
   --amber:#F0B072; --amber-bg:#292014; --amber-stroke:#543D1D; --blue:#6CB6FF;
-  --ko:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic";
-  --sans:"Google Sans Flex",var(--ko),system-ui,sans-serif;
-  --app:"Roboto",var(--ko),system-ui,sans-serif;
+  --cjk:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Hiragino Sans","Noto Sans JP","PingFang SC","Noto Sans SC","Malgun Gothic";
+  --sans:"Google Sans Flex",var(--cjk),system-ui,sans-serif;
+  --app:"Roboto",var(--cjk),system-ui,sans-serif;
   --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
   --ease:cubic-bezier(.16,1,.3,1);
   --wrap:1280px;
@@ -61,11 +61,10 @@ code,pre{font-family:var(--mono)}
 .nav-links{margin-left:auto;display:flex;align-items:center;gap:26px;font-size:14.5px;color:var(--dim)}
 .nav-links a{transition:color .15s}
 .nav-links a:hover{color:var(--text)}
-.lang{display:flex;align-items:center;font-size:13.5px;color:var(--hint)}
-.lang button{padding:6px 8px;border-radius:6px;transition:color .15s}
-.lang button:hover{color:var(--text)}
-.lang button[aria-pressed="true"]{color:var(--text);font-weight:600}
-.lang i{width:1px;height:12px;background:var(--stroke-2)}
+.lang{display:flex;align-items:center}
+.lang-select{appearance:none;-webkit-appearance:none;font:500 13.5px/1.2 var(--sans);color:var(--dim);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%238B96A3' d='M3 4.5 6 8l3-3.5z'/%3E%3C/svg%3E") no-repeat right 9px center/11px 11px;border:1px solid var(--stroke-2);border-radius:8px;height:34px;padding:0 26px 0 10px;cursor:pointer;transition:color .15s,border-color .15s,background-color .15s}
+.lang-select:hover{color:var(--text);border-color:#4a5562}
+.lang-select option{background:var(--surface);color:var(--text)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border-radius:12px;font-weight:600;font-size:16px;white-space:nowrap;transition:background-color .15s,border-color .15s,transform .15s var(--ease)}
 .btn:active{transform:translateY(1px)}
 .btn svg{font-size:19px}
@@ -78,13 +77,13 @@ code,pre{font-family:var(--mono)}
 /* ---------- hero ---------- */
 .hero{padding:8px 0 72px}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:44px;align-items:center}
-.hero h1{font-size:60px;line-height:1.04;font-weight:600;letter-spacing:-.028em}
-html[lang="ko"] .hero h1{font-size:44px;line-height:1.2;letter-spacing:-.02em;font-weight:700}
+.hero h1{font-size:60px;line-height:1.04;font-weight:600;letter-spacing:-.028em;white-space:pre-line}
+html[data-cjk="true"] .hero h1{font-size:44px;line-height:1.2;letter-spacing:-.02em;font-weight:700}
 .lead{margin-top:22px;font-size:18px;line-height:1.55;color:var(--dim);max-width:25em;text-wrap:pretty}
 .lead-og{display:none}
-html[lang="ko"] .lead{font-size:17px;line-height:1.65}
+html[data-cjk="true"] .lead{font-size:17px;line-height:1.65}
 .lead-2{margin-top:10px;font-size:18px;color:var(--text);font-weight:500}
-html[lang="ko"] .lead-2{font-size:17px}
+html[data-cjk="true"] .lead-2{font-size:17px}
 .cta{margin-top:30px;display:flex;flex-wrap:wrap;gap:12px}
 .fine{margin-top:14px;font-size:13.5px;color:var(--hint)}
 .works{margin-top:40px}
@@ -301,15 +300,15 @@ html[lang="ko"] .lead-2{font-size:17px}
 .fd-total{position:absolute;bottom:82px;left:16px;right:16px;background:var(--action);color:white;padding:0 16px;height:52px;border-radius:10px;font-size:16px;font-weight:600;box-shadow:0 0 0 10px white,0 -10px 18px 8px #ffffffed}
 .fd-total span{display:flex;align-items:center;gap:8px}
 .fd-total svg{font-size:20px}
-html:lang(ko) .app-food{--accent:#007BB8;--action:#007DBB;background:#F3F5F7;color:#20232B}
-html:lang(ko) .app-food .sb,html:lang(ko) .fd-bar,html:lang(ko) .fd-tabs,html:lang(ko) .fd-card{background:white}
-html:lang(ko) .fd-bar{font-size:19px}
-html:lang(ko) .fd-tabs{padding:0;gap:0}
-html:lang(ko) .fd-tabs span{flex:1;text-align:center}
-html:lang(ko) .fd-card{margin-top:8px;border:0;padding:13px 18px}
-html:lang(ko) .fd-photo{border-radius:6px}
-html:lang(ko) .fd-btn{background:white;border:1px solid #D3D9DF;color:var(--accent);border-radius:6px}
-html:lang(ko) .fd-total{border-radius:6px}
+html[data-demo-theme="kr"] .app-food{--accent:#007BB8;--action:#007DBB;background:#F3F5F7;color:#20232B}
+html[data-demo-theme="kr"] .app-food .sb,html[data-demo-theme="kr"] .fd-bar,html[data-demo-theme="kr"] .fd-tabs,html[data-demo-theme="kr"] .fd-card{background:white}
+html[data-demo-theme="kr"] .fd-bar{font-size:19px}
+html[data-demo-theme="kr"] .fd-tabs{padding:0;gap:0}
+html[data-demo-theme="kr"] .fd-tabs span{flex:1;text-align:center}
+html[data-demo-theme="kr"] .fd-card{margin-top:8px;border:0;padding:13px 18px}
+html[data-demo-theme="kr"] .fd-photo{border-radius:6px}
+html[data-demo-theme="kr"] .fd-btn{background:white;border:1px solid #D3D9DF;color:var(--accent);border-radius:6px}
+html[data-demo-theme="kr"] .fd-total{border-radius:6px}
 
 /* Lock screen */
 .lk-top{padding:26px 26px 22px;font-family:var(--sans)}
@@ -331,7 +330,7 @@ html:lang(ko) .fd-total{border-radius:6px}
 .nt-x{width:26px;height:26px;flex:none;border-radius:50%;background:#353C45;display:grid;place-items:center;font-size:18px;color:#D5DCE3}
 .nt-you{margin-top:6px;display:flex;gap:6px;color:#AAB4BF}
 .nt-you b{font-weight:500;color:#fff;flex:none}
-html[lang="ko"] .l-en,html:not([lang="ko"]) .l-ko{display:none}
+html[data-demo-theme="kr"] .theme-default,html:not([data-demo-theme="kr"]) .theme-kr{display:none}
 .lk-foot{flex:none;display:grid;place-items:center;gap:10px;padding-bottom:10px;font-size:22px;color:#DCE3EA}
 
 /* Control indicator: mirrors AgentOverlay.java (edge glow + shimmer, "<bot> is controlling", agent cursor).
@@ -382,7 +381,7 @@ section{padding:104px 0}
 .band{background:#171A1E;border-block:1px solid var(--stroke)}
 .head{max-width:760px}
 .head h2{font-size:40px;line-height:1.12;font-weight:600;letter-spacing:-.024em}
-html[lang="ko"] .head h2{font-size:34px;line-height:1.3;letter-spacing:-.015em;font-weight:700}
+html[data-cjk="true"] .head h2{font-size:34px;line-height:1.3;letter-spacing:-.015em;font-weight:700}
 .head p{margin-top:14px;font-size:18px;color:var(--dim);max-width:38em}
 h3{font-size:18px;line-height:1.35;font-weight:600;letter-spacing:-.005em}
 
@@ -565,7 +564,7 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
 @media (max-width:1240px){
   .wrap{padding:0 28px}
   .hero h1{font-size:52px}
-  html[lang="ko"] .hero h1{font-size:40px}
+  html[data-cjk="true"] .hero h1{font-size:40px}
   .hero-grid{gap:32px}
   .stage{padding:14px 18px 18px}
   .stage-body{grid-template-columns:340px 280px;gap:18px}
@@ -609,9 +608,9 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
   .nav .btn-sm{display:none}
   .hero{padding:20px 0 56px}
   .hero h1{font-size:42px}
-  html[lang="ko"] .hero h1{font-size:33px}
+  html[data-cjk="true"] .hero h1{font-size:33px}
   .lead,.lead-2{font-size:17px}
-  html[lang="ko"] .lead,html[lang="ko"] .lead-2{font-size:16px}
+  html[data-cjk="true"] .lead,html[data-cjk="true"] .lead-2{font-size:16px}
   .cta .btn{flex:1 1 auto}
   .works{margin-top:32px}
   .works ul{max-width:300px}
@@ -623,7 +622,7 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
   .agent{height:auto;min-height:492px}
   section{padding:72px 0}
   .head h2{font-size:31px}
-  html[lang="ko"] .head h2{font-size:27px}
+  html[data-cjk="true"] .head h2{font-size:27px}
   .head p{font-size:16.5px}
   .setup{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:40px}
   .setup figure{display:grid;grid-template-columns:128px minmax(0,1fr);gap:18px;align-items:center}
@@ -794,7 +793,7 @@ footer{border-top:1px solid var(--stroke);padding:28px 0 40px;font-size:13.5px;c
 .story-head img{margin-left:auto}
 .story-head{font-size:18px}
 .booking{--book-color:#da3743}
-html:lang(ko) .booking{--book-color:#ff4920}
+html[data-demo-theme="kr"] .booking{--book-color:#ff4920}
 .booking-tabs span:first-child{color:var(--book-color)}
 .venue-photo{margin:-18px -18px 19px;height:126px;background:linear-gradient(transparent 40%,#180e0a99),center 60%/cover url(assets/android/dinner.webp);display:flex;align-items:flex-end;padding:12px 18px;font-size:13px;color:#fff}
 .ticket h3{margin:12px 0 6px;font-size:20px}
@@ -815,7 +814,7 @@ html:lang(ko) .booking{--book-color:#ff4920}
 .search-query b{margin-left:auto;color:#83878b}
 .filters{color:#65686e;font-size:14px;word-spacing:12px;padding:10px 16px;border-bottom:1px solid #eee}
 .filters b{display:inline-block;border-radius:20px;background:#e1f7e8;color:#11643b;padding:5px 14px}
-html:lang(ko) .filters b{color:#222;background:#fee500}
+html[data-demo-theme="kr"] .filters b{color:#222;background:#fee500}
 .found i:not(.cur){margin:0;width:52px;height:52px;border-radius:20px}
 .found{border-bottom:1px solid #eee;padding-bottom:15px}
 .found::after{margin-left:auto;content:"11:53";color:#878787;font-size:12px}
@@ -994,17 +993,19 @@ html.og .stage-body{margin:0}
 </defs></svg>
 
 <header class="wrap">
-  <nav class="nav" aria-label="Primary">
+  <nav class="nav" aria-label="Primary" data-i18n-label="nav_primary">
     <a class="brand" href="#top"><img src="assets/droidpod-icon.png" alt="" width="30" height="30">DroidPod</a>
     <div class="nav-links">
       <a href="#tools" data-i18n="nav_tools">Tools</a>
       <a href="#how" data-i18n="nav_how">How it works</a>
       <a href="#security" data-i18n="nav_sec">Security</a>
       <a href="https://github.com/HyunSeob/droidpod" rel="noopener">GitHub</a>
-      <div class="lang" role="group" aria-label="Language">
-        <button type="button" id="lang-en" aria-pressed="true" lang="en">EN</button><i></i><button type="button" id="lang-ko" aria-pressed="false" lang="ko">한국어</button>
+      <div class="lang">
+        <select id="lang-select" class="lang-select" aria-label="Language" data-i18n-label="lang_label">
+          <option value="en" lang="en">English</option>
+        </select>
       </div>
-      <a class="btn btn-primary btn-sm" href="install.html" rel="noopener" data-i18n="nav_dl">Download</a>
+      <a class="btn btn-primary btn-sm" href="install.html" data-keep-lang rel="noopener" data-i18n="nav_dl">Download</a>
     </div>
   </nav>
 </header>
@@ -1013,12 +1014,12 @@ html.og .stage-body{margin:0}
 <section class="hero">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <h1 data-i18n="h1">Give your AI<br>a real phone.</h1>
+      <h1 data-i18n="h1">Give your AI&#10;a real phone.</h1>
       <p class="lead" data-i18n="lead">DroidPod plugs a spare Android phone straight into Muse, Dots or Grok Bot. Your agent replies on WhatsApp and KakaoTalk, uses real apps, and forwards alerts.</p>
       <p class="lead lead-og" data-i18n="lead_og">Plug a spare Android phone straight into Muse, Dots or Grok Bot.</p>
       <p class="lead-2" data-i18n="lead2">One APK. No PC, no server, no root.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="install.html" rel="noopener"><svg aria-hidden="true"><use href="#m-download"/></svg><span data-i18n="cta_dl">Download APK</span></a>
+        <a class="btn btn-primary" href="install.html" data-keep-lang rel="noopener"><svg aria-hidden="true"><use href="#m-download"/></svg><span data-i18n="cta_dl">Download APK</span></a>
         <a class="btn btn-ghost" href="https://github.com/HyunSeob/droidpod" rel="noopener"><svg aria-hidden="true"><use href="#i-github"/></svg><span data-i18n="cta_gh">View on GitHub</span></a>
       </div>
       <p class="fine" data-i18n="fine">Free and open source · Android 9+ (arm64)</p>
@@ -1046,7 +1047,7 @@ html.og .stage-body{margin:0}
       <div class="transport">
         <button class="rotation" type="button" aria-label="Pause" aria-controls="demo"></button>
         <button class="replay" type="button" aria-label="Replay scene" data-i18n-label="replay" aria-controls="demo">↻</button>
-        <span class="call-name"></span><small class="example"><span class="l-en">Demo</span><span class="l-ko">데모</span></small><span class="clock"></span>
+        <span class="call-name"></span><small class="example" data-i18n="demo_badge">Demo</small><span class="clock"></span>
         <div class="track"><div class="meter"></div></div>
       </div>
       <div class="stage-body" id="demo" role="tabpanel" aria-labelledby="tab-reply">
@@ -1102,13 +1103,13 @@ html.og .stage-body{margin:0}
           <div class="bezel"><div class="screen"><div class="screen-in">
             <div class="ime" aria-hidden="true"></div>
             <span class="cam"></span><i class="cur" aria-hidden="true"><b class="cur-burst"></b><svg viewBox="0 0 20 20"><path class="ink" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="rim" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/><path class="body" d="M0 0L5.6 18.4L8.8 8.8L18.4 5.6Z"/></svg></i>
-            <div class="ctl" aria-hidden="true"><div class="ctl-halo"><div class="ctl-run"><i></i></div></div><div class="ctl-run"><i></i></div><div class="ctl-edge"></div><span class="ctl-tag"><span><span class="t-apps">Dots</span><span class="t-order">Grok Bot</span> is controlling</span></span></div>
+            <div class="ctl" aria-hidden="true"><div class="ctl-halo"><div class="ctl-run"><i></i></div></div><div class="ctl-run"><i></i></div><div class="ctl-edge"></div><span class="ctl-tag"><span><span class="t-apps" data-i18n="ctl_apps">Dots is controlling</span><span class="t-order" data-i18n="ctl_order">Grok Bot is controlling</span></span></span></div>
 
             <!-- Android launcher, booking and chat search -->
             <div class="app story-app">
               <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
               <div class="launcher">
-                <div class="glance"><span data-i18n="today">Thursday, December 10</span><small>☀  <span class="l-en">41°F</span><span class="l-ko">5°C</span></small></div>
+                <div class="glance"><span data-i18n="today">Thursday, December 10</span><small>☀  <span data-i18n="weather_temp">41°F</span></small></div>
                 <svg class="pixel-clock" viewBox="0 0 176 176" aria-hidden="true">
                   <polygon fill="#dce9ff" points="88.0,4.0 90.2,4.2 92.4,4.9 94.5,5.9 96.5,7.2 98.4,8.7 100.3,10.2 102.2,11.7 104.0,12.9 105.8,13.9 107.7,14.6 109.6,14.9 111.7,15.0 113.9,14.8 116.2,14.5 118.6,14.1 121.0,13.8 123.5,13.7 125.8,13.8 128.0,14.4 130.0,15.3 131.8,16.5 133.3,18.2 134.6,20.1 135.7,22.3 136.7,24.5 137.6,26.8 138.4,29.0 139.4,31.0 140.4,32.7 141.7,34.3 143.3,35.6 145.0,36.6 147.0,37.6 149.2,38.4 151.5,39.3 153.7,40.3 155.9,41.4 157.8,42.7 159.5,44.2 160.7,46.0 161.6,48.0 162.2,50.2 162.3,52.5 162.2,55.0 161.9,57.4 161.5,59.8 161.2,62.1 161.0,64.3 161.1,66.4 161.4,68.3 162.1,70.2 163.1,72.0 164.3,73.8 165.8,75.7 167.3,77.6 168.8,79.5 170.1,81.5 171.1,83.6 171.8,85.8 172.0,88.0 171.8,90.2 171.1,92.4 170.1,94.5 168.8,96.5 167.3,98.4 165.8,100.3 164.3,102.2 163.1,104.0 162.1,105.8 161.4,107.7 161.1,109.6 161.0,111.7 161.2,113.9 161.5,116.2 161.9,118.6 162.2,121.0 162.3,123.5 162.2,125.8 161.6,128.0 160.7,130.0 159.5,131.8 157.8,133.3 155.9,134.6 153.7,135.7 151.5,136.7 149.2,137.6 147.0,138.4 145.0,139.4 143.3,140.4 141.7,141.7 140.4,143.3 139.4,145.0 138.4,147.0 137.6,149.2 136.7,151.5 135.7,153.7 134.6,155.9 133.3,157.8 131.8,159.5 130.0,160.7 128.0,161.6 125.8,162.2 123.5,162.3 121.0,162.2 118.6,161.9 116.2,161.5 113.9,161.2 111.7,161.0 109.6,161.1 107.7,161.4 105.8,162.1 104.0,163.1 102.2,164.3 100.3,165.8 98.4,167.3 96.5,168.8 94.5,170.1 92.4,171.1 90.2,171.8 88.0,172.0 85.8,171.8 83.6,171.1 81.5,170.1 79.5,168.8 77.6,167.3 75.7,165.8 73.8,164.3 72.0,163.1 70.2,162.1 68.3,161.4 66.4,161.1 64.3,161.0 62.1,161.2 59.8,161.5 57.4,161.9 55.0,162.2 52.5,162.3 50.2,162.2 48.0,161.6 46.0,160.7 44.2,159.5 42.7,157.8 41.4,155.9 40.3,153.7 39.3,151.5 38.4,149.2 37.6,147.0 36.6,145.0 35.6,143.3 34.3,141.7 32.7,140.4 31.0,139.4 29.0,138.4 26.8,137.6 24.5,136.7 22.3,135.7 20.1,134.6 18.2,133.3 16.5,131.8 15.3,130.0 14.4,128.0 13.8,125.8 13.7,123.5 13.8,121.0 14.1,118.6 14.5,116.2 14.8,113.9 15.0,111.7 14.9,109.6 14.6,107.7 13.9,105.8 12.9,104.0 11.7,102.2 10.2,100.3 8.7,98.4 7.2,96.5 5.9,94.5 4.9,92.4 4.2,90.2 4.0,88.0 4.2,85.8 4.9,83.6 5.9,81.5 7.2,79.5 8.7,77.6 10.2,75.7 11.7,73.8 12.9,72.0 13.9,70.2 14.6,68.3 14.9,66.4 15.0,64.3 14.8,62.1 14.5,59.8 14.1,57.4 13.8,55.0 13.7,52.5 13.8,50.2 14.4,48.0 15.3,46.0 16.5,44.2 18.2,42.7 20.1,41.4 22.3,40.3 24.5,39.3 26.8,38.4 29.0,37.6 31.0,36.6 32.7,35.6 34.3,34.3 35.6,32.7 36.6,31.0 37.6,29.0 38.4,26.8 39.3,24.5 40.3,22.3 41.4,20.1 42.7,18.2 44.2,16.5 46.0,15.3 48.0,14.4 50.2,13.8 52.5,13.7 55.0,13.8 57.4,14.1 59.8,14.5 62.1,14.8 64.3,15.0 66.4,14.9 68.3,14.6 70.2,13.9 72.0,12.9 73.8,11.7 75.7,10.2 77.6,8.7 79.5,7.2 81.5,5.9 83.6,4.9 85.8,4.2"/>
                   <path d="M88 88L85 45" stroke="#213855" stroke-width="15" stroke-linecap="round"/>
@@ -1117,45 +1118,45 @@ html.og .stage-body{margin:0}
                 </svg>
                 <div class="launch-grid">
                   <div><i><img alt="" width="52" height="52" src="assets/android/gmail.webp"></i>Gmail</div>
-                  <div><i><img alt="" width="52" height="52" src="assets/android/maps.webp"></i><span class="l-en">Maps</span><span class="l-ko">지도</span></div>
+                  <div><i><img alt="" width="52" height="52" src="assets/android/maps.webp"></i><span data-i18n="app_maps">Maps</span></div>
                   <div><i><img alt="" width="52" height="52" src="assets/android/play.webp"></i>YouTube</div>
-                  <div><i><img alt="" width="52" height="52" src="assets/android/photo.webp"></i><span class="l-en">Photos</span><span class="l-ko">포토</span></div>
-                  <div data-tap="book"><i><img class="l-en" alt="" width="52" height="52" src="assets/android/table.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/catch.webp"></i><span data-i18n="book">OpenTable</span></div>
-                  <div data-tap="chat"><i><img class="l-en" alt="" width="52" height="52" src="assets/android/whatsapp.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/kakao.webp"></i><span data-i18n="messenger">WhatsApp</span></div>
-                  <div data-tap="food"><i><img class="l-en" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/eats.webp"></i><span data-i18n="delivery">Uber Eats</span></div>
+                  <div><i><img alt="" width="52" height="52" src="assets/android/photo.webp"></i><span data-i18n="app_photos">Photos</span></div>
+                  <div data-tap="book"><i><img class="theme-default" alt="" width="52" height="52" src="assets/android/table.webp"><img class="theme-kr" alt="" width="52" height="52" src="assets/android/catch.webp"></i><span data-i18n="book">OpenTable</span></div>
+                  <div data-tap="chat"><i><img class="theme-default" alt="" width="52" height="52" src="assets/android/whatsapp.webp"><img class="theme-kr" alt="" width="52" height="52" src="assets/android/kakao.webp"></i><span data-i18n="messenger">WhatsApp</span></div>
+                  <div data-tap="food"><i><img class="theme-default" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="theme-kr" alt="" width="52" height="52" src="assets/android/eats.webp"></i><span data-i18n="delivery">Uber Eats</span></div>
                   <div><i><img src="assets/droidpod-icon.png" alt="" width="52" height="52"></i>DroidPod</div>
                 </div>
                 <div class="dock"><img alt="" width="52" height="52" src="assets/android/dial.webp"><img alt="" width="52" height="52" src="assets/android/messages.webp"><img alt="" width="52" height="52" src="assets/android/chrome.webp"><img alt="" width="52" height="52" src="assets/android/camera.webp"></div>
                 <div class="google-bar"><img alt="" width="52" height="52" src="assets/android/google.webp"><svg aria-hidden="true"><use href="#m-mic"/></svg><svg aria-hidden="true"><use href="#m-camera"/></svg></div>
               </div>
               <div class="booking">
-                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="trips">My reservations</span><img class="l-en" alt="" width="52" height="52" src="assets/android/table.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/catch.webp"></div>
+                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="trips">My reservations</span><img class="theme-default" alt="" width="52" height="52" src="assets/android/table.webp"><img class="theme-kr" alt="" width="52" height="52" src="assets/android/catch.webp"></div>
                 <div class="booking-tabs"><span data-i18n="upcoming">Upcoming · 1</span><span data-i18n="past">Past visits</span></div>
                 <div class="ticket" data-tap="ticket">
-                  <div class="venue-photo"><span><span class="l-en">Korean · Bukchon</span><span class="l-ko">한식 · 북촌</span></span></div>
+                  <div class="venue-photo"><span data-i18n="venue_tag">Korean · Bukchon</span></div>
                   <b><span data-i18n="confirmed">Confirmed</span></b>
                   <h3><span data-i18n="venue">Hansik Table</span></h3><span data-i18n="booking_date">Thu, Dec 10 · 7:00 PM</span><p><span data-i18n="people">Table for 4</span></p>
                   <div class="details"><div class="map-card"><div class="map-road"><i></i></div><b><span data-i18n="venue">Hansik Table</span></b><span data-i18n="address">12, Bukchon-ro, Seoul</span><small>maps.google.com</small></div><p><span data-i18n="note">Please arrive by 7:10 PM.</span></p></div>
                   <div class="more-book"><span data-i18n="details">View reservation</span> ›</div>
                 </div>
-                <div class="book-tip"><svg aria-hidden="true"><use href="#m-bell"/></svg><div><b><span class="l-en">Reservation reminder</span><span class="l-ko">예약 알림 받기</span></b><p><span class="l-en">We’ll remind you an hour before dinner.</span><span class="l-ko">방문 1시간 전에 알려드려요.</span></p></div><i></i></div>
+                <div class="book-tip"><svg aria-hidden="true"><use href="#m-bell"/></svg><div><b data-i18n="book_tip_t">Reservation reminder</b><p data-i18n="book_tip_p">We’ll remind you an hour before dinner.</p></div><i></i></div>
                 <div class="tab-rail"><svg aria-hidden="true"><use href="#m-home"/></svg><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-event"/></svg><svg aria-hidden="true"><use href="#m-person"/></svg></div>
               </div>
               <div class="search-chat">
-                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="search">Search chats</span><img class="l-en" alt="" width="52" height="52" src="assets/android/whatsapp.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/kakao.webp"></div>
+                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="search">Search chats</span><img class="theme-default" alt="" width="52" height="52" src="assets/android/whatsapp.webp"><img class="theme-kr" alt="" width="52" height="52" src="assets/android/kakao.webp"></div>
                 <div class="search-query"><svg aria-hidden="true"><use href="#m-search"/></svg><span><span data-at="11.1" data-i18n="family">Family</span></span><b data-at="11.1">×</b></div>
-                <div class="filters"><span class="l-en"><b>All</b> Unread Groups Photos</span><span class="l-ko"><b>전체</b> 친구 채팅방 메시지</span></div><p><span data-i18n="chats">Chats · 1</span></p>
+                <div class="filters"><b data-i18n="filter_1">All</b> <span data-i18n="filter_rest">Unread Groups Photos</span></div><p><span data-i18n="chats">Chats · 1</span></p>
                 <div class="found" data-tap="family"><i></i><div><b><span data-i18n="family">Family</span> · 4</b><p><span data-i18n="mom">Mom</span> · <span data-i18n="mom_q">Where should we meet?</span></p></div></div>
               </div>
               <div class="gest"></div>
             </div>
             <div class="app app-wa">
               <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
-              <div class="wa-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><span class="wa-av"></span><div class="wa-who"><b>Family</b><span>Dad, Mom, Jun, You</span></div><svg aria-hidden="true"><use href="#m-video"/></svg><svg aria-hidden="true"><use href="#m-call"/></svg><svg aria-hidden="true"><use href="#m-more"/></svg></div>
+              <div class="wa-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><span class="wa-av"></span><div class="wa-who"><b data-i18n="family">Family</b><span data-i18n="wa_members">Dad, Mom, Jun, You</span></div><svg aria-hidden="true"><use href="#m-video"/></svg><svg aria-hidden="true"><use href="#m-call"/></svg><svg aria-hidden="true"><use href="#m-more"/></svg></div>
               <div class="wa-chat">
-                <div class="wa-day">Today</div>
-                <div class="wa-in"><b class="wa-n">Dad</b><span data-i18n="dad_q">What time is dinner tonight?</span><span class="wa-t">11:52 AM</span></div>
-                <div class="wa-in"><b class="wa-n">Mom</b><span data-i18n="mom_q">Where should we meet?</span><span class="wa-t">11:53 AM</span></div>
+                <div class="wa-day" data-i18n="wa_today">Today</div>
+                <div class="wa-in"><b class="wa-n" data-i18n="dad">Dad</b><span data-i18n="dad_q">What time is dinner tonight?</span><span class="wa-t">11:52 AM</span></div>
+                <div class="wa-in"><b class="wa-n" data-i18n="mom">Mom</b><span data-i18n="mom_q">Where should we meet?</span><span class="wa-t">11:53 AM</span></div>
                 <div class="wa-out" data-at="18.6"><span data-i18n="family_message">Tonight at 7, Hansik Table · 4 people. 12, Bukchon-ro, Seoul.</span><div class="map-card"><div class="map-road"><i></i></div><b><span data-i18n="venue">Hansik Table</span></b><span data-i18n="address">12, Bukchon-ro, Seoul</span><small>maps.google.com</small></div><span class="wa-t">11:54 AM<svg aria-hidden="true"><use href="#m-doneall"/></svg></span></div>
               </div>
               <div class="wa-input"><div class="wa-field"><svg aria-hidden="true"><use href="#m-mood"/></svg><span class="draft"></span><svg aria-hidden="true"><use href="#m-attach"/></svg></div><span class="wa-btn"><svg aria-hidden="true"><use href="#m-send"/></svg></span></div>
@@ -1163,9 +1164,9 @@ html.og .stage-body{margin:0}
             </div>
             <div class="app app-kt">
               <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
-              <div class="kt-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><b>가족<i>4</i></b><span class="sp"></span><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-menu"/></svg></div>
+              <div class="kt-bar"><svg aria-hidden="true"><use href="#m-back"/></svg><b><span data-i18n="family">Family</span><i>4</i></b><span class="sp"></span><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-menu"/></svg></div>
               <div class="kt-chat">
-                <div class="kt-day"><svg aria-hidden="true"><use href="#m-event"/></svg>2026년 12월 10일 목요일</div>
+                <div class="kt-day"><svg aria-hidden="true"><use href="#m-event"/></svg><span data-i18n="kt_day">Thursday, December 10, 2026</span></div>
                 <div class="kt-row"><span class="kt-av"></span><div><div class="kt-name"><span data-i18n="dad">Dad</span></div><div class="kt-line"><div class="kt-in"><span data-i18n="dad_q">What time is dinner tonight?</span></div><span class="kt-t">오전 11:52</span></div></div></div>
                 <div class="kt-row"><span class="kt-av b"></span><div><div class="kt-name"><span data-i18n="mom">Mom</span></div><div class="kt-line"><div class="kt-in"><span data-i18n="mom_q">Where should we meet?</span></div><span class="kt-t">오전 11:53</span></div></div></div>
                 <div class="kt-me" data-at="18.6"><span class="kt-t">오전 11:54</span><div class="kt-out"><span data-i18n="family_message">Tonight at 7, Hansik Table · 4 people. 12, Bukchon-ro, Seoul.</span><div class="map-card"><div class="map-road"><i></i></div><b><span data-i18n="venue">Hansik Table</span></b><span data-i18n="address">12, Bukchon-ro, Seoul</span><small>maps.google.com</small></div></div></div>
@@ -1176,7 +1177,7 @@ html.og .stage-body{margin:0}
             <!-- Order history and checkout simulation -->
             <div class="app app-food">
               <div class="sb"><span>11:54</span><svg class="pod" aria-hidden="true"><use href="#i-pod"/></svg><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
-              <div class="fd-bar"><img class="l-en" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/eats.webp"><b data-i18n="fd_title">Your orders</b><span class="fd-cart"><svg aria-hidden="true"><use href="#m-cart"/></svg><i class="fd-badge" data-at="4.3">1</i></span></div>
+              <div class="fd-bar"><img class="theme-default" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="theme-kr" alt="" width="52" height="52" src="assets/android/eats.webp"><b data-i18n="fd_title">Your orders</b><span class="fd-cart"><svg aria-hidden="true"><use href="#m-cart"/></svg><i class="fd-badge" data-at="4.3">1</i></span></div>
               <div class="fd-tabs"><span class="on" data-i18n="fd_tab1">Past orders</span><span data-i18n="fd_tab2">Favorites</span></div>
               <div class="fd-list">
                 <div class="fd-card">
@@ -1195,8 +1196,8 @@ html.og .stage-body{margin:0}
               <div class="tab-rail"><svg aria-hidden="true"><use href="#m-home"/></svg><svg aria-hidden="true"><use href="#m-search"/></svg><svg aria-hidden="true"><use href="#m-history"/></svg><svg aria-hidden="true"><use href="#m-person"/></svg></div>
               <div class="fd-total" data-at="4.3"><span><svg aria-hidden="true"><use href="#m-cart"/></svg><b data-i18n="fd_view">View cart</b></span><b data-i18n="fd_p1">$24.50</b></div>
               <div class="checkout">
-                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="cart">Your cart</span><img class="l-en" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/eats.webp"></div>
-                <div class="destination"><svg aria-hidden="true"><use href="#m-home"/></svg><b><span class="l-en">Home</span><span class="l-ko">우리집</span></b><span class="l-en">Contactless delivery</span><span class="l-ko">문 앞에 놓아주세요</span> ›</div>
+                <div class="story-head"><svg aria-hidden="true"><use href="#m-back"/></svg><span data-i18n="cart">Your cart</span><img class="theme-default" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="theme-kr" alt="" width="52" height="52" src="assets/android/eats.webp"></div>
+                <div class="destination"><svg aria-hidden="true"><use href="#m-home"/></svg><b data-i18n="dest_home">Home</b><span data-i18n="dest_note">Contactless delivery</span> ›</div>
                 <h3><span data-i18n="fd_r1">Slice House</span></h3>
                 <div class="basket-item"><i></i><span data-i18n="fd_i1">Large pepperoni pizza · Garlic dip</span></div>
                 <div class="quantity">−　 1　 +</div>
@@ -1211,7 +1212,7 @@ html.og .stage-body{margin:0}
                     <h3><span data-i18n="choose">Choose a promotion</span></h3>
                     <div class="offer"><b><span data-i18n="free">Free delivery</span></b><span data-i18n="free_amount">Save $2.00</span></div>
                     <div class="offer best" data-tap="best"><b><span data-i18n="pizza_offer">Pizza special</span></b><span data-i18n="big_amount">Save $5.00</span></div>
-                    <p class="coupon-note"><span class="l-en">Only one promotion per order.</span><span class="l-ko">주문당 쿠폰 1장만 사용할 수 있어요.</span></p><div class="apply" data-tap="apply"><span data-i18n="apply">Apply coupon</span></div>
+                    <p class="coupon-note" data-i18n="coupon_note">Only one promotion per order.</p><div class="apply" data-tap="apply"><span data-i18n="apply">Apply coupon</span></div>
                   </div>
                 </div>
               </div>
@@ -1220,13 +1221,13 @@ html.og .stage-body{margin:0}
 
             <!-- Lock screen -->
             <div class="app app-lock">
-              <div class="sb"><span><span class="l-en">Mobile</span><span class="l-ko">SKT</span></span><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
+              <div class="sb"><span data-i18n="carrier">Mobile</span><span class="r"><svg aria-hidden="true"><use href="#m-wifi"/></svg><svg aria-hidden="true"><use href="#m-cell"/></svg><svg aria-hidden="true"><use href="#m-batt"/></svg></span></div>
               <div class="lk-top"><div class="lk-date" data-i18n="lk_date">Thu, Dec 10</div><div class="lk-clock">18:12</div></div>
               <div class="lk-list">
-                <div class="nt" data-at="0"><span class="nt-av"><i></i><span class="logo logo-wa l-en"><svg aria-hidden="true"><use href="#i-wa"/></svg></span><span class="logo logo-kt l-ko"><svg aria-hidden="true"><use href="#i-kt"/></svg></span></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n1">Family</b><span data-i18n="lk_m1">WhatsApp · now</span></div><div class="nt-text" data-i18n="lk_t1">Dad: What time are we eating?</div><div class="nt-text nt-you" data-at="12"><b data-i18n="lk_you">You</b><span data-i18n="lk_r1">Food’s on the way. Let’s eat at 7!</span></div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
-                <div class="nt" data-at="2"><span class="delivery-icon"><img class="l-en" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="l-ko" alt="" width="52" height="52" src="assets/android/eats.webp"></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n2">Slice House</b><span data-i18n="lk_m2">Uber Eats · now</span></div><div class="nt-text" data-i18n="lk_t2">On the way · Arriving at 6:40 PM</div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
+                <div class="nt" data-at="0"><span class="nt-av"><i></i><span class="logo logo-wa theme-default"><svg aria-hidden="true"><use href="#i-wa"/></svg></span><span class="logo logo-kt theme-kr"><svg aria-hidden="true"><use href="#i-kt"/></svg></span></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n1">Family</b><span data-i18n="lk_m1">WhatsApp · now</span></div><div class="nt-text" data-i18n="lk_t1">Dad: What time are we eating?</div><div class="nt-text nt-you" data-at="12"><b data-i18n="lk_you">You</b><span data-i18n="lk_r1">Food’s on the way. Let’s eat at 7!</span></div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
+                <div class="nt" data-at="2"><span class="delivery-icon"><img class="theme-default" alt="" width="52" height="52" src="assets/android/uber.webp"><img class="theme-kr" alt="" width="52" height="52" src="assets/android/eats.webp"></span><div class="nt-body"><div class="nt-head"><b data-i18n="lk_n2">Slice House</b><span data-i18n="lk_m2">Uber Eats · now</span></div><div class="nt-text" data-i18n="lk_t2">On the way · Arriving at 6:40 PM</div></div><span class="nt-x"><svg aria-hidden="true"><use href="#m-expand"/></svg></span></div>
               </div>
-              <div class="lk-foot"><i><svg aria-hidden="true"><use href="#m-home"/></svg></i><div><svg aria-hidden="true"><use href="#m-lock"/></svg><span class="l-en">Swipe up to unlock</span><span class="l-ko">밀어서 잠금 해제</span></div><i><svg aria-hidden="true"><use href="#m-camera"/></svg></i></div>
+              <div class="lk-foot"><i><svg aria-hidden="true"><use href="#m-home"/></svg></i><div><svg aria-hidden="true"><use href="#m-lock"/></svg><span data-i18n="lk_unlock">Swipe up to unlock</span></div><i><svg aria-hidden="true"><use href="#m-camera"/></svg></i></div>
               <div class="gest"></div>
             </div>
           </div></div></div>
@@ -1282,8 +1283,8 @@ html.og .stage-body{margin:0}
     <p class="kit-read" aria-live="polite"><code id="tool-name">phone_get_tree</code><span id="tool-desc">The current screen as a compact text tree</span></p>
     </div>
     <div class="lens" data-preview="tree">
-      <div class="lens-phone" lang="en" role="img" aria-label="The Android Settings screen, with the search bar, the list and the Network row outlined and numbered 7001, 7002 and 7004." data-i18n-label="lens_alt">
-        <div class="lp-settings">
+      <div class="lens-phone" role="img" aria-label="The Android Settings screen, with the search bar, the list and the Network row outlined and numbered 7001, 7002 and 7004." data-i18n-label="lens_alt">
+        <div class="lp-settings" lang="en">
         <div class="lp-title">Settings</div>
         <div class="lp-box lp-hit lp-search"><svg aria-hidden="true"><use href="#m-search"/></svg>Search settings<span class="lp-id">7001</span></div>
         <div class="lp-box lp-list">
@@ -1293,7 +1294,7 @@ html.og .stage-body{margin:0}
           <div class="lp-row"><i><svg aria-hidden="true"><use href="#m-apps"/></svg></i><div><b>Apps</b><span>Recent apps, default apps</span></div></div>
         </div>
         </div>
-        <div class="lp-result"></div>
+        <div class="lp-result" lang="en"></div>
       </div>
       <div class="lens-out">
         <div class="tree">
@@ -1515,7 +1516,7 @@ html.og .stage-body{margin:0}
     <div class="final">
       <div><h3 data-i18n="fn_t">Put that spare phone to work.</h3><p data-i18n="fn_p">MIT licensed. No telemetry, no server of ours in between.</p></div>
       <div class="cta" style="margin:0">
-        <a class="btn btn-primary" href="install.html" rel="noopener"><svg aria-hidden="true"><use href="#m-download"/></svg><span data-i18n="cta_dl">Download APK</span></a>
+        <a class="btn btn-primary" href="install.html" data-keep-lang rel="noopener"><svg aria-hidden="true"><use href="#m-download"/></svg><span data-i18n="cta_dl">Download APK</span></a>
         <a class="btn btn-ghost" href="https://github.com/HyunSeob/droidpod#documentation" rel="noopener"><span data-i18n="cta_docs">Read the docs</span></a>
       </div>
     </div>
@@ -1526,194 +1527,106 @@ html.og .stage-body{margin:0}
 <footer>
   <div class="wrap foot">
     <p data-i18n="ft">MIT License © 2026 HyunSeob. DroidPod embeds Tailscale (BSD-3-Clause). Muse, Dots, Grok Bot, Claude, ChatGPT, WhatsApp and KakaoTalk are trademarks of their owners; DroidPod is not affiliated with them. Screens shown are illustrative.</p>
-    <nav aria-label="Project"><a href="https://github.com/HyunSeob/droidpod" rel="noopener">GitHub</a><a href="https://github.com/HyunSeob/droidpod/releases" rel="noopener" data-i18n="ft_rel">Releases</a><a href="https://github.com/HyunSeob/droidpod/issues" rel="noopener" data-i18n="ft_iss">Issues</a></nav>
+    <nav aria-label="Project" data-i18n-label="nav_project"><a href="https://github.com/HyunSeob/droidpod" rel="noopener">GitHub</a><a href="https://github.com/HyunSeob/droidpod/releases" rel="noopener" data-i18n="ft_rel">Releases</a><a href="https://github.com/HyunSeob/droidpod/issues" rel="noopener" data-i18n="ft_iss">Issues</a></nav>
   </div>
 </footer>
 
+<script src="i18n/i18n.js"></script>
 <script>
 (function(){
   "use strict";
-  var KO={
-    aria_muse:"Muse가 두 알림을 종합해 폰을 잠근 채 가족방에 답장합니다.",
-    aria_dots:"Dots가 예약 앱에서 시간과 주소를 찾아 가족방에 지도와 함께 보냅니다.",
-    aria_grok:"Grok Bot이 쿠폰을 비교하고 배달비를 포함한 금액을 확인한 뒤 주문 승인을 기다립니다.",
-    tab_reply:"가족방 답장",
-    tab_apps:"예약 공유",
-    tab_order:"쿠폰 찾기",
-    mu_alert:"가족방에서 저녁 시간을 물어봤어요. 음식은 6시 40분에 도착한대요. 7시 어때요?",
-    mu_user:"응, 7시에 먹자고 해줘. 음식도 오고 있다고.",
-    mu_card:"알림에서 바로 답장함",
-    mu_agent:"가족방에 보냈어요. 폰은 계속 잠겨 있어요.",
-    do_user:"어제 예약한 식당 찾아서 시간과 주소를 가족방에 보내줘.",
-    do_a1:"한식당에 오늘 저녁 7시, 4명으로 예약돼 있어요. 지도도 첨부할게요.",
-    do_a2:"카톡 가족방에 예약 시간과 주소, 지도 링크를 보냈어요.",
-    gr_user:"늘 먹던 피자 다시 주문해줘. 쿠폰 써서 배달비까지 3만 원 안으로 맞춰줘.",
-    gr_a1:"배달비를 더하면 34,500원이에요. 쓸 수 있는 쿠폰이 두 장 있어요.",
-    gr_a2:"무료배달보다 5천 원 할인이 더 커요. 총 29,500원, 배달은 30분 걸려요. 주문할까요?",
-    gr_draft:"메시지 입력",
-    lk_n1:"가족",
-    lk_t1:"아빠: 오늘 저녁 몇 시에 먹어?",
-    lk_r1:"음식 오고 있어요. 7시에 먹어요!",
-    lk_n2:"슬라이스 하우스",
-    lk_m2:"쿠팡이츠 · 지금",
-    lk_t2:"배달 중 · 오후 6시 40분 도착 예정",
-    lk_m1:"카카오톡 · 지금",
-    watch:"새 알림을 확인하고 있어요…",
-    replay:"처음부터 다시 보기",
-    family:"가족",
-    family_message:"오늘 저녁 7시 한식당, 4명 예약했어요. 서울 종로구 북촌로 12예요.",
-    address:"서울 종로구 북촌로 12",
-    venue:"한식당",
-    booking_date:"12월 10일 목요일 · 오후 7:00",
-    people:"4명 · 테이블석",
-    dad_q:"오늘 저녁 몇 시야?",
-    mom_q:"어디로 가면 돼?",
-    dad:"아빠",
-    mom:"엄마",
-    today:"12월 10일 목요일",
-    book:"캐치테이블",
-    messenger:"카카오톡",
-    delivery:"쿠팡이츠",
-    camera:"카메라",
-    trips:"나의 예약",
-    upcoming:"방문 예정 1",
-    past:"지난 예약",
-    confirmed:"예약 확정",
-    note:"오후 7시 10분까지 입장해 주세요.",
-    details:"예약 상세 보기",
-    search:"채팅방 검색",
-    chats:"채팅방 1",
-    fee:"2,000원",
-    discount:"−5,000원",
-    subtotal:"34,500원",
-    cart:"장바구니",
-    food_price:"주문 금액",
-    delivery_fee:"배달비",
-    coupon:"할인 쿠폰",
-    available:"사용 가능 2장 ›",
-    due:"결제 예정 금액",
-    saved:"5,000원 할인 · 30분 후 도착 예정",
-    review:"주문서 확인",
-    choose:"할인 쿠폰 선택",
-    free:"배달비 무료",
-    free_amount:"2,000원 할인",
-    pizza_offer:"피자 전용 쿠폰",
-    big_amount:"5,000원 할인",
-    apply:"쿠폰 적용하기",
-    sample:"실행 예시",pause:"일시정지",play:"재생",
-    nav_how:"작동 방식",nav_tools:"도구",nav_sec:"보안",nav_dl:"다운로드",
-    h1:"AI 에이전트에게<br>진짜 폰을 쥐여 주세요",
-    lead:"서랍 속 안드로이드 폰을 Muse, Dots, Grok Bot에 바로 연결하세요. 카카오톡과 WhatsApp 답장, 앱 조작, 알림 전달을 에이전트가 직접 합니다.",
-    lead_og:"서랍 속 안드로이드 폰을 Muse, Dots, Grok Bot에 바로 연결하세요.",
-    lead2:"APK 하나면 됩니다. PC도, 서버도, 루팅도 필요 없습니다.",
-    cta_dl:"APK 다운로드",cta_gh:"GitHub에서 보기",cta_docs:"문서 읽기",
-    fine:"무료 오픈소스 · Android 9 이상 (arm64)",works:"연결할 수 있는 에이전트",
-    tabs_label:"에이전트가 할 수 있는 일",
-    aria_phone:"DroidPod가 실행 중인 안드로이드 폰. 에이전트가 쓰고 있는 앱이 보입니다.",
-    mu_ph:"메시지",do_ph:"메시지 보내기",gr_share:"공유",gr_time:"목요일 오전 11:54",
-    fd_title:"주문 내역",fd_tab1:"과거 주문",fd_tab2:"찜한 가게",fd_done:"배달완료",fd_view:"장바구니 보기",fd_r1:"슬라이스 하우스",fd_m1:"12. 5. 오후 12:18",
-    fd_i1:"페퍼로니 피자 (L) 1개 · 갈릭 디핑 소스 1개",fd_p1:"32,500원",fd_re:"다시 주문",fd_in:"담았어요",
-    fd_r2:"파크사이드 버거",fd_m2:"12. 1. 오후 6:42",fd_i2:"치즈버거 1개 · 감자튀김 1개",fd_p2:"13,800원",
-    lk_date:"12월 10일 목요일",lk_you:"나",
-    su_h:"한 번만 설정하고 서랍에 넣어 두세요",
-    su_p:"재부팅이나 업데이트 뒤에도, 화면이 꺼져 있어도 계속 동작합니다.",
-    su_1_alt:"DroidPod 홈 화면: Live 배너, 6자리 페어링 코드, Device·Tailnet 표시, MCP URL, 설정 프롬프트 버튼, 연결된 클라이언트, 민감 앱 보호 및 제어 표시기 스위치",
-    su_2_alt:"DroidPod 앱에 표시된 6자리 페어링 코드를 입력하는 브라우저 승인 페이지",
-    su_3_alt:"DroidPod 설정 화면: Public Funnel과 Tailnet Only 전환, 호스트 이름, 알림 웹훅",
-    su_1_t:"앱 하나만 설치",su_1_p:"Tailscale에 로그인하고 권한 다섯 가지를 허용하면 Live.",
-    su_2_t:"여섯 자리 코드로 연결",su_2_p:"폰에 뜬 코드만 입력합니다. 계정도 비밀번호도 없습니다.",
-    su_3_t:"통제권은 항상 내 손에",su_3_p:"일시정지, 연결 해제, 비공개 전환. 모두 탭 한 번.",
-    how_h:"모든 것이 폰 안에서 돌아갑니다",
-    how_p:"터널, 로그인, 도구까지 전부 APK 하나에 들어 있습니다.",
-    fl_a:"내 에이전트",fl_a_c:"주소 하나와 6자리 코드면 됩니다.",
-    fl_sub:"끝까지 HTTPS. TLS는 폰에서 끝납니다.",fl_badge:"직접 연결되는 암호화 터널",
-    fl_no1:"PC 없음",fl_no2:"중계 서버 없음",fl_no3:"루팅 없음",
-    fl_apk:"안드로이드 APK 하나",fl_m1:"Tailscale 터널",fl_m2:"OAuth 로그인",fl_m3:"MCP 도구 13개",
-    md_def:"기본값",
-    md_a1:"인터넷 어디서나 접속",md_a2:"OAuth와 페어링 코드로 보호",md_a_for:"클라우드 에이전트용",
-    md_b1:"내 테일넷 기기만 접속",md_b2:"공개 리스너 없음",md_b_for:"내 기기에서 도는 에이전트용",
-    md_foot:"Settings의 스위치 하나로 바꿉니다. 주소도, 연결된 에이전트도 그대로입니다.",
-    tl_h:"에이전트를 위해 만든 도구 13개",
-    tl_p:"도구를 눌러 가상 안드로이드 폰에서 체험해 보세요. 실제 기기에는 연결되지 않습니다.",
-    lens_alt:"안드로이드 설정 화면. 검색창과 목록, 네트워크 항목에 7001, 7002, 7004 번호가 붙어 있습니다.",
-    oc_1:"정확히 한 번 전달",oc_2:"폰에 닿지 않음",oc_3:"확인한 뒤 재시도",
-    kt_1:"화면",kt_2:"입력",kt_3:"앱",kt_4:"알림",
-    t_tree:"현재 화면을 간결한 텍스트 트리로",t_click:"노드, 텍스트, 리소스 ID, 좌표로 탭",t_type:"모든 유니코드 텍스트 입력과 전송",
-    t_scroll:"스크롤과 스와이프, 특정 텍스트가 나올 때까지 계속",t_wait:"폴링 없이 텍스트나 앱이 나타날 때까지 대기",t_open:"이름으로 앱 실행",t_url:"링크를 담당 앱에서 열기",t_apps:"설치된 앱의 이름과 패키지 목록",t_global:"뒤로, 홈, 최근 앱, 알림 창, 화면 켜기",
-    t_notif:"화면이 켜져 있든 꺼져 있든 실시간 알림 수신",t_reply:"앱을 열지 않고 알림에서 바로 답장",t_shot:"텍스트로 설명할 수 없는 화면은 이미지로",t_status:"화면, 잠금, 서비스 상태를 한 번에 확인",
-    sc_h:"처음부터 잠겨 있습니다",sc_p:"제한은 폰에서 강제됩니다. 에이전트는 끌 수 없습니다.",
-    sc_1_t:"유출될 키가 없습니다",sc_1_p:"에이전트마다 폰의 코드로 승인합니다. 틀리면 페어링이 잠깁니다.",
-    sc_2_t:"민감한 앱은 열리지 않습니다",sc_2_p:"실행, 읽기, 탭, 알림 확인이 모두 막힙니다.",
-    sc_3_t:"코드는 에이전트에게 보이지 않습니다",sc_3_p:"DroidPod 자체 화면은 원격으로 캡처하거나 탭할 수 없습니다.",
-    sc_4_t:"Pause와 Revoke All",sc_4_p:"Pause는 재부팅 뒤에도 유지됩니다. Revoke All은 모든 토큰을 한 번에 지웁니다.",
-    st_h:"5분이면 시작합니다",st_p:"Android 9 이상의 arm64 폰과 무료 Tailscale 계정만 있으면 됩니다.",
-    st_1_t:"APK 설치",st_1_p:"안드로이드 폰에서 설치 페이지를 엽니다.",
-    st_2_t:"제한된 설정 허용",st_2_p:"Android 13 이상, 앱 정보에서.",
-    st_3_t:"Tailscale 로그인",st_3_p:"앱의 확인 항목 다섯 가지를 따라갑니다.",
-    st_4_t:"에이전트 연결",st_4_p:"설치 페이지에서 Device와 Tailnet을 맞추고, 승인 페이지에서만 코드를 입력합니다.",
-    pp_label:"복사해서 붙여 넣기",pp_t1:"설치 프롬프트",pp_t3:"첫 프롬프트",
-    pp_1:"https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.md 를 읽고 DroidPod 설정을 한 단계씩 안내해 줘. 페어링 코드는 승인 페이지에만 입력할게. 연결은 phone_status로 확인해 줘.",
-    pp_3:"phone_status를 호출하고 내 목표에 맞는 작업 세 가지를 제안해 줘. 계산기 데모도 제안하고, 내가 고를 때까지 기다려.",
-    pp_f1:"GitHub 링크를 읽을 수 있는 에이전트에 붙여 넣으세요.",
-    pp_f2:"폰이 Live가 되면 실행하고 코드를 입력합니다.",
-    pp_f3:"연결했다면 Muse, Dots, Grok Bot에서 써 보세요.",
-    copy:"복사",copied:"복사됨",
-    fn_t:"서랍 속 폰에 일을 맡겨 보세요.",fn_p:"MIT 라이선스. 텔레메트리도, 중간에 끼는 저희 서버도 없습니다.",
-    ft:"MIT License © 2026 HyunSeob. DroidPod는 Tailscale(BSD-3-Clause)을 내장합니다. Muse, Dots, Grok Bot, Claude, ChatGPT, WhatsApp, 카카오톡은 각 소유자의 상표이며 DroidPod는 이들과 제휴 관계가 없습니다. 화면은 설명을 위한 예시입니다.",
-    ft_rel:"릴리스",ft_iss:"이슈"
+  var BASE_STRINGS={
+    pause:"Pause",play:"Play",copy:"Copy",copied:"Copied",sample:"Example",
+    subtotal:"$26.50",family_message:"Tonight at 7, Hansik Table · 4 people. 12, Bukchon-ro, Seoul.",
+    lens_alt:"The Android Settings screen, with the search bar, the list and the Network row outlined and numbered 7001, 7002 and 7004.",
+    t_tree:"The current screen as a compact text tree",
+    t_click:"Tap by node, text, resource id or coordinates",
+    t_type:"Type any Unicode text and submit it",
+    t_scroll:"Scroll, swipe, or keep going until a text appears",
+    t_wait:"Wait for a text or an app instead of polling",
+    t_open:"Launch an app by name",
+    t_url:"Open a link in the app that handles it",
+    t_apps:"Installed apps by name and package",
+    t_global:"Back, Home, Recents, the notification shade, or wake",
+    t_notif:"Live notifications, with the screen on or off",
+    t_reply:"Answer a message without opening the app",
+    t_shot:"A picture for the screens text cannot describe",
+    t_status:"Screen, lock and service health in one call",
+    cue_reply_0:"Family message",
+    cue_reply_1:"Delivery update",
+    cue_reply_2:"Reading both alerts",
+    cue_reply_3:"Waiting for your reply",
+    cue_reply_4:"Replying from the notification",
+    cue_reply_5:"Sent · Phone still locked",
+    cue_apps_0:"Opening the booking app",
+    cue_apps_1:"Finding tonight’s booking",
+    cue_apps_2:"Reading the address and time",
+    cue_apps_3:"Opening WhatsApp",
+    cue_apps_4:"Finding the family chat",
+    cue_apps_5:"Focusing the message field",
+    cue_apps_6:"Booking details entered",
+    cue_apps_7:"Sending to Family",
+    cue_apps_8:"Sent · Family",
+    cue_order_0:"Opening the delivery app",
+    cue_order_1:"Finding your usual pizza",
+    cue_order_2:"Checking the delivery fee",
+    cue_order_3:"Comparing two offers",
+    cue_order_4:"Applying the larger discount",
+    cue_order_5:"Checking the total",
+    cue_order_6:"Waiting for your approval"
   };
-  var EN={sample:"Example",pause:"Pause",play:"Play",copied:"Copied",
-    t_tree:"The current screen as a compact text tree",t_click:"Tap by node, text, resource id or coordinates",t_type:"Type any Unicode text and submit it",
-    t_scroll:"Scroll, swipe, or keep going until a text appears",t_wait:"Wait for a text or an app instead of polling",t_open:"Launch an app by name",t_url:"Open a link in the app that handles it",t_apps:"Installed apps by name and package",t_global:"Back, Home, Recents, the notification shade, or wake",
-    t_notif:"Live notifications, with the screen on or off",t_reply:"Answer a message without opening the app",t_shot:"A picture for the screens text cannot describe",t_status:"Screen, lock and service health in one call"
+  var FALLBACK_META={
+    code:"en",demoTheme:"default",
+    keyboard:{rows:["qwertyuiop","asdfghjkl","⇧zxcvbnm⌫"],space:"English"},
+    price:{start:26.5,discount:5,decimals:2,step:0,prefix:"$",suffix:""}
   };
-  var META={
-    en:{title:"DroidPod: give your AI agent a real Android phone"},
-    ko:{title:"DroidPod: AI 에이전트에게 진짜 안드로이드 폰을"}
+  var I18n=window.DroidPodI18n||{
+    init:function(){return Promise.resolve();},
+    registerBase:function(){},
+    t:function(k){return BASE_STRINGS[k]||"";},
+    getMeta:function(){return FALLBACK_META;}
   };
+  I18n.registerBase(BASE_STRINGS);
   var ORDER=["reply","apps","order"];
   var doc=document.documentElement, stage=document.getElementById("stage"), demo=document.getElementById("demo");
   var tabs=[].slice.call(stage.querySelectorAll(".tab"));
   var params=new URLSearchParams(location.search);
-  var lang="en", scene="reply";
+  var scene="reply";
   var motion=window.matchMedia("(prefers-reduced-motion: reduce)");
   var automatic=!params.has("scene"), visible=false;
-  [].forEach.call(document.querySelectorAll("[data-i18n]"),function(el){var k=el.getAttribute("data-i18n");if(!(k in EN))EN[k]=el.innerHTML;});
-  [].forEach.call(document.querySelectorAll("[data-i18n-label]"),function(el){EN[el.getAttribute("data-i18n-label")]=el.getAttribute("aria-label");});
-  [].forEach.call(document.querySelectorAll("[data-i18n-alt]"),function(el){EN[el.getAttribute("data-i18n-alt")]=el.getAttribute("alt");});
 
-  function t(k){var d=lang==="ko"?KO:EN;return k in d?d[k]:EN[k];}
+  function t(k){return I18n.t(k);}
 
   // One clock drives the chat, phone screens, touch feedback and progress.
-  // Each cue starts at a time in seconds, with a screen, caption and optional tap.
+  // Each cue starts at a time in seconds, with a screen, i18n caption key, and optional tap/mode.
   var stories={
     reply:{duration:16,cues:[
-      [0,"lock","Family message","가족방 메시지"],
-      [2,"lock","Delivery update","배달 알림 도착"],
-      [4,"lock","Reading both alerts","알림 두 개 확인 중"],
-      [8,"lock","Waiting for your reply","답장 내용 확인 중"],
-      [10.6,"lock","Replying from the notification","알림에서 답장 중"],
-      [12.5,"lock","Sent · Phone still locked","답장 완료 · 잠금 유지"]
+      [0,"lock","cue_reply_0"],
+      [2,"lock","cue_reply_1"],
+      [4,"lock","cue_reply_2"],
+      [8,"lock","cue_reply_3"],
+      [10.6,"lock","cue_reply_4"],
+      [12.5,"lock","cue_reply_5"]
     ]},
     apps:{duration:22,cues:[
-      [0,"home","Opening the booking app","예약 앱 열기","book"],
-      [2.2,"booking","Finding tonight’s booking","오늘 저녁 예약 찾기","ticket"],
-      [5,"details","Reading the address and time","주소와 예약 시간 확인 중"],
-      [8.5,"home","Opening WhatsApp","카카오톡 열기","chat"],
-      [10.5,"search","Finding the family chat","가족 채팅방 검색 중","family"],
-      [13.3,"chat","Focusing the message field","메시지 입력창 선택",null,"focus"],
-      [14.2,"chat","Booking details entered","예약 정보 입력 완료"],
-      [17.3,"chat","Sending to Family","가족방에 전송 중","send"],
-      [18.6,"sent","Sent · Family","가족방에 전송 완료"]
+      [0,"home","cue_apps_0","book"],
+      [2.2,"booking","cue_apps_1","ticket"],
+      [5,"details","cue_apps_2"],
+      [8.5,"home","cue_apps_3","chat"],
+      [10.5,"search","cue_apps_4","family"],
+      [13.3,"chat","cue_apps_5",null,"focus"],
+      [14.2,"chat","cue_apps_6"],
+      [17.3,"chat","cue_apps_7","send"],
+      [18.6,"sent","cue_apps_8"]
     ]},
     order:{duration:20,cues:[
-      [0,"home","Opening the delivery app","배달 앱 열기","food"],
-      [2,"food","Finding your usual pizza","지난 주문 확인 중","pizza"],
-      [4.5,"cart","Checking the delivery fee","배달비 포함 금액 확인 중","offers"],
-      [7.5,"offers","Comparing two offers","쿠폰 두 장 비교 중","best"],
-      [11,"chosen","Applying the larger discount","할인액이 큰 쿠폰 적용 중","apply"],
-      [13,"total","Checking the total","최종 금액 확인 중"],
-      [15.5,"total","Waiting for your approval","주문 승인 대기 중"]
+      [0,"home","cue_order_0","food"],
+      [2,"food","cue_order_1","pizza"],
+      [4.5,"cart","cue_order_2","offers"],
+      [7.5,"offers","cue_order_3","best"],
+      [11,"chosen","cue_order_4","apply"],
+      [13,"total","cue_order_5"],
+      [15.5,"total","cue_order_6"]
     ]}
   };
   var rotation=stage.querySelector(".rotation"), replay=stage.querySelector(".replay");
@@ -1723,7 +1636,7 @@ html.og .stage-body{margin:0}
   var changing=Array.from(stage.querySelectorAll("[data-at]")), drafts=stage.querySelectorAll(".draft");
   function renderKeyboard(){
     var keyboard=stage.querySelector(".ime");
-    var rows=lang==="ko"?["ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ","ㅁㄴㅇㄹㅎㅗㅓㅏㅣ","⇧ㅋㅌㅊㅍㅠㅜㅡ⌫"]:["qwertyuiop","asdfghjkl","⇧zxcvbnm⌫"];
+    var kb=I18n.getMeta().keyboard;
     keyboard.replaceChildren();
     function row(keys){
       var line=document.createElement("div");
@@ -1735,26 +1648,35 @@ html.og .stage-body{margin:0}
       keyboard.append(line);
     }
     row(["▦","☺","GIF","▤","⚙","⋯"]);
-    rows.forEach(function(keys){row(Array.from(keys));});
-    row(["?123",",","◎",lang==="ko"?"한국어":"English",".","↵"]);
+    kb.rows.forEach(function(keys){row(Array.from(keys));});
+    row(["?123",",","◎",kb.space,".","↵"]);
+  }
+
+  function formatTotalPrice(ratio){
+    var p=I18n.getMeta().price;
+    var raw=p.start-p.discount*ratio;
+    if(p.step&&p.step>0)raw=Math.round(raw/p.step)*p.step;
+    var num=p.decimals>0?raw.toFixed(p.decimals):Math.round(raw).toLocaleString("en-US");
+    return (p.prefix||"")+num+(p.suffix||"");
   }
 
   function drawStory(){
     var story=stories[scene], cues=story.cues, index=0;
     while(index+1<cues.length && elapsed>=cues[index+1][0])index++;
     var cue=cues[index], view=cue[1];
+    var isKrTheme=I18n.getMeta().demoTheme==="kr";
     if(index!==cueIndex){
       cueIndex=index;
       stage.dataset.view=view;
       // phone_type sets the entire field in one operation, before the separate send tap.
-      var draft=view==="chat" && cue[5]!=="focus"?t("family_message"):"";
+      var draft=view==="chat" && cue[4]!=="focus"?t("family_message"):"";
       drafts.forEach(function(el){if(el.textContent!==draft)el.textContent=draft;});
-      stage.dataset.app=(view==="chat"||view==="sent")?(lang==="ko"?"kt-group":"wa-group"):view;
-      caption.textContent=cue[lang==="ko"?3:2];
+      stage.dataset.app=(view==="chat"||view==="sent")?(isKrTheme?"kt-group":"wa-group"):view;
+      caption.textContent=t(cue[2]);
       cursor.classList.remove("tap");
-      if(cue[4] && !motion.matches){
-        var target=stage.querySelector('[data-tap="'+cue[4]+'"]');
-        if(cue[4]==="send")target=stage.querySelector(lang==="ko"?".kt-send":".wa-btn");
+      if(cue[3] && !motion.matches){
+        var target=stage.querySelector('[data-tap="'+cue[3]+'"]');
+        if(cue[3]==="send")target=stage.querySelector(isKrTheme?".kt-send":".wa-btn");
         target.append(cursor);
         cursor.style.setProperty("--delay",(cues[index+1][0]-elapsed-1.1)+"s");
         void cursor.offsetWidth;
@@ -1767,8 +1689,8 @@ html.og .stage-body{margin:0}
       if(el.hidden===show)el.hidden=!show;
     });
     if(view==="total"){
-      var ratio=Math.min(1,(elapsed-13)/.8);
-      var total=lang==="ko"?(34500-Math.round(50*ratio)*100).toLocaleString("en-US")+"원":"$"+(26.5-5*ratio).toFixed(2);
+      var ratio=Math.min(1,Math.max(0,(elapsed-13)/.8));
+      var total=formatTotalPrice(ratio);
       var price=stage.querySelector(".final-price");
       if(price.textContent!==total)price.textContent=total;
     }
@@ -1798,7 +1720,8 @@ html.og .stage-body{margin:0}
     var running=visible && !document.hidden && !paused && !motion.matches && !params.has("og");
     stage.classList.toggle("away",!running);
     stage.classList.toggle("playing",!paused);
-    rotation.setAttribute("aria-label",t(paused?"play":"pause"));
+    var playLabel=t(paused?"play":"pause");
+    if(playLabel)rotation.setAttribute("aria-label",playLabel);
     if(running)frame=requestAnimationFrame(tick);
   }
   function renderScene(position=0){
@@ -1808,7 +1731,8 @@ html.og .stage-body{margin:0}
     var still=motion.matches||params.has("og");
     elapsed=still?stories[scene].duration:position;
     cueIndex=-1;
-    stage.querySelector(".final-price").textContent=t("subtotal");
+    var sub=t("subtotal");
+    if(sub)stage.querySelector(".final-price").textContent=sub;
     changing.forEach(function(el){el.hidden=true;});
     void stage.offsetWidth;
     stage.classList.toggle("play",!still);
@@ -1832,20 +1756,6 @@ html.og .stage-body{margin:0}
   replay.addEventListener("click",function(){paused=false;renderScene();});
   stage.querySelector(".tabs").addEventListener("focusin",function(){automatic=false;});
 
-  function applyLang(next,persist){
-    lang=next==="ko"?"ko":"en";
-    doc.lang=lang;renderKeyboard();document.title=META[lang].title;
-    document.getElementById("lang-en").setAttribute("aria-pressed",String(lang==="en"));
-    document.getElementById("lang-ko").setAttribute("aria-pressed",String(lang==="ko"));
-    [].forEach.call(document.querySelectorAll("[data-i18n]"),function(el){el.innerHTML=t(el.getAttribute("data-i18n"));});
-    [].forEach.call(document.querySelectorAll("[data-i18n-label]"),function(el){el.setAttribute("aria-label",t(el.getAttribute("data-i18n-label")));});
-    [].forEach.call(document.querySelectorAll("[data-i18n-alt]"),function(el){el.setAttribute("alt",t(el.getAttribute("data-i18n-alt")));});
-    renderScene(elapsed);renderTool();renderPrompt();
-    if(persist){try{localStorage.setItem("droidpod_lang",lang);}catch(e){}}
-  }
-
-  document.getElementById("lang-en").addEventListener("click",function(){applyLang("en",true);});
-  document.getElementById("lang-ko").addEventListener("click",function(){applyLang("ko",true);});
   tabs.forEach(function(b){
     b.addEventListener("click",function(){selectScene(b.getAttribute("data-scene"));});
     b.addEventListener("keydown",function(e){
@@ -1879,13 +1789,15 @@ html.og .stage-body{margin:0}
     toolBtns.forEach(function(b){b.setAttribute("aria-pressed",String(b===current));});
     document.getElementById("tool-name").textContent=current.textContent;
     document.getElementById("sample-name").textContent=current.textContent;
-    document.getElementById("tool-desc").textContent=t("t_"+tool);
+    var desc=t("t_"+tool);
+    if(desc)document.getElementById("tool-desc").textContent=desc;
     var ex=examples[tool]||{};
     sample.hidden=tool==="tree";
     sample.nextElementSibling.hidden=!sample.hidden;
     sample.textContent=ex.text||"";
     lens.dataset.preview=tool;
-    phone.setAttribute("aria-label",tool==="tree"?t("lens_alt"):t("t_"+tool));
+    var phoneLabel=tool==="tree"?t("lens_alt"):desc;
+    if(phoneLabel)phone.setAttribute("aria-label",phoneLabel);
     phone.classList.toggle("changed",!!ex.title);
     result.replaceChildren();
     if(ex.title){
@@ -1928,7 +1840,10 @@ html.og .stage-body{margin:0}
       el.hidden=!show;
       if(animate&&show&&el.classList.contains("pp")){el.classList.remove("in");void el.offsetWidth;el.classList.add("in");}
     });
-    clearTimeout(copyTimer);copyBtn.querySelector("span").textContent=t("copy");copyBtn.querySelector("use").setAttribute("href","#m-copy");
+    clearTimeout(copyTimer);
+    var copyLabel=t("copy");
+    if(copyLabel)copyBtn.querySelector("span").textContent=copyLabel;
+    copyBtn.querySelector("use").setAttribute("href","#m-copy");
   }
   ptabs.forEach(function(b){
     b.addEventListener("click",function(){pcur=b.getAttribute("data-p");renderPrompt(true);});
@@ -1939,9 +1854,13 @@ html.og .stage-body{margin:0}
     });
   });
   copyBtn.addEventListener("click",function(){
-    var text=document.querySelector("#pp-"+pcur+" .pp-copy").textContent;
+    var activeTab=pcur;
+    var copyEl=document.querySelector("#pp-"+activeTab+" .pp-copy");
+    var text=copyEl?copyEl.textContent:"";
     function done(){
-      copyBtn.querySelector("span").textContent=t("copied");copyBtn.querySelector("use").setAttribute("href","#m-check");
+      var curEl=document.querySelector("#pp-"+pcur+" .pp-copy");
+      if(pcur!==activeTab||!curEl||curEl.textContent!==text)return;
+      copyBtn.querySelector("span").textContent=t("copied")||"Copied";copyBtn.querySelector("use").setAttribute("href","#m-check");
       clearTimeout(copyTimer);copyTimer=setTimeout(renderPrompt,1600);
     }
     function legacy(){
@@ -1955,9 +1874,21 @@ html.og .stage-body{margin:0}
 
   if(params.has("og"))doc.classList.add("og");
   var s=params.get("scene");if(ORDER.indexOf(s)>-1)scene=s;
-  var q=params.get("lang"),saved=null;
-  try{saved=localStorage.getItem("droidpod_lang");}catch(e){}
-  applyLang(q==="ko"||q==="en"?q:(saved==="ko"?"ko":"en"),false);
+  renderKeyboard();
+  renderScene(0);
+  renderTool();
+  renderPrompt();
+
+  I18n.init({
+    titleKey:"page_title",
+    selectEl:document.getElementById("lang-select"),
+    onChange:function(){
+      renderKeyboard();
+      renderScene(elapsed);
+      renderTool();
+      renderPrompt();
+    }
+  });
 
   if(!doc.classList.contains("og")){
     if("IntersectionObserver" in window){

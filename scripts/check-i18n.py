@@ -1,25 +1,32 @@
 #!/usr/bin/env python3
-"""Validates Android strings.xml and tsfunnel/i18n/*.json translations.
+"""Validates Android strings.xml, tsfunnel/i18n/*.json, and docs/i18n/*.json translations.
 
 Fails on syntax errors, unknown keys, format-specifier mismatches or invalid
-percent escapes, missing locales_config.xml entries, or malformed plurals.
-Missing translations in a non-English locale are allowed (Android and tsfunnel
-fall back to English) and reported as coverage statistics so UI copy changes
-never block development.
+percent escapes, missing locales_config.xml or docs/i18n/languages.json entries,
+HTML tags in web strings, or malformed plurals.
+Missing translations in a non-English locale are allowed (Android, tsfunnel,
+and the website fall back to English) and reported as coverage statistics so
+UI copy changes never block development.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ANDROID_RES = ROOT / "android-app" / "res"
 LOCALES_CONFIG = ANDROID_RES / "xml" / "locales_config.xml"
 GO_I18N_DIR = ROOT / "tsfunnel" / "i18n"
+WEB_DIR = ROOT / "docs"
+WEB_I18N_DIR = WEB_DIR / "i18n"
+WEB_LANGUAGES = WEB_I18N_DIR / "languages.json"
+WEB_HTML_FILES = [WEB_DIR / "index.html", WEB_DIR / "install.html"]
 
 # Android strings in this project only use plain %s/%d or positional %1$s/%1$d.
 JAVA_TOKEN_RE = re.compile(r"(?:(\d+)\$)?([sd])")
@@ -27,6 +34,25 @@ JAVA_TOKEN_RE = re.compile(r"(?:(\d+)\$)?([sd])")
 GO_TOKEN_RE = re.compile(r"([sd])")
 # Keys whose single %s is replaced literally by consentIntroHTML (must stay %s).
 GO_LITERAL_REPLACE_KEYS = {"consent_intro_full", "consent_intro_read"}
+# Web strings use named {placeholder} tokens and must never contain HTML tags.
+WEB_LANG_CODE_RE = re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$")
+WEB_TOKEN_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
+WEB_HTML_TAG_RE = re.compile(r"<[a-zA-Z/][^>]*>")
+WEB_ALLOWED_THEMES = {"default", "kr"}
+WEB_JS_KEY_PATTERNS = [
+    # Direct t("key") / I18n.t('key') or t("key", vars) calls (skip dynamic "t_" + x)
+    re.compile(r"""(?:\bI18n\.|\b)t\(\s*['"]([a-zA-Z0-9_]+)['"]\s*[,)]"""),
+    # Ternary t(cond ? "key1" : "key2")
+    re.compile(r"""(?:\bI18n\.|\b)t\([^)]*\?\s*['"]([a-zA-Z0-9_]+)['"]\s*:\s*['"]([a-zA-Z0-9_]+)['"]\s*[,)]"""),
+    # formatNodes(el, "key", ...)
+    re.compile(r"""\bformatNodes\([^,]+,\s*['"]([a-zA-Z0-9_]+)['"]\s*[,)]"""),
+    # titleKey: "key"
+    re.compile(r"""\btitleKey\s*:\s*['"]([a-zA-Z0-9_]+)['"]"""),
+    # copyText(src, status, 'key', ...)
+    re.compile(r"""\bcopyText\([^,]+,[^,]+,\s*['"]([a-zA-Z0-9_]+)['"]\s*[,)]"""),
+    # Story cue keys in index.html ([time, "view", "cue_..."])
+    re.compile(r"""\[\s*\d+(?:\.\d+)?\s*,\s*['"][a-zA-Z0-9_-]+['"]\s*,\s*['"]([a-zA-Z0-9_]+)['"]"""),
+]
 
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 
@@ -294,10 +320,230 @@ def check_go(errors: list[str]) -> None:
         print(f"[tsfunnel] {path.stem:7s}: {covered}/{len(base)} keys ({pct:.1f}%)")
 
 
+def is_finite_number(val: object) -> bool:
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return False
+    try:
+        return math.isfinite(val)
+    except OverflowError:
+        return False
+
+
+def is_plain_int(val: object) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+class WebKeyExtractor(HTMLParser):
+    """Collects i18n keys from HTML attributes, tool buttons, and inline scripts."""
+
+    I18N_ATTRS = {"data-i18n", "data-i18n-label", "data-i18n-alt", "data-i18n-placeholder"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.keys: set[str] = set()
+        self._in_script = False
+        self._script_buf: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, val in attrs:
+            if not val:
+                continue
+            if name in self.I18N_ATTRS:
+                self.keys.add(val)
+            elif name == "data-tool":
+                self.keys.add(f"t_{val}")
+        if tag == "script" and not any(k == "src" for k, _ in attrs):
+            self._in_script = True
+            self._script_buf = []
+
+    def handle_data(self, data: str) -> None:
+        if self._in_script:
+            self._script_buf.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._in_script:
+            self._in_script = False
+            script = "".join(self._script_buf)
+            self._script_buf = []
+            for pat in WEB_JS_KEY_PATTERNS:
+                for match in pat.finditer(script):
+                    for grp in match.groups():
+                        if grp:
+                            self.keys.add(grp)
+
+
+def parse_web_placeholders(text: str) -> tuple[set[str], list[str]]:
+    """Validates named {placeholder} tokens and rejects HTML tags in web copy."""
+    errs: list[str] = []
+    if WEB_HTML_TAG_RE.search(text):
+        errs.append("HTML tags are not allowed in web translations (use plain text or \\n)")
+    tokens = set(WEB_TOKEN_RE.findall(text))
+    stripped = WEB_TOKEN_RE.sub("", text)
+    if "{" in stripped or "}" in stripped:
+        errs.append("unmatched or malformed '{...}' placeholder")
+    return tokens, errs
+
+
+def check_web(errors: list[str]) -> None:
+    if not WEB_LANGUAGES.is_file():
+        errors.append(f"Missing {WEB_LANGUAGES.relative_to(ROOT)}")
+        return
+    lang_rel = WEB_LANGUAGES.relative_to(ROOT)
+    try:
+        lang_list = json.loads(WEB_LANGUAGES.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        errors.append(f"{lang_rel}: JSON parse error: {exc}")
+        return
+    if not isinstance(lang_list, list) or not lang_list:
+        errors.append(f"{lang_rel}: must be a non-empty JSON array")
+        return
+
+    declared: set[str] = set()
+    for idx, entry in enumerate(lang_list):
+        if not isinstance(entry, dict):
+            errors.append(f"{lang_rel}[{idx}]: entry must be a JSON object")
+            continue
+        code = entry.get("code")
+        label = entry.get("label")
+        if not isinstance(code, str) or not WEB_LANG_CODE_RE.fullmatch(code):
+            errors.append(f"{lang_rel}[{idx}]: invalid lowercase BCP 47 code {code!r}")
+            continue
+        if code in declared:
+            errors.append(f"{lang_rel}: duplicate language code '{code}'")
+        declared.add(code)
+        if not isinstance(label, str) or not label.strip():
+            errors.append(f"{lang_rel}[{code}]: missing non-empty 'label'")
+        if "dir" in entry and (not isinstance(entry["dir"], str) or entry["dir"] not in ("ltr", "rtl")):
+            errors.append(f"{lang_rel}[{code}]: 'dir' must be 'ltr' or 'rtl'")
+        if "cjk" in entry and not isinstance(entry["cjk"], bool):
+            errors.append(f"{lang_rel}[{code}]: 'cjk' must be a boolean")
+        if "demoTheme" in entry:
+            theme = entry["demoTheme"]
+            if not isinstance(theme, str) or theme not in WEB_ALLOWED_THEMES:
+                errors.append(
+                    f"{lang_rel}[{code}]: unsupported 'demoTheme' {theme!r} "
+                    f"(allowed: {sorted(WEB_ALLOWED_THEMES)})"
+                )
+        if "keyboard" in entry:
+            kb = entry["keyboard"]
+            if (
+                not isinstance(kb, dict)
+                or not isinstance(kb.get("rows"), list)
+                or not kb["rows"]
+                or not all(isinstance(r, str) and r for r in kb["rows"])
+                or not isinstance(kb.get("space"), str)
+                or not kb["space"]
+            ):
+                errors.append(f"{lang_rel}[{code}]: invalid 'keyboard' config")
+        if "price" in entry:
+            pr = entry["price"]
+            valid_price = (
+                isinstance(pr, dict)
+                and is_finite_number(pr.get("start"))
+                and is_finite_number(pr.get("discount"))
+                and pr["start"] >= 0
+                and 0 <= pr["discount"] <= pr["start"]
+                and is_plain_int(pr.get("decimals"))
+                and 0 <= pr["decimals"] <= 20
+                and ("step" not in pr or (is_finite_number(pr["step"]) and pr["step"] >= 0))
+                and isinstance(pr.get("prefix", ""), str)
+                and isinstance(pr.get("suffix", ""), str)
+            )
+            if not valid_price:
+                errors.append(f"{lang_rel}[{code}]: invalid 'price' config")
+
+    if "en" not in declared:
+        errors.append(f"{lang_rel}: missing default language 'en'")
+
+    base_path = WEB_I18N_DIR / "en.json"
+    if not base_path.is_file():
+        errors.append(f"Missing base file: {base_path.relative_to(ROOT)}")
+        return
+    base_rel = base_path.relative_to(ROOT)
+    try:
+        base = json.loads(base_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        errors.append(f"{base_rel}: JSON parse error: {exc}")
+        return
+    if not isinstance(base, dict):
+        errors.append(f"{base_rel}: top-level JSON value must be an object")
+        return
+
+    base_fmts: dict[str, set[str]] = {}
+    for key, val in base.items():
+        if not isinstance(val, str):
+            errors.append(f"{base_rel}: value for '{key}' must be a string")
+            continue
+        fmt, fmt_errs = parse_web_placeholders(val)
+        for e in fmt_errs:
+            errors.append(f"{base_rel}: key '{key}': {e}")
+        base_fmts[key] = fmt
+
+    # Ensure every HTML attribute and JS-referenced key exists in docs/i18n/en.json.
+    referenced_keys: set[str] = set()
+    for html_path in WEB_HTML_FILES:
+        if not html_path.is_file():
+            errors.append(f"Missing HTML file: {html_path.relative_to(ROOT)}")
+            continue
+        extractor = WebKeyExtractor()
+        extractor.feed(html_path.read_text(encoding="utf-8"))
+        referenced_keys.update(extractor.keys)
+        for key in sorted(extractor.keys):
+            if key not in base:
+                errors.append(
+                    f"{html_path.relative_to(ROOT)}: references key '{key}' missing from {base_rel}"
+                )
+
+    for key in sorted(set(base.keys()) - referenced_keys):
+        errors.append(f"{base_rel}: unused key '{key}' not referenced in website HTML/JS")
+
+    found_codes: set[str] = set()
+    for path in sorted(WEB_I18N_DIR.glob("*.json")):
+        if path.name == "languages.json":
+            continue
+        code = path.stem
+        found_codes.add(code)
+        rel = path.relative_to(ROOT)
+        if code not in declared:
+            errors.append(f"{rel}: language '{code}' is missing from {lang_rel}")
+        if code == "en":
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"{rel}: JSON parse error: {exc}")
+            continue
+        if not isinstance(data, dict):
+            errors.append(f"{rel}: top-level JSON value must be an object")
+            continue
+        for key, val in data.items():
+            if not isinstance(val, str):
+                errors.append(f"{rel}: value for '{key}' must be a string")
+                continue
+            if key not in base:
+                errors.append(f"{rel}: unknown key '{key}' not in en.json")
+                continue
+            got_fmt, fmt_errs = parse_web_placeholders(val)
+            for e in fmt_errs:
+                errors.append(f"{rel}: key '{key}': {e}")
+            if not fmt_errs and got_fmt != base_fmts[key]:
+                errors.append(
+                    f"{rel}: key '{key}' placeholders {sorted(got_fmt)} != base {sorted(base_fmts[key])}"
+                )
+
+        covered = sum(1 for k in base if isinstance(data.get(k), str) and data[k] != "")
+        pct = 100.0 * covered / len(base) if base else 100.0
+        print(f"[web]      {code:7s}: {covered}/{len(base)} keys ({pct:.1f}%)")
+
+    for code in sorted(declared - found_codes):
+        errors.append(f"{lang_rel}: declares language '{code}' without docs/i18n/{code}.json")
+
+
 def main() -> int:
     errors: list[str] = []
     check_android(errors)
     check_go(errors)
+    check_web(errors)
     if errors:
         print("\nTranslation check failed:", file=sys.stderr)
         for err in errors:

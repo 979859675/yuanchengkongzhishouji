@@ -172,7 +172,7 @@ Reports from other phones are especially useful. [Open an issue](https://github.
 with the device model, Android version, network mode and steps to reproduce the problem.
 Remove pairing codes, tokens and private notification content before sharing logs or screenshots.
 
-Translations of the Android app UI and OAuth consent pages are also welcome — see [TRANSLATING.md](TRANSLATING.md).
+Translations of the Android app UI, OAuth consent pages, and website are also welcome — see [TRANSLATING.md](TRANSLATING.md).
 
 Please report vulnerabilities through a private GitHub security advisory, as described in [SECURITY.md](SECURITY.md).
 

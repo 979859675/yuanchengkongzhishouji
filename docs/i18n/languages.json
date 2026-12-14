@@ -1,0 +1,40 @@
+[
+  {
+    "code": "en",
+    "label": "English",
+    "dir": "ltr",
+    "cjk": false,
+    "demoTheme": "default",
+    "keyboard": {
+      "rows": ["qwertyuiop", "asdfghjkl", "⇧zxcvbnm⌫"],
+      "space": "English"
+    },
+    "price": {
+      "start": 26.5,
+      "discount": 5,
+      "decimals": 2,
+      "step": 0,
+      "prefix": "$",
+      "suffix": ""
+    }
+  },
+  {
+    "code": "ko",
+    "label": "한국어",
+    "dir": "ltr",
+    "cjk": true,
+    "demoTheme": "kr",
+    "keyboard": {
+      "rows": ["ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", "⇧ㅋㅌㅊㅍㅠㅜㅡ⌫"],
+      "space": "한국어"
+    },
+    "price": {
+      "start": 34500,
+      "discount": 5000,
+      "decimals": 0,
+      "step": 100,
+      "prefix": "",
+      "suffix": "원"
+    }
+  }
+]
