@@ -261,8 +261,11 @@ final class RpcDispatcher {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
             BridgeService.refreshPowerAndDataState(ctx);
-            boolean accessibilityEnabled = ax != null;
-            boolean notifListenerEnabled = NotificationBridgeService.instance != null;
+            boolean accessibilityEnabled = DevicePermissions.accessibilityEnabled(ctx) || ax != null;
+            boolean accessibilityConnected = ax != null;
+            boolean notifListenerEnabled = DevicePermissions.notificationListenerEnabled(ctx)
+                    || NotificationBridgeService.instance != null;
+            boolean notifListenerConnected = NotificationBridgeService.instance != null;
             boolean batteryOptIgnored = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
             boolean postNotifsGranted = postNotificationsGranted();
 
@@ -277,7 +280,9 @@ final class RpcDispatcher {
             out.put("network_mode", Prefs.networkMode(ctx));
             out.put("mcp_url", st.mcpUrl);
             out.put("accessibility_enabled", accessibilityEnabled);
+            out.put("accessibility_connected", accessibilityConnected);
             out.put("notification_listener_enabled", notifListenerEnabled);
+            out.put("notification_listener_connected", notifListenerConnected);
             out.put("battery_optimization_ignored", batteryOptIgnored);
             out.put("power_save_mode", st.powerSaveMode);
             out.put("background_data_restricted", st.backgroundDataRestricted);
@@ -297,8 +302,8 @@ final class RpcDispatcher {
                     : guard && SensitiveApps.isSensitive(PhoneAccessibilityService.lastPackage));
             if (inputLock.isLocked()) out.put("busy_with", "phone_" + busyWith);
 
-            JSONArray issues = collectStatusIssues(
-                    accessibilityEnabled, notifListenerEnabled, batteryOptIgnored, postNotifsGranted);
+            JSONArray issues = collectStatusIssues(accessibilityEnabled, accessibilityConnected,
+                    notifListenerEnabled, notifListenerConnected, batteryOptIgnored, postNotifsGranted);
             if (issues.length() > 0) out.put("issues", issues);
 
             out.put("last_actions", journalJson());
@@ -324,9 +329,12 @@ final class RpcDispatcher {
             boolean reply = "reply_notification".equals(action);
             NotificationBridgeService ns = NotificationBridgeService.instance;
             if (ns == null) {
-                String msg = "Notification access is not enabled for DroidPod on the phone.";
-                throw reply ? BridgeException.notSent("notification_listener_disabled", msg)
-                        : BridgeException.failed("notification_listener_disabled", msg);
+                boolean enabled = DevicePermissions.notificationListenerEnabled(ctx);
+                String code = enabled ? "notification_listener_unavailable" : "notification_listener_disabled";
+                String msg = enabled
+                        ? "Android has granted notification access, but the listener service is not connected yet. Wait briefly for Android to reconnect it; do not toggle the permission unless Settings shows it is off."
+                        : "Notification access is not enabled for DroidPod on the phone.";
+                throw reply ? BridgeException.notSent(code, msg) : BridgeException.failed(code, msg);
             }
             if (reply) return ns.reply(p, p.optString(PARAM_CALLER_ID, ""));
             return ns.getNotifications(
@@ -336,8 +344,12 @@ final class RpcDispatcher {
         }
 
         if (ax == null) {
-            throw BridgeException.notSent("accessibility_disabled",
-                    "The DroidPod accessibility service is not enabled on the phone.");
+            boolean enabled = DevicePermissions.accessibilityEnabled(ctx);
+            String code = enabled ? "accessibility_service_unavailable" : "accessibility_disabled";
+            String msg = enabled
+                    ? "Android still lists DroidPod's accessibility service as enabled, but it is not connected in this process. Wait for Android to reconnect it; check battery/background restrictions rather than re-enabling the permission."
+                    : "The DroidPod accessibility service is not enabled on the phone.";
+            throw BridgeException.notSent(code, msg);
         }
 
         // Reading the tree of DroidPod's own screen is allowed (the pairing code
@@ -547,12 +559,15 @@ final class RpcDispatcher {
 
     private static JSONArray collectStatusIssues(
             boolean accessibilityEnabled,
+            boolean accessibilityConnected,
             boolean notifListenerEnabled,
+            boolean notifListenerConnected,
             boolean batteryOptIgnored,
             boolean postNotifsGranted) throws Exception {
         JSONArray issues = new JSONArray();
         for (StatusIssues.Issue issue : StatusIssues.collect(BridgeState.get(), accessibilityEnabled,
-                notifListenerEnabled, batteryOptIgnored, postNotifsGranted, System.currentTimeMillis() / 1000L)) {
+                accessibilityConnected, notifListenerEnabled, notifListenerConnected,
+                batteryOptIgnored, postNotifsGranted, System.currentTimeMillis() / 1000L)) {
             issues.put(new JSONObject().put("code", issue.code).put("user_action", issue.userAction));
         }
         return issues;

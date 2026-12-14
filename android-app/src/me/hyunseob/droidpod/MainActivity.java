@@ -803,8 +803,10 @@ public class MainActivity extends Activity {
         in.paused = Prefs.isPaused(this);
 
         in.notifOk = notificationsAllowed();
-        in.accessOk = PhoneAccessibilityService.instance != null;
-        in.listenerOk = NotificationBridgeService.instance != null;
+        in.accessConnected = PhoneAccessibilityService.instance != null;
+        in.accessOk = DevicePermissions.accessibilityEnabled(this) || in.accessConnected;
+        in.listenerConnected = NotificationBridgeService.instance != null;
+        in.listenerOk = DevicePermissions.notificationListenerEnabled(this) || in.listenerConnected;
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         in.batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
         BridgeService.refreshPowerAndDataState(this);

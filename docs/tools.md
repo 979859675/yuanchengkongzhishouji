@@ -7,7 +7,7 @@ line per node.
 
 | Tool | What it does |
 | --- | --- |
-| `phone_status` | Screen / lock / keyboard state, `screen_size`, `foreground_package`, top windows, service health (`battery_optimization_ignored`, `post_notifications_granted`, `issues[]` when setup needs attention), `network_mode`, `sensitive_app_active`, and `last_actions` (the 5 most recent inputs with their outcome) |
+| `phone_status` | Screen / lock / keyboard state, `screen_size`, `foreground_package`, top windows, persisted permission grants (`accessibility_enabled`, `notification_listener_enabled`) separately from live service connections (`accessibility_connected`, `notification_listener_connected`), battery state, `issues[]` when setup needs attention, `network_mode`, `sensitive_app_active`, and `last_actions` (the 5 most recent inputs with their outcome) |
 | `phone_get_tree` | The current screen as a compact tree (`format: "json"` for one object per node). `only_interactive`, `max_nodes` |
 | `phone_screenshot` | Visual fallback for canvases, WebViews and images: a JPEG plus the real screen dimensions. Android 11+ |
 | `phone_wait` | Wait up to 10 s for `text`, `text_gone` (optional `exact: true`) and/or `package`, then return the screen. Use instead of polling |

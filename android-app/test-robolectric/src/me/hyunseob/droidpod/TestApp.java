@@ -4,10 +4,12 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Application;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Locale;
@@ -90,7 +92,13 @@ final class TestApp {
     static void allow(boolean notifications, boolean accessibility, boolean listener, boolean battery) {
         if (notifications) shadowOf(app()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
         else shadowOf(app()).denyPermissions(Manifest.permission.POST_NOTIFICATIONS);
-        // The app takes a service as enabled when Android has connected it and it has set its instance.
+        Settings.Secure.putInt(app().getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED,
+                accessibility ? 1 : 0);
+        Settings.Secure.putString(app().getContentResolver(), "enabled_accessibility_services",
+                accessibility ? new ComponentName(app(), PhoneAccessibilityService.class).flattenToString() : "");
+        Settings.Secure.putString(app().getContentResolver(), "enabled_notification_listeners",
+                listener ? new ComponentName(app(), NotificationBridgeService.class).flattenToString() : "");
+        // Keep connection state separate from the persisted Android Settings grants.
         PhoneAccessibilityService.instance =
                 accessibility ? Robolectric.buildService(PhoneAccessibilityService.class).get() : null;
         NotificationBridgeService.instance =

@@ -44,7 +44,9 @@ final class MainUiTest {
         });
         in.notifOk = true;
         in.accessOk = true;
+        in.accessConnected = true;
         in.listenerOk = true;
+        in.listenerConnected = true;
         in.batteryOk = true;
         in.setupCompletedOnce = true;
         in.activeTab = MainUi.TAB_HOME;
@@ -119,6 +121,17 @@ final class MainUiTest {
                 "one that has not started counting shows the usual time");
         Check.eq("Let's Encrypt (usually 20–45s · 12s)", MainUi.certWait("Let's Encrypt", 1000L, 13_500L),
                 "one under a minute shows both");
+
+        in = inputs(bs -> { });
+        in.listenerConnected = false;
+        ui = MainUi.of(in);
+        Check.eq("Notification access is allowed, but Android has not connected the listener yet. Wait briefly; you do not need to enable it again.",
+                ui.warningText, "a granted permission with a disconnected listener is not called disabled");
+        in = inputs(bs -> { });
+        in.accessConnected = false;
+        ui = MainUi.of(in);
+        Check.eq("Accessibility is allowed, but Android has not connected DroidPod's service yet. Wait briefly; you do not need to enable it again.",
+                ui.warningText, "a granted accessibility permission with no binding is not called disabled");
     }
 
     private static void tailscaleStep() {

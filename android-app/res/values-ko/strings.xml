@@ -96,7 +96,9 @@
 
     <!-- Home Warning Banner -->
     <string name="warning_accessibility_off">접근성 서비스가 꺼져 있습니다.</string>
+    <string name="warning_accessibility_reconnecting">접근성 권한은 켜져 있지만 Android가 DroidPod 서비스를 연결하지 않았습니다. 잠시 기다리세요. 다시 허용할 필요는 없습니다.</string>
     <string name="warning_notification_access_off">알림 접근이 꺼져 있습니다.</string>
+    <string name="warning_notification_listener_reconnecting">알림 접근 권한은 켜져 있지만 Android가 알림 리스너를 연결하지 않았습니다. 잠시 기다리세요. 다시 허용할 필요는 없습니다.</string>
     <string name="warning_notifications_off">알림이 꺼져 있습니다.</string>
     <string name="warning_battery_restricted">배터리 최적화가 백그라운드 실행을 제한하고 있습니다.</string>
     <string name="warning_key_expires_24h">Tailscale 키가 24시간 내에 만료됩니다. 관리 콘솔에서 키 만료를 해제하세요.</string>

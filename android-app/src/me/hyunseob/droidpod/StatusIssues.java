@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What phone_status lists under issues: each permission or setup check that
- * needs the user, with what they have to do about it. Nothing here touches
- * Android; the service asks Android for the four flags.
+ * What phone_status lists under issues: each permission, service connection,
+ * or setup check that needs attention. Nothing here touches Android; the
+ * service reads the grants and connection flags and passes them in.
  */
 final class StatusIssues {
     private StatusIssues() {
@@ -30,14 +30,37 @@ final class StatusIssues {
             boolean batteryOptIgnored,
             boolean postNotifsGranted,
             long nowSeconds) {
+        return collect(st, accessibilityEnabled, accessibilityEnabled, notifListenerEnabled,
+                notifListenerEnabled, batteryOptIgnored, postNotifsGranted, nowSeconds);
+    }
+
+    /**
+     * Reports the persisted Android grants separately from whether their
+     * services are currently connected to this process.
+     */
+    static List<Issue> collect(
+            BridgeState st,
+            boolean accessibilityEnabled,
+            boolean accessibilityConnected,
+            boolean notifListenerEnabled,
+            boolean notifListenerConnected,
+            boolean batteryOptIgnored,
+            boolean postNotifsGranted,
+            long nowSeconds) {
         List<Issue> issues = new ArrayList<>();
         if (!accessibilityEnabled) {
             issues.add(new Issue("accessibility_disabled",
                     "Enable DroidPod under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."));
+        } else if (!accessibilityConnected) {
+            issues.add(new Issue("accessibility_service_unavailable",
+                    "Android still grants DroidPod's accessibility service, but it is not connected. Wait briefly for Android to reconnect it; check battery/background restrictions before changing the permission."));
         }
         if (!notifListenerEnabled) {
             issues.add(new Issue("notification_listener_disabled",
                     "Enable Notification access for DroidPod under Settings > Notifications > Notification access."));
+        } else if (!notifListenerConnected) {
+            issues.add(new Issue("notification_listener_unavailable",
+                    "Android still grants notification access, but the listener is not connected. Wait briefly for Android to reconnect it; do not toggle the permission unless Settings shows it is off."));
         }
         if (!batteryOptIgnored) {
             issues.add(new Issue("battery_optimization_active",

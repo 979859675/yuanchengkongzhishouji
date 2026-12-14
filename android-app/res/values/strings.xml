@@ -98,7 +98,9 @@
 
     <!-- Home Warning Banner -->
     <string name="warning_accessibility_off">Accessibility service is off.</string>
+    <string name="warning_accessibility_reconnecting">Accessibility is allowed, but Android has not connected DroidPod's service yet. Wait briefly; you do not need to enable it again.</string>
     <string name="warning_notification_access_off">Notification access is off.</string>
+    <string name="warning_notification_listener_reconnecting">Notification access is allowed, but Android has not connected the listener yet. Wait briefly; you do not need to enable it again.</string>
     <string name="warning_notifications_off">Notifications are disabled.</string>
     <string name="warning_battery_restricted">Battery optimization is restricting background use.</string>
     <string name="warning_key_expires_24h">Tailscale key expires within 24 hours. Disable key expiry in the admin console.</string>

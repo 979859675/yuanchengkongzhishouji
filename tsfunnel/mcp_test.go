@@ -538,10 +538,12 @@ func TestScreenshotKeepsImageAndCompactMeta(t *testing.T) {
 
 func TestGuardRefusalsCarryHints(t *testing.T) {
 	for code, want := range map[string]string{
-		"blocked_app":          "Sensitive App Guard",
-		"blocked_notification": "phone_get_tree still reads this screen",
-		"protected_ui":         "pairing code is never included",
-		"paused":               "Resume",
+		"blocked_app":                       "Sensitive App Guard",
+		"blocked_notification":              "phone_get_tree still reads this screen",
+		"protected_ui":                      "pairing code is never included",
+		"paused":                            "Resume",
+		"accessibility_service_unavailable":  "Wait briefly",
+		"notification_listener_unavailable": "Wait briefly",
 	} {
 		app := newBridgeApp(t, func(req bridgeRequest) any {
 			return map[string]any{"outcome": "not_sent", "error_code": code, "error": "refused"}

@@ -79,7 +79,9 @@ final class AndroidStrings implements UiStrings {
             case BANNER_CONNECTING_TITLE: return R.string.banner_connecting_title;
             case STATUS_STARTING: return R.string.status_starting;
             case WARNING_ACCESSIBILITY_OFF: return R.string.warning_accessibility_off;
+            case WARNING_ACCESSIBILITY_RECONNECTING: return R.string.warning_accessibility_reconnecting;
             case WARNING_NOTIFICATION_ACCESS_OFF: return R.string.warning_notification_access_off;
+            case WARNING_NOTIFICATION_LISTENER_RECONNECTING: return R.string.warning_notification_listener_reconnecting;
             case WARNING_NOTIFICATIONS_OFF: return R.string.warning_notifications_off;
             case WARNING_BATTERY_RESTRICTED: return R.string.warning_battery_restricted;
             case WARNING_KEY_EXPIRES_24H: return R.string.warning_key_expires_24h;

@@ -61,7 +61,9 @@ final class MainUi {
         boolean paused;
         boolean notifOk;
         boolean accessOk;
+        boolean accessConnected;
         boolean listenerOk;
+        boolean listenerConnected;
         boolean batteryOk;
         boolean setupCompletedOnce;
         int activeTab;
@@ -342,6 +344,16 @@ final class MainUi {
                     : s.plural(UiStrings.PluralKey.WARNING_KEY_EXPIRES_DAYS, days, days);
             ui.warningAction = s.get(UiStrings.Key.ACTION_CONSOLE);
             ui.warningRun = new Action(Act.OPEN_WEB, MACHINES_SETTINGS_URL);
+        } else if (!in.accessConnected) {
+            ui.warningVisible = true;
+            ui.warningText = s.get(UiStrings.Key.WARNING_ACCESSIBILITY_RECONNECTING);
+            ui.warningAction = s.get(UiStrings.Key.ACTION_FIX);
+            ui.warningRun = new Action(Act.SHOW_CHECKS);
+        } else if (!in.listenerConnected) {
+            ui.warningVisible = true;
+            ui.warningText = s.get(UiStrings.Key.WARNING_NOTIFICATION_LISTENER_RECONNECTING);
+            ui.warningAction = s.get(UiStrings.Key.ACTION_FIX);
+            ui.warningRun = new Action(Act.SHOW_CHECKS);
         } else if (!st.recentBackgroundKillNotice.isEmpty()) {
             ui.warningVisible = true;
             ui.warningText = UiStrings.XmlLoader.localizeBgKillNotice(st.recentBackgroundKillNotice, s);

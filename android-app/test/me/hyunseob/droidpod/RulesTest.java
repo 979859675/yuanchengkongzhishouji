@@ -142,6 +142,14 @@ final class RulesTest {
         Check.eq("", codes(StatusIssues.collect(ok, true, true, true, true, NOW)), "nothing to report when all is well");
         Check.eq("accessibility_disabled,notification_listener_disabled,battery_optimization_active,post_notifications_denied",
                 codes(StatusIssues.collect(ok, false, false, false, false, NOW)), "the four checks, in order");
+        List<StatusIssues.Issue> disconnected = StatusIssues.collect(ok, true, false, true, false,
+                true, true, NOW);
+        Check.eq("accessibility_service_unavailable,notification_listener_unavailable", codes(disconnected),
+                "enabled permissions with disconnected services are reported separately");
+        Check.that(disconnected.get(0).userAction.contains("Wait briefly"),
+                "the accessibility issue advises waiting instead of re-authorizing");
+        Check.that(disconnected.get(1).userAction.contains("do not toggle the permission"),
+                "the notification issue does not tell the user to re-authorize");
         BridgeState bad = BridgeState.update(bs -> {
             bs.tsKeyExpired = true;
             bs.tsKeyExpiringSoon = true;
