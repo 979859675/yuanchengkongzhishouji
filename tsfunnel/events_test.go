@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -16,17 +17,27 @@ func captureOutput(t *testing.T, secret string) func() []string {
 	t.Helper()
 	var buf bytes.Buffer
 	prevW, prevPrefix, prevFlags := processOut.w, eventPrefix, log.Flags()
+	prevLogOut := log.Writer()
 	processOut.mu.Lock()
 	processOut.w = &buf
 	processOut.mu.Unlock()
+	log.SetOutput(processOut)
 	eventPrefix = ""
 	setEventTag(secret)
+	var once sync.Once
+	restore := func() {
+		once.Do(func() {
+			processOut.mu.Lock()
+			processOut.w = prevW
+			processOut.mu.Unlock()
+			log.SetOutput(prevLogOut)
+			eventPrefix = prevPrefix
+			log.SetFlags(prevFlags)
+		})
+	}
+	t.Cleanup(restore)
 	return func() []string {
-		processOut.mu.Lock()
-		processOut.w = prevW
-		processOut.mu.Unlock()
-		eventPrefix = prevPrefix
-		log.SetFlags(prevFlags)
+		restore()
 		return strings.Split(strings.TrimRight(buf.String(), "\n"), "\n")
 	}
 }

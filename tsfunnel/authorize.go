@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"io"
 	"log"
@@ -442,6 +443,38 @@ func formatWaitWith(cat *catalog, d time.Duration) string {
 	return cat.Tf("wait_minute_other", mins)
 }
 
+// isDroidPodClientID reports whether id has the exact shape produced by
+// handleRegister ("client_" followed by 16 unpadded base64url characters).
+func isDroidPodClientID(id string) bool {
+	const prefix = "client_"
+	if len(id) != len(prefix)+16 || !strings.HasPrefix(id, prefix) {
+		return false
+	}
+	for i := len(prefix); i < len(id); i++ {
+		c := id[i]
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// describeClientIDForLog classifies an unrecognized client_id for diagnostics
+// without echoing any caller-chosen text into the log.
+func describeClientIDForLog(id string) string {
+	if id == "" {
+		return "client_id=missing"
+	}
+	if isDroidPodClientID(id) {
+		return fmt.Sprintf("format=droidpod, hash=%s", tokenHash(id)[len(hashPrefix):len(hashPrefix)+8])
+	}
+	lower := strings.ToLower(id)
+	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
+		return fmt.Sprintf("format=url, len=%d", len(id))
+	}
+	return fmt.Sprintf("format=other, len=%d", len(id))
+}
+
 func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method_not_allowed"})
@@ -483,13 +516,19 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	// until they are known-good, errors must not be sent to redirect_uri.
 	a.mu.Lock()
 	client, known := a.state.Clients[d.ClientID]
+	registeredCount := len(a.state.Clients)
+	readOnly := a.stateReadOnly
 	a.mu.Unlock()
 	if !known {
+		log.Printf("[OAuth] Rejected authorization: unknown client (%s, registered=%d, state_read_only=%v)",
+			describeClientIDForLog(d.ClientID), registeredCount, readOnly)
 		renderConsent(w, http.StatusBadRequest, cat, consentData{Fatal: true,
 			Error: cat.T("err_client_unregistered")})
 		return
 	}
 	if !redirectAllowed(client, d.RedirectURI) {
+		log.Printf("[OAuth] Rejected authorization: redirect_uri not registered (client=%s, registered_redirects=%d, redirect_present=%v)",
+			d.ClientID, len(client.RedirectURIs), d.RedirectURI != "")
 		renderConsent(w, http.StatusBadRequest, cat, consentData{Fatal: true,
 			Error: cat.T("err_redirect_not_registered")})
 		return

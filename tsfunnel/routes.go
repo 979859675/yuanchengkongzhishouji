@@ -76,6 +76,22 @@ func (a *App) handleServerMetadata(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// registerResponse is the RFC 7591 section 3.2.1 client information response.
+// ClientSecret is returned once here and never persisted in the clear; when it
+// is issued, RFC 7591 requires client_secret_expires_at (0 = does not expire).
+type registerResponse struct {
+	ClientID                string   `json:"client_id"`
+	ClientSecret            string   `json:"client_secret,omitempty"`
+	ClientIDIssuedAt        int64    `json:"client_id_issued_at"`
+	ClientSecretExpiresAt   *int64   `json:"client_secret_expires_at,omitempty"`
+	ClientName              string   `json:"client_name"`
+	RedirectURIs            []string `json:"redirect_uris"`
+	GrantTypes              []string `json:"grant_types"`
+	ResponseTypes           []string `json:"response_types"`
+	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
+	CreatedAt               int64    `json:"created_at"`
+}
+
 // handleRegister is dynamic client registration (RFC 7591). Anyone can call
 // it, so a registration is worth nothing until it is paired, and unpaired
 // ones are capped.
@@ -93,6 +109,16 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 	authMethod, _ := body["token_endpoint_auth_method"].(string)
 	if authMethod == "" {
 		authMethod = "none"
+	}
+	switch authMethod {
+	case "none", "client_secret_post", "client_secret_basic":
+	default:
+		log.Printf("[OAuth] Rejected registration: unsupported token_endpoint_auth_method")
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":             "invalid_client_metadata",
+			"error_description": "unsupported token_endpoint_auth_method",
+		})
+		return
 	}
 	clientSecret := ""
 	if authMethod != "none" {
@@ -129,11 +155,13 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(redirects) == 0 && len(responses) > 0 {
+		log.Printf("[OAuth] Rejected registration: redirect_uris is required")
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_redirect_uri", "error_description": "redirect_uris is required"})
 		return
 	}
 	for _, ru := range redirects {
 		if !validRedirectURI(ru) {
+			log.Printf("[OAuth] Rejected registration: unsupported redirect_uri")
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_redirect_uri", "error_description": "unsupported redirect_uri: " + ru})
 			return
 		}
@@ -154,15 +182,33 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	a.state.Clients[clientID] = rec
 	pruned := a.pruneUnlinkedLocked(clientID)
-	_ = a.saveStateLocked()
+	saveErr := a.saveStateLocked()
 	a.mu.Unlock()
 	// The answer is the only place the secret itself appears.
-	rec.ClientSecret, rec.ClientSecretHash, rec.SecretRequired = clientSecret, "", false
-	log.Printf("[OAuth] Registered client %s (%q)", clientID, clientName)
+	resp := registerResponse{
+		ClientID:                rec.ClientID,
+		ClientSecret:            clientSecret,
+		ClientIDIssuedAt:        rec.CreatedAt,
+		ClientName:              rec.ClientName,
+		RedirectURIs:            rec.RedirectURIs,
+		GrantTypes:              rec.GrantTypes,
+		ResponseTypes:           rec.ResponseTypes,
+		TokenEndpointAuthMethod: rec.TokenEndpointAuthMethod,
+		CreatedAt:               rec.CreatedAt,
+	}
+	if clientSecret != "" {
+		var never int64
+		resp.ClientSecretExpiresAt = &never
+	}
+	log.Printf("[OAuth] Registered client %s (auth=%s, redirects=%d)", clientID, authMethod, len(redirects))
+	if saveErr != nil {
+		log.Printf("[OAuth] Registered client %s but could not persist state: %v", clientID, saveErr)
+	}
 	if pruned > 0 {
 		log.Printf("[OAuth] Dropped %d unpaired registration(s) over the limit of %d", pruned, maxUnlinkedClients)
 	}
-	writeJSON(w, http.StatusCreated, rec)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 // handleMCP serves the MCP endpoint to a paired client: POST carries JSON-RPC,

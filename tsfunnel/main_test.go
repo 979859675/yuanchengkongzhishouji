@@ -859,3 +859,177 @@ func TestFormatWait(t *testing.T) {
 		}
 	}
 }
+
+func TestRegisterRFC7591Metadata(t *testing.T) {
+	_, clock, srv := newTestApp(t)
+	wantIssued := float64(clock.now().Unix())
+
+	postRegister := func(payload map[string]any) (*http.Response, map[string]any) {
+		t.Helper()
+		raw, _ := json.Marshal(payload)
+		resp, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(string(raw)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		return resp, out
+	}
+
+	// Public client: client_id_issued_at is present; client_secret and
+	// client_secret_expires_at are omitted.
+	resp, pub := postRegister(map[string]any{
+		"client_name":                "Muse",
+		"redirect_uris":              []string{testRedirect},
+		"token_endpoint_auth_method": "none",
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("public register: status %d", resp.StatusCode)
+	}
+	if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("public register Cache-Control = %q, want no-store", got)
+	}
+	if pub["client_id_issued_at"] != wantIssued || pub["created_at"] != wantIssued {
+		t.Errorf("public register timestamps = (%v, %v), want %v", pub["client_id_issued_at"], pub["created_at"], wantIssued)
+	}
+	if _, hasSecret := pub["client_secret"]; hasSecret {
+		t.Errorf("public register should not issue client_secret: %v", pub)
+	}
+	if _, hasExp := pub["client_secret_expires_at"]; hasExp {
+		t.Errorf("public register should omit client_secret_expires_at: %v", pub)
+	}
+
+	// Confidential client: RFC 7591 §3.2.1 requires client_secret_expires_at
+	// whenever client_secret is issued (0 = never expires).
+	for _, method := range []string{"client_secret_post", "client_secret_basic"} {
+		resp, conf := postRegister(map[string]any{
+			"client_name":                "Confidential",
+			"redirect_uris":              []string{testRedirect},
+			"token_endpoint_auth_method": method,
+		})
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("%s register: status %d", method, resp.StatusCode)
+		}
+		if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+			t.Errorf("%s register Cache-Control = %q, want no-store", method, got)
+		}
+		if s, _ := conf["client_secret"].(string); s == "" {
+			t.Errorf("%s register missing client_secret", method)
+		}
+		if conf["client_id_issued_at"] != wantIssued {
+			t.Errorf("%s register client_id_issued_at = %v, want %v", method, conf["client_id_issued_at"], wantIssued)
+		}
+		exp, ok := conf["client_secret_expires_at"]
+		if !ok || exp != float64(0) {
+			t.Errorf("%s register client_secret_expires_at = (%v, ok=%v), want 0", method, exp, ok)
+		}
+	}
+}
+
+func TestOAuthRejectionLogsAreDiagnosticAndSafe(t *testing.T) {
+	done := captureOutput(t, "secret")
+	app, _, srv := newTestApp(t)
+	clientID := registerClient(t, srv, testRedirect)
+
+	// Registration rejections: missing redirects, unsupported redirect URI,
+	// and unsupported token_endpoint_auth_method.
+	for _, tc := range []struct {
+		body      string
+		wantError string
+	}{
+		{`{"client_name":"NoRedirects"}`, "invalid_redirect_uri"},
+		{`{"client_name":"BadRedirect","redirect_uris":["javascript:evil-marker-123"]}`, "invalid_redirect_uri"},
+		{`{"client_name":"BadMethod","redirect_uris":["https://client.example/callback"],"token_endpoint_auth_method":"private_key_jwt_evil"}`, "invalid_client_metadata"},
+	} {
+		resp, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(tc.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest || out["error"] != tc.wantError {
+			t.Fatalf("bad register %s: status %d error=%v, want 400 %s", tc.body, resp.StatusCode, out["error"], tc.wantError)
+		}
+	}
+
+	// Authorize rejections: missing client_id, stale DroidPod-format client_id,
+	// URL client_id (CIMD), arbitrary caller string with newline, and bad redirect.
+	getAuth := func(q url.Values) {
+		t.Helper()
+		q.Del("pairing_code")
+		resp, err := http.Get(srv.URL + "/oauth/authorize?" + q.Encode())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("authorize %v: status %d, want 400", q, resp.StatusCode)
+		}
+	}
+
+	const (
+		staleID1 = "client_AAAAAAAAAAAAAAAA"
+		staleID2 = "client_BBBBBBBBBBBBBBBB"
+	)
+	hash1 := tokenHash(staleID1)[len(hashPrefix) : len(hashPrefix)+8]
+	hash2 := tokenHash(staleID2)[len(hashPrefix) : len(hashPrefix)+8]
+
+	getAuth(authorizeForm("", ""))
+	getAuth(authorizeForm(staleID1, ""))
+	getAuth(authorizeForm("https://evil.example/client-metadata.json", ""))
+	getAuth(authorizeForm("attacker-raw\nMCP_URL=https://evil.example/mcp", ""))
+
+	badRedirect := authorizeForm(clientID, "")
+	badRedirect.Set("redirect_uri", "https://attacker.example/steal-code")
+	getAuth(badRedirect)
+
+	// State persistence failure on register and read-only reporting on authorize.
+	app.mu.Lock()
+	app.stateReadOnly = true
+	app.mu.Unlock()
+	_ = registerClient(t, srv, testRedirect)
+	getAuth(authorizeForm(staleID2, ""))
+
+	logs := strings.Join(done(), "\n")
+
+	for _, want := range []string{
+		"[OAuth] Registered client " + clientID + " (auth=none, redirects=1)",
+		"[OAuth] Rejected registration: redirect_uris is required",
+		"[OAuth] Rejected registration: unsupported redirect_uri",
+		"[OAuth] Rejected registration: unsupported token_endpoint_auth_method",
+		"[OAuth] Rejected authorization: unknown client (client_id=missing, registered=1, state_read_only=false)",
+		"[OAuth] Rejected authorization: unknown client (format=droidpod, hash=" + hash1 + ", registered=1, state_read_only=false)",
+		"[OAuth] Rejected authorization: unknown client (format=url, len=41, registered=1, state_read_only=false)",
+		"[OAuth] Rejected authorization: unknown client (format=other, len=45, registered=1, state_read_only=false)",
+		"[OAuth] Rejected authorization: redirect_uri not registered (client=" + clientID + ", registered_redirects=1, redirect_present=true)",
+		"but could not persist state:",
+		"[OAuth] Rejected authorization: unknown client (format=droidpod, hash=" + hash2 + ", registered=2, state_read_only=true)",
+	} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("log output missing %q\n--- logs ---\n%s", want, logs)
+		}
+	}
+
+	// Untrusted caller strings (client_name, unknown client_id, bad redirect,
+	// bad auth method) must not be echoed in logs.
+	for _, leaked := range []string{
+		"Test Client",
+		"evil-marker-123",
+		"private_key_jwt_evil",
+		staleID1,
+		staleID2,
+		"evil.example",
+		"attacker-raw",
+		"attacker.example",
+		"steal-code",
+	} {
+		if strings.Contains(logs, leaked) {
+			t.Errorf("log output echoed untrusted caller text %q\n--- logs ---\n%s", leaked, logs)
+		}
+	}
+}

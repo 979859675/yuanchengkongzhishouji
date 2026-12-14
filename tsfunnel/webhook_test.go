@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -448,12 +447,13 @@ func TestWebhookFailuresAreReportedWithoutLeaking(t *testing.T) {
 	rig := newHookRig(t)
 	var logs bytes.Buffer
 	var logMu sync.Mutex
+	prevLogOut := log.Writer()
 	log.SetOutput(writerFunc(func(p []byte) (int, error) {
 		logMu.Lock()
 		defer logMu.Unlock()
 		return logs.Write(p)
 	}))
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	t.Cleanup(func() { log.SetOutput(prevLogOut) })
 
 	const secretURL = "http://hooks.example/T0KEN-in-path?key=T0KEN-in-query"
 	n := sampleNotification()
